@@ -104,11 +104,15 @@ struct StrikeClub {
     let impact = launch?.impactSeconds ?? (rest.time + departure) / 2
     guard impact.isFinite, impact >= rest.time, impact - rest.time <= 0.018 else { return nil }
     let plane = Plane(burst, rest)
-    let edges: [Edge] = first.pixels.withUnsafeBytes { (base: UnsafeRawBufferPointer) in
+    let native = burst.hasNativeLead
+    let background = native ? first.nativeLuma : first.pixels
+    guard let background else { return nil }
+    let edges: [Edge] = background.withUnsafeBytes { (base: UnsafeRawBufferPointer) in
       burst.frames.dropFirst().compactMap { frame in
         guard frame.time <= impact, impact - frame.time <= 0.034 else { return nil }
-        return frame.pixels.withUnsafeBytes { (current: UnsafeRawBufferPointer) in
-          locate(base, current, time: frame.time, rest: rest, plane: plane)
+        guard let pixels = native ? frame.nativeLuma : frame.pixels else { return nil }
+        return pixels.withUnsafeBytes { (current: UnsafeRawBufferPointer) in
+          locate(base, current, time: frame.time, rest: rest, plane: plane, scale: native ? 2 : 1)
         }
       }
     }
@@ -137,17 +141,22 @@ struct StrikeClub {
   /// shadows and any head whose approach structure runs off the image.
   private static func locate(
     _ base: UnsafeRawBufferPointer, _ image: UnsafeRawBufferPointer, time: Double,
-    rest: StrikeSample, plane: Plane
+    rest: StrikeSample, plane: Plane, scale: Int = 1
   ) -> Edge? {
-    let d = rest.diameter
-    let a = max(0, Int(rest.y - 7 * d))
-    let b = min(539, Int(rest.y + 4 * d))
-    let left = plane.direction > 0 ? 0 : max(0, Int(rest.x - d / 2))
-    let right = plane.direction > 0 ? min(959, Int(rest.x + d / 2)) : 959
+    let factor = Double(scale)
+    let width = 960 * scale, height = 540 * scale
+    guard base.count == width * height, image.count == base.count else { return nil }
+    let d = rest.diameter * factor
+    let u0 = (rest.x + 0.5) * factor - 0.5
+    let v0 = (rest.y + 0.5) * factor - 0.5
+    let a = max(0, Int(v0 - 7 * d))
+    let b = min(height - 1, Int(v0 + 4 * d))
+    let left = plane.direction > 0 ? 0 : max(0, Int(u0 - d / 2))
+    let right = plane.direction > 0 ? min(width - 1, Int(u0 + d / 2)) : width - 1
     let narrow = max(3, Int(0.30 * d))
     var bands: [[Row]] = []
     for row in a...b {
-      let offset = row * 960
+      let offset = row * width
       var best: Row?
       var strength = 0
       var u = left
@@ -167,7 +176,7 @@ struct StrikeClub {
             total += difference
           }
           u += 1
-        } while u <= right && u - last <= 2
+        } while u <= right && u - last <= 2 * scale
         let size = last - start + 1
         guard size >= narrow, Double(size) < d * 3.7, start > left, last < right, total > strength
         else { continue }
@@ -175,7 +184,7 @@ struct StrikeClub {
         strength = total
       }
       guard let best else { continue }
-      if let prev = bands.last?.last, best.y - prev.y <= 2,
+      if let prev = bands.last?.last, best.y - prev.y <= 2 * scale,
         abs(best.front - prev.front) < Int(0.65 * d)
       {
         bands[bands.count - 1].append(best)
@@ -199,15 +208,17 @@ struct StrikeClub {
       let signal = core.reduce(0) { $0 + $1.width }
       guard signal > score else { continue }
       let fit = Line(core.map { (Double($0.y), Double($0.front)) })
-      let x = fit.at(mid) + 0.5 * plane.direction
-      let p = plane.project(x, mid)
+      // Fit the edge before converting it to the common camera coordinates.
+      func grid(_ value: Double) -> Double { (value + 0.5) / factor - 0.5 }
+      let x = grid(fit.at(mid) + 0.5 * plane.direction)
+      let p = plane.project(x, grid(mid))
       guard p.x < 0, p.x > -1.2, abs(p.y) < 0.085 + 0.55 * abs(p.x),
         abs(fit.slope) < 1, fit.rms <= 0.18 * d
       else { continue }
-      let from = plane.project(fit.at(mid - 1), mid - 1)
-      let to = plane.project(fit.at(mid + 1), mid + 1)
+      let from = plane.project(grid(fit.at(mid - factor)), grid(mid) - 1)
+      let to = plane.project(grid(fit.at(mid + factor)), grid(mid) + 1)
       let supported = fit.rms < 0.055 * d && Double(core.count) > 0.70 * d
-      let point = StrikeSample(x: x, y: mid, diameter: span, time: time)
+      let point = StrikeSample(x: x, y: grid(mid), diameter: span / factor, time: time)
       candidate = Edge(point: point, x: p.x, y: p.y, tangent: supported ? (to - from) / 2 : nil)
       score = signal
     }

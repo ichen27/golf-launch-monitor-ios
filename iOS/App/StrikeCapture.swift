@@ -9,10 +9,15 @@ struct StrikeCapture {
     var iso = 0.0
     var exposureOffset: Double?
     var optics: LeadOptics?
+    // Packed sensor luma, before the trigger image is scaled or range-expanded.
+    var nativeLuma: Data?
   }
 
   let id = UUID()
-  let frames: [Frame]
+  private(set) var frames: [Frame]
+  mutating func releaseSavedSensorPlanes() {
+    for i in frames.indices { frames[i].nativeLuma = nil }
+  }
   var samples: [StrikeSample]
   let width, height: Int
   let fov, tilt, roll, direction: Double
@@ -37,6 +42,10 @@ struct StrikeCapture {
   var leadOptics: LeadOptics?
   var requestedLeadVideo = false
   var isUltraWideLead: Bool { !close && foam == nil && leadOptics?.isUltraWide == true }
+  var hasNativeLead: Bool {
+    !close && foam == nil && leadOptics?.isUltraWide == false && !frames.isEmpty
+      && frames.allSatisfy { $0.nativeLuma?.count == 1920 * 1080 }
+  }
 
   // Horizontal Close uses one fixed, right-moving setup. Gravity measures
   // tilt and roll only. Yaw depends on following the placement instructions.
@@ -111,6 +120,27 @@ struct StrikeCapture {
       }
     #endif
     if let videoRangeLuma { metadata["videoRangeLuma"] = videoRangeLuma }
+    if frames.contains(where: { $0.nativeLuma != nil }) {
+      guard hasNativeLead else { throw CocoaError(.fileWriteUnknown) }
+      // Keep frames.gray and every legacy coordinate on the trigger grid.
+      // Both streams use the same PTS and row order, sensor pixel = 2p + 0.5.
+      let name = "frames-1080.gray"
+      metadata["nativeLuma"] = ["file": name, "width": 1920, "height": 1080,
+        "rowBytes": 1920, "pixelScale": 2, "pixelOffset": 0.5] as [String: Any]
+      let url = staging.appendingPathComponent(name)
+      try Data().write(to: url)
+      let output = try FileHandle(forWritingTo: url)
+      do {
+        for frame in frames {
+          guard let data = frame.nativeLuma else { throw CocoaError(.fileWriteUnknown) }
+          try output.write(contentsOf: data)
+        }
+        try output.close()
+      } catch {
+        try? output.close()
+        throw error
+      }
+    }
     if let leadOptics {
       let encoder = JSONEncoder()
       metadata["leadOptics"] = try JSONSerialization.jsonObject(with: encoder.encode(leadOptics))
@@ -200,6 +230,25 @@ final class StrikeProcessor {
   struct Chroma {
     let bytes: UnsafePointer<UInt8>
     let width, height, pitch: Int
+    // Borrowed from the same locked buffer. Copy only when a Main ball is armed.
+    var sensorLuma: UnsafePointer<UInt8>?
+    var sensorPitch = 0
+
+    func copyMainLuma(into packed: inout Data) -> Bool {
+      guard width == 960, height == 540, sensorPitch >= 1920, let sensorLuma else { return false }
+      if packed.count != 1920 * 1080 { packed = Data(count: 1920 * 1080) }
+      packed.withUnsafeMutableBytes { (bytes: UnsafeMutableRawBufferPointer) in
+        let dest = bytes.baseAddress!
+        if sensorPitch == 1920 {
+          dest.copyMemory(from: sensorLuma, byteCount: 1920 * 1080)
+        } else {
+          for y in 0..<1080 {
+            (dest + y * 1920).copyMemory(from: sensorLuma + y * sensorPitch, byteCount: 1920)
+          }
+        }
+      }
+      return true
+    }
 
     /// Project toward red for orange foam against green turf. White retains
     /// its luminance. Keep this plane separate from exported sensor luma.
@@ -492,10 +541,18 @@ final class StrikeProcessor {
         } else {
           for row in 0..<height { pixels.append(luma.advanced(by: row * stride), count: width) }
         }
+        let main = aim.nativeFlight && !close && aim.foam == nil && leadOptics?.isUltraWide == false
+        // While the ball is at rest only the pre-roll is needed. Recycle
+        // packed buffers so a long address does not allocate 2 MB every tick.
+        let limit = main ? (tracker?.locked?.time == time ? 13 : 42) : 52
+        var plane = Data()
+        while frames.count >= limit || (!frames.isEmpty && time - frames[0].time > 0.21) {
+          plane = frames.removeFirst().nativeLuma ?? Data()
+        }
+        let copied = main && chroma?.copyMainLuma(into: &plane) == true
         frames.append(.init(time: time, pixels: pixels, exposure: exposure.isFinite ? exposure : 0,
           iso: iso.isFinite ? iso : 0, exposureOffset: exposureOffset?.isFinite == true ? exposureOffset : nil,
-          optics: leadOptics))
-        while frames.count > 52 || time - frames[0].time > 0.21 { frames.removeFirst() }
+          optics: leadOptics, nativeLuma: copied ? plane : nil))
       }
       if let samples, let pose {
         let candidate = StrikeCapture(
@@ -505,7 +562,8 @@ final class StrikeProcessor {
           foam: aim.foam, club: aim.club, sessionID: aim.sessionID,
           placement: aim.placement, leadTriggerTime: tracker?.confirmedLeadCue,
           leadOptics: frames.last(where: { $0.time <= (samples.first?.time ?? time) })?.optics ?? leadOptics,
-          requestedLeadVideo: wide && aim.foam == nil && aim.archiveVideo && aim.sessionID != nil)
+          requestedLeadVideo: !close && aim.foam == nil && (wide || aim.nativeFlight)
+            && aim.archiveVideo && aim.sessionID != nil)
         // Preserve covered departures for the native 3D fit and no-read
         // archive. Legacy review still needs its independent qualification.
         if aim.nativeFlight || tracker?.recoveredCover != true || candidate.launch != nil {

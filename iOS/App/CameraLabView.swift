@@ -130,6 +130,13 @@ struct CameraLabView: View {
   }
 
   @ViewBuilder private func marks(in size: CGSize) -> some View {
+    if model.position == .lead, model.ball == nil, !model.busy {
+      let address = MainCameraOptics.leadAddress
+      let point = LabPreviewGeometry.point(Pixel(address.x, address.y), size: size, portrait: false)
+      Circle().stroke(.white, style: StrokeStyle(lineWidth: 2, dash: [5, 4]))
+        .shadow(radius: 2).frame(width: 36, height: 36).position(point)
+        .accessibilityLabel("Suggested ball position")
+    }
     if let ball = model.ball {
       let a = LabPreviewGeometry.point(ball, size: size, portrait: model.portrait)
       if let target = model.target {
@@ -149,6 +156,9 @@ struct CameraLabView: View {
     if model.phase == .unavailable { return "Choose settings or review saved takes." }
     if let error = model.placementError { return error }
     if let message = model.message { return message }
+    if model.position == .lead && !model.busy && !model.liveReads {
+      return "Aim about \(MainCameraOptics.leadTiltDegrees)° down. Frame the ball in the dashed circle."
+    }
     guard model.liveReads else { return model.busy ? "Recording continuously" : "Video only · No setup needed" }
     if model.ball == nil { return "Tap the center of the ball on the mat." }
     if model.target == nil { return "Tap the ground farther down the target line." }
@@ -297,49 +307,53 @@ private struct LabOptions: View {
               Text(pos.rawValue.capitalized).tag(pos)
             }
           }.pickerStyle(.segmented)
+            .onChange(of: position) { _, position in
+              if position == .lead {
+                liveReads = false
+                if model.options.contains(.lead) { pick([.lead]) }
+              }
+            }
         } header: { Text("Position") } footer: {
           Text(position == .behind ? "Mount the phone upright." : "Turn the top of the phone to the left.")
         }
         Section {
-          Picker("Cameras", selection: count) {
-            Text("One camera").tag(1)
-            if model.options.contains(where: { $0.lenses.count == 2 }) { Text("Two cameras").tag(2) }
-          }.pickerStyle(.segmented)
-          Picker(config.lenses.count == 1 ? "Lens" : "Preview & reads", selection: lens) {
-            ForEach(LabLens.allCases.filter { lens in
-              config.lenses.count == 2 ? config.lenses.contains(lens) : model.options.contains { $0.lenses == [lens] }
-            }, id: \.self) { lens in Text(lens.label).tag(lens) }
-          }
-          Picker("Resolution", selection: Binding(get: { config.height }, set: { h in
-            pick(model.options.filter { $0.lenses == config.lenses && $0.height == h })
-          })) {
-            ForEach(Set(model.options.filter { $0.lenses == config.lenses }.map(\.height)).sorted(by: >), id: \.self) {
-              Text(String($0) + "p").tag($0)
+          if position == .lead {
+            if model.options.contains(.lead) {
+              Label("1× Main · 1080p · 240 fps", systemImage: "camera")
+                .accessibilityIdentifier("labLeadMain")
+            } else {
+              Text("Lead requires 1080p at 240 fps on the 1× Main camera.")
+                .foregroundStyle(caution)
             }
+          } else {
+            formatPickers
           }
-          Picker("Frame rate", selection: Binding(get: { config.fps }, set: { fps in
-            pick(model.options.filter { $0.lenses == config.lenses && $0.height == config.height && $0.fps == fps })
-          })) {
-            ForEach(model.options.filter { $0.lenses == config.lenses && $0.height == config.height }, id: \.self) {
-              Text("\($0.fps) fps").tag($0.fps)
-            }
-          }.pickerStyle(.segmented)
           Picker("Max exposure", selection: $limit) {
             ForEach(ExposureLimit.allCases, id: \.self) { Text($0.label).tag($0) }
           }
         } header: { Text("Video") } footer: {
-          Text(config.lenses.count == 2
-            ? "Both rear cameras record. Only the selected lens supplies the preview and live estimates. Rates reflect formats shared by both lenses."
-            : "Continuous silent video. Available rates depend on the lens and resolution.")
-        }
-        Section {
-          Toggle("Live reads", isOn: $liveReads).disabled(config.fps < 60 || !model.hasModel)
-            .accessibilityIdentifier("labLive")
-          if liveReads {
-            Stepper("Lens height · \(height) cm", value: $height, in: 10...250)
+          if position == .lead {
+            Text("Frame the approaching clubhead and the first part of the ball flight. Leave space on both sides of the ball.")
+          } else {
+            Text(config.lenses.count == 2
+              ? "Both rear cameras record. Only the selected lens supplies the preview and live estimates. Rates reflect formats shared by both lenses."
+              : "Continuous silent video. Available rates depend on the lens and resolution.")
           }
-        } header: { Text("Experimental") } footer: {
-          Text(readHint)
+        }
+        if position == .lead {
+          Section {
+            Text("Camera Lab records continuous Lead video. Use Shot Lab for full-resolution measurements.")
+          }
+        } else {
+          Section {
+            Toggle("Live reads", isOn: $liveReads).disabled(config.fps < 60 || !model.hasModel)
+              .accessibilityIdentifier("labLive")
+            if liveReads {
+              Stepper("Lens height · \(height) cm", value: $height, in: 10...250)
+            }
+          } header: { Text("Experimental") } footer: {
+            Text(readHint)
+          }
         }
       }
       .navigationTitle("Capture settings").navigationBarTitleDisplayMode(.inline)
@@ -350,9 +364,36 @@ private struct LabOptions: View {
             model.configure(config, position: position, primary: primary, liveReads: liveReads, height: height, limit: limit)
             dismiss()
           }.accessibilityIdentifier("labApply")
+            .disabled(!config.accepts(position: position, primary: primary, liveReads: liveReads))
         }
       }.tint(accent)
     }
+  }
+
+  @ViewBuilder private var formatPickers: some View {
+    Picker("Cameras", selection: count) {
+      Text("One camera").tag(1)
+      if model.options.contains(where: { $0.lenses.count == 2 }) { Text("Two cameras").tag(2) }
+    }.pickerStyle(.segmented)
+    Picker(config.lenses.count == 1 ? "Lens" : "Preview & reads", selection: lens) {
+      ForEach(LabLens.allCases.filter { lens in
+        config.lenses.count == 2 ? config.lenses.contains(lens) : model.options.contains { $0.lenses == [lens] }
+      }, id: \.self) { lens in Text(lens.label).tag(lens) }
+    }
+    Picker("Resolution", selection: Binding(get: { config.height }, set: { h in
+      pick(model.options.filter { $0.lenses == config.lenses && $0.height == h })
+    })) {
+      ForEach(Set(model.options.filter { $0.lenses == config.lenses }.map(\.height)).sorted(by: >), id: \.self) {
+        Text(String($0) + "p").tag($0)
+      }
+    }
+    Picker("Frame rate", selection: Binding(get: { config.fps }, set: { fps in
+      pick(model.options.filter { $0.lenses == config.lenses && $0.height == config.height && $0.fps == fps })
+    })) {
+      ForEach(model.options.filter { $0.lenses == config.lenses && $0.height == config.height }, id: \.self) {
+        Text("\($0.fps) fps").tag($0.fps)
+      }
+    }.pickerStyle(.segmented)
   }
 
   private var readHint: String {

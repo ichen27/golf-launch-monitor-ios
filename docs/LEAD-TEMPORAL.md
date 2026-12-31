@@ -1,5 +1,7 @@
 # Lead Ultra Wide observation model
 
+> **Historical 0.5× study.** Use [Lead Main](LEAD-MAIN.md) for new captures, generation and fitting. Reproduce this study at [the archived revision](https://github.com/ichen27/physics-informed-ml-golf-sim/tree/176896f90815bb9222203a8adfaeb4d6b4e931ce).
+
 [Training coverage and held-out results](LEAD-RESULTS.md) · [First session on iPhone](FIELD-LIVE-3D.md#first-session-with-the-ultra-wide-camera)
 
 This experimental Play mode uses the physical 0.5× camera during the swing. It expects a fixed phone and a stationary regulation ball. It measures the approaching club in the image and fits the departing ball in 3D. The club track alone cannot establish face angle, impact location or physical clubhead speed. A missing ball launch remains a no-read.

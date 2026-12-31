@@ -134,7 +134,8 @@ import SwiftUI
 
   func configure(_ setting: LabConfiguration, position: PhonePosition, primary: LabLens,
                  liveReads: Bool, height: Int, limit: ExposureLimit) {
-    guard !busy, options.contains(setting), setting.lenses.contains(primary) else { return }
+    guard !busy, options.contains(setting),
+      setting.accepts(position: position, primary: primary, liveReads: liveReads) else { return }
     let changed = setting != config || self.limit != limit
     self.limit = limit
     if changed || self.primary != primary || self.position != position || self.liveReads != liveReads {

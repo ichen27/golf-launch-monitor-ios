@@ -10,6 +10,12 @@ camera_tests=(
   -only-testing:SwingScopeTests/FlightTests/testSpinRouting
   -only-testing:SwingScopeTests/LeadTemporalTests
   -only-testing:SwingScopeTests/LeadUltraWideTests
+  -only-testing:SwingScopeTests/StrikeCaptureTests/testLeadScoringIssueSeparatesShotLabFromScoredGames
+  -only-testing:SwingScopeTests/LiveBall3DTests/testNativeLeadPreRollReusesStorageWithoutOverwritingEarlierFrames
+  -only-testing:SwingScopeTests/LiveBall3DTests/testMainMeasurementNeverScoresAnIncompleteSensorWindow
+  -only-testing:SwingScopeTests/LiveBall3DTests/testMainNativeBallUsesOriginalPixelsAndCorrectsRowTimeOnlyOnce
+  -only-testing:SwingScopeTests/LiveBall3DTests/testLeadMainSensorPitchAndArchive
+  -only-testing:SwingScopeTests/StrikeClubTests/testLeadMainClubApproachIsMeasuredOnSensorPlane
   -only-testing:SwingScopeTests/CameraLabTests
   -only-testing:SwingScopeTests/CameraLabCaptureTests
   -only-testing:SwingScopeTests/CameraLabWriterTests

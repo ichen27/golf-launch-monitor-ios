@@ -107,9 +107,7 @@ final class CameraLabEngine {
             self.interrupt(message)
           }
         })
-        guard self.streams.count == config.lenses.count,
-          Set(self.streams.map(\.lens)) == Set(config.lenses),
-          self.streams.allSatisfy({ $0.width == config.width && $0.height == config.height && $0.fps == config.fps })
+        guard config.matches(self.streams)
         else { throw Issue("The camera format changed. Pick another setting.") }
         if self.motion.isDeviceMotionAvailable {
           self.motion.deviceMotionUpdateInterval = 1.0 / 50
@@ -171,7 +169,9 @@ final class CameraLabEngine {
   func start(_ config: LabConfiguration, primary: LabLens, setup: LabReadSetup?,
              position: PhonePosition, root: URL) {
     queue.async { [self] in
-      guard self.take == nil, self.ready, let stream = self.streams.first(where: { $0.lens == primary })
+      guard self.take == nil, self.ready,
+        config.accepts(position: position, primary: primary, liveReads: setup != nil),
+        config.matches(self.streams), let stream = self.streams.first(where: { $0.lens == primary })
       else {
         self.sink?(.finished("Camera unavailable. Retry the preview.", cameraOpen: false))
         return

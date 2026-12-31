@@ -4,6 +4,7 @@ pub mod arc;
 pub mod archive;
 pub mod calibration;
 pub mod camera;
+pub mod camera_main;
 pub mod charts;
 pub mod compact;
 pub mod dataset;

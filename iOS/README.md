@@ -51,20 +51,14 @@ The same 240 fps camera supplies setup and shot video. The app uses a 42.67 mm d
 
 For Main, stage the [native detector](../docs/NATIVE-DETECTOR.md) with the Xcode build setting `DIMPLE_FLIGHT_DETECTOR` pointing to the private export. Older packs and regressors are deprecated and excluded from builds. **Record only** continues recording independently of shot detection.
 
-## Lead at 0.5× and 240 fps
+## Lead at 1× and 240 fps
 
-See [measured coverage and limitations](../docs/LEAD-RESULTS.md) and the [first-session guide](../docs/FIELD-LIVE-3D.md#first-session-with-the-ultra-wide-camera).
+Use [1× Main](../docs/LEAD-MAIN.md) in landscape. Lead requires the physical rear Main lens at 1920 × 1080 and nominal 240 fps. The 0.5× setup is historical. Its recordings retain their original calibration.
 
-Regulation **Lead** in Play requests the physical Ultra Wide lens at 1920 × 1080 and 240 fps. If that format is unavailable, setup shows **1× Main**. You can also choose Main for comparison. Changing lenses clears aim and calibration. Stereo, AR and foam use Main.
-
-- Start in **Shot Lab**. Turn the top edge left, mount the phone across from you clear of the swing and shot, aim about 45° down and level the long edge. Leave about two thirds of the view open toward the target. Use bright, even light.
-- Start with a white regulation ball directly on the mat. Once the height locks, align the target, set the club and enter the tee gap for the shot in **Setup**. During a session, select the club first, reopen the club picker and use **Tee → Apply** to change its saved gap. Wait for **Ready**. The camera shortens its exposure for motion once armed. Add light if the image becomes too dark. Try high-contrast colored balls after checking white.
-- To compare with TrackMan, follow the [field attempt log and pairing check](../docs/FIELD-LIVE-3D.md#pair-lead-attempts-with-trackman). Keep an ordered record of the club, ball color, tee gap, time and reference result for **every** attempt. Include missed triggers and no-reads in the count. Start with a short set and check that the videos open before continuing.
-- In **Sessions**, open the filmstrip for the 960 × 540 impact frames and the play icon for the matching color clip when available. A triggered burst requests a 1080p review movie from the compressed video buffer even on a no-read. A missed trigger creates no burst. Video storage can fail independently of the burst. Check **Clips** for saved movies.
-
-Set `DIMPLE_LEAD_TEMPORAL=/private/path/LeadTemporal.json` when building with Xcode. A missing model leaves 0.5× available for collecting unscored attempts in Shot Lab. Scored modes require the model and a spin estimate. Accuracy on real Ultra Wide swings needs independent testing.
-
-The 0.5× setup uses the frame lens matrix when available. Otherwise it estimates focal length from the active format's field of view and assumes a centered principal point. The `leadOptics` field records the source, format, distortion correction state and intrinsics in unrotated 960 × 540 pixel centers. Burst metadata includes `frameOptics`, sensor timestamps, shutter duration, ISO, exposure offset and the source of the rolling-shutter estimate. The 3 ms readout is a prior. The color clip and burst share a UUID in separate `FullSwings` and `Strike` directories. The burst's `requestedClipID` records the request. Verify the corresponding `swing.mov` and its clock before training.
+- In **Shot Lab** select **Lead side**, regulation ball and ball setup. Place the phone clear of the swing across from you, slightly ahead of the ball, with its top edge left. Start at about 47° down and level the long edge.
+- Place a white regulation ball directly on the mat. After the height locks, mark the intended target direction along a straight edge. Choose the club and tee gap. Check that the incoming club and early flight both fit.
+- After a swing, check **Sessions** for the impact burst and **Clips** for any companion movie. Keep untriggered swings in a separate attempt log. Recording can fail independently of a valid estimate.
+- The trigger and displayed coordinates use a 960 × 540 grid. The native measurement pass uses full-size pixels saved in `frames-1080.gray`. Budget up to 109 MB per regulation burst before video, with less for short windows. **Record only** is preferable for continuous footage when triggers are being evaluated.
 
 ## Stereo calibration in Play
 
@@ -75,7 +69,7 @@ The 0.5× setup uses the frame lens matrix when available. Otherwise it estimate
 
 In horizontal Play setup, turn the top edge of the phone to the left. Follow the arrow over the preview. Two arrows adjust downward tilt. A single arrow identifies the end to raise. When the bar turns green, keep the stand still. A green level means the phone angle is ready. Wait for the measured stereo height before aiming. **Use manual height** switches to manual setup.
 
-Lead with Main accepts 45–75° down. Lead with Ultra Wide accepts 33–75° down. Close Trail needs 52.38° down within 3°. Both use a ±1.5° roll limit. Standard Trail uses its own more upright camera position. Each guide uses that position’s capture rules.
+Lead with Main accepts 45–75° down. Close Trail needs 52.38° down within 3°. Both use a ±1.5° roll limit. Standard Trail uses its own more upright camera position. Each guide uses that position’s capture rules.
 
 The setup uses three synchronized pairs and checks surface agreement across frames and regions. It then checks the 1080p Main view against setup landmarks, gravity and a short measurement of delivered frame times. A matched view alone cannot supply a height. Verified height and focal length set the scale of the camera geometry. The existing impact models and their training ranges still apply. A single high-speed view cannot directly measure every airborne depth, club point or body joint.
 
@@ -127,15 +121,15 @@ Version 3 compares two sampling grids on the same pairs when resolution allows. 
 
 Open **Play → More → Camera Lab**. The settings row above **Record video** shows the selected preview lens, position, resolution and requested rate. Tap it to set up a take. Camera Lab keeps its settings and results separate from Play and Record only.
 
-1. Choose **Behind** for an upright phone or **Trail** or **Lead** for a horizontal phone with the top edge to the left. Keep the stand fixed. Pick one rear lens or **Two cameras** for Main and Ultra Wide together. Dual mode uses the same resolution and frame rate on both lenses. Choose which lens supplies the preview and optional estimates.
-2. Choose an available 720p or 1080p format and frame rate. The app checks the hardware again when you apply the format. Check the actual fps and camera drops in the preview. Lower the rate or resolution if the pair exceeds the device budget. **Max exposure** limits shutter time to reduce blur. Try Auto first and 2 ms or 1 ms in bright light.
-3. Leave **Live reads** off to record immediately. For optional launch estimates, enable it at 60 fps or faster with the flight detector installed. Enter the height of the selected lens above the mat. Tap the center of a white regulation ball resting directly on the mat, then a point farther along the intended line on the same level surface. Use **Reset** to correct the marks.
+1. Choose **Behind** for an upright phone or **Trail** or **Lead** for a horizontal phone with the top edge to the left. Keep the stand fixed. Lead records only the physical Main at 1080p240. Use Shot Lab for measured Lead shots. For Behind or Trail, pick one rear lens or **Two cameras** for Main and Ultra Wide together. Dual mode uses the same resolution and frame rate on both lenses. Choose which lens supplies the preview and optional estimates.
+2. For Behind or Trail, choose an available 720p or 1080p format and frame rate. The app checks the hardware again when you apply the format. Check the actual fps and camera drops in the preview. Lower the rate or resolution if the pair exceeds the device budget. **Max exposure** limits shutter time to reduce blur. Try Auto first and 2 ms or 1 ms in bright light.
+3. Lead saves continuous video without diagnostic live reads. For Behind and Trail, leave **Live reads** off to record immediately. For optional launch estimates, enable it at 60 fps or faster with the flight detector installed. Enter the height of the selected lens above the mat. Tap the center of a white regulation ball resting directly on the mat, then a point farther along the intended line on the same level surface. Use **Reset** to correct the marks.
 4. Tap **Record**. With live reads, wait for ball lock before swinging. Place each new ball at the same mark. The lab attempts ball speed, launch angle and signed direction on the preview feed. A weak track can return a reason without numbers. A missed trigger may create no entry. Count actual swings separately.
 5. Tap **Stop** to finish. Open **Takes** for playback, saved frame rates, drops and live results. **Share take and data** exports local files from the active golfer’s take. Each lens has a silent movie and a CSV of sample timestamps. Use the raw timestamps and offsets in `capture.json` to align the streams. Matching frame numbers do not imply simultaneous exposures. `take.json` records the test settings, initial gravity when available, optional calibration marks and results.
 
 Recording continues across missed shots. Leaving the foreground, a camera interruption, low storage or a writer failure can end a take early. Check each movie before counting it as complete. Camera Lab does not combine the two views into a stereo launch or change scores. The live detector uses a manual ground plane, nominal lens optics and a stationary-ball departure trigger. Its performance with real swings, especially at lower rates and on Ultra Wide, needs device testing.
 
-For a lens comparison, keep the mount, ball, club, lighting and target fixed. Record Main alone at 240 fps, Ultra Wide alone at 240 fps and the pair at its highest working rate. Repeat the marks for each lens. Log misses and matched reference values for every take.
+For a Behind or Trail lens comparison, keep the mount, ball, club, lighting and target fixed. Record Main alone at 240 fps, Ultra Wide alone at 240 fps and the pair at its highest working rate. Repeat the marks for each lens. Log misses and matched reference values for every take.
 
 ## Continuous recording for field tests
 
@@ -248,14 +242,14 @@ The Unity export, compiled frameworks, local inference weights and device signin
 
 For **Trail** and **Lead**, turn the top edge left. Both let you start on an empty mat. For **Behind**, see [upright setup](#remember-camera-settings).
 
-1. **Camera height** — Use automatic ball setup or measure vertically from the hitting mat to the center of the active lens and enter decimal feet. Dimple remembers separate manual heights for each position and Lead lens. For Trail (0.33–5.25 ft), use the in-app placement guide. For right-handed play, start 1.77 m behind the ball and 57 cm right when facing the target. Keep the downward tilt under 45°. For Lead (1.64–8.2 ft), mount high across from you, just ahead of the ball. Tilt down 33°–75° for 0.5× or 45°–75° for 1×, with roll within ±1.5°. Keep the stand clear of the swing and shot.
+1. **Camera height** — Use automatic ball setup or measure vertically from the hitting mat to the center of the active lens and enter decimal feet. Dimple remembers separate manual heights for each position and Lead lens. For Trail (0.33–5.25 ft), use the in-app placement guide. For right-handed play, start 1.77 m behind the ball and 57 cm right when facing the target. Keep the downward tilt under 45°. For Lead (1.64–8.2 ft), mount high across from you, just ahead of the ball. Tilt down 45°–75° for 1×, with roll within ±1.5°. Keep the stand clear of the swing and shot.
 2. **Hitting zone** — Choose the ball type. Tap the mat to move the box, leaving room for early flight. Trail also allows dragging the box. Keep the ball away from the striped edges. For a scored Lead round use a regulation ball.
 3. **Align target** — Tap the near end of a mat edge parallel to play, then a second point farther along it toward the target. Use **Undo** for a misplaced first point. Trail also supports **Screen edge**. Tap the ends of the physical bottom edge from left to right, below the horizon. If setup needs a correction, follow the instruction above the button. Tap **Start round** on a course or the corresponding start button in another mode. Wait for Ready before swinging.
 
 If Start is unavailable, keep the measured height and follow the live instructions for the selected position.
 
 - **Trail** checks the box against the ground visible from the camera. If you see **Move box lower** or **Move box higher**, tap it to try an in-range part of the picture. Confirm that the box covers the real hitting spot. The suggestion is based on geometry and cannot identify the mat. If the second aim mark is rejected, tap a different point without redoing the first. Use **Undo** to replace the first mark.
-- **Lead** shows both tilt and roll when the camera needs adjustment. Aim about 45° down at 0.5× or 58° down at 1×. Keep roll within ±1.5°. Correcting the height entry cannot fix these angles.
+- **Lead** shows both tilt and roll when the camera needs adjustment. Aim about 47° down at 1×. Keep roll within ±1.5°. Correcting the height entry cannot fix these angles.
 - If the phone moves enough to reset the box and aim, place the box again and mark the target. Check the height if the lens moved vertically. A slide or rotation about the vertical axis can change aim without triggering a warning.
 
 **Check mat edges** is optional in Trail and Behind setup after you mark a mat line. Place the box inside a darker hitting strip with both long edges visible against lighter turf. The app looks for two boundaries that point the same way on the floor. Check both yellow lines against the live image. Choose **Use strip aim** only if both follow the strip and the strip is parallel to your target. **Keep my marks** preserves your line. If the camera moves or the edges disagree, check placement and mark again. The app cannot tell where a simulator is aimed.
@@ -361,7 +355,7 @@ For manual analysis in the simulator choose **Range → Preview controls → Rec
 
 ## Enable inference
 
-Use the Xcode settings in [the model guide](../docs/ENVIRONMENTS.md). Main requires `DIMPLE_FLIGHT_DETECTOR`, Ultra Wide Lead uses `DIMPLE_LEAD_TEMPORAL` and real-only spin uses `DIMPLE_SPIN_MODEL`. Each setting points to one private file with its original receipt beside it. No private exports belong in Fixtures. The bundled example videos are for offline replay only.
+Use the Xcode settings in [the model guide](../docs/ENVIRONMENTS.md). Main requires `DIMPLE_FLIGHT_DETECTOR` and real-only spin uses `DIMPLE_SPIN_MODEL`. Each setting points to one private file with its original receipt beside it. No private exports belong in Fixtures. The bundled example videos are for offline replay only.
 
 ## Automatic trajectory detection
 

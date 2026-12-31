@@ -37,13 +37,39 @@ fn verify(bytes: &[u8], expected: &str) -> Result<(), String> {
 }
 
 fn decode(blob: &[u8], delta: bool) -> Result<Vec<u8>, String> {
+    decode_sized(
+        blob,
+        delta,
+        FRAME,
+        "{'descr': '|u1', 'fortran_order': False, 'shape': (37, 540, 960), }",
+    )
+}
+
+/// Native clips are independently hashed NPZs. The old delta format is
+/// deliberately restricted to its original byte stride.
+pub fn read_main(dir: &Path, expected: &str) -> Result<Vec<u8>, String> {
+    let path = dir.join("pixels.npz");
+    if !regular(&path)? || regular(&dir.join("pixels.delta"))? {
+        return Err("expected native Main NPZ".into());
+    }
+    let blob = fs::read(path).map_err(err)?;
+    verify(&blob, expected)?;
+    decode_sized(
+        &blob,
+        false,
+        crate::camera_main::WIDTH * crate::camera_main::HEIGHT,
+        "{'descr': '|u1', 'fortran_order': False, 'shape': (37, 1080, 1920), }",
+    )
+}
+fn decode_sized(blob: &[u8], delta: bool, frame: usize, header: &str) -> Result<Vec<u8>, String> {
+    let size = 37 * frame;
     let mut zip = ZipArchive::new(Cursor::new(blob)).map_err(err)?;
     if zip.len() != 1 {
         return Err("expected one pixel array".into());
     }
     let name = if delta { ENTRY } else { "frames.npy" };
     let entry = zip.by_name(name).map_err(err)?;
-    let n = if delta { SIZE } else { SIZE + 128 };
+    let n = if delta { size } else { size + 128 };
     if entry.size() != n as u64 {
         return Err("unexpected capture length".into());
     }
@@ -56,16 +82,15 @@ fn decode(blob: &[u8], delta: bool) -> Result<Vec<u8>, String> {
         return Err("bad pixel stream".into());
     }
     if delta {
-        for i in FRAME..SIZE {
-            pixels[i] = pixels[i].wrapping_add(pixels[i - FRAME]);
+        for i in frame..size {
+            pixels[i] = pixels[i].wrapping_add(pixels[i - frame]);
         }
     } else {
         // A byte count alone cannot distinguish transposed images or an
         // array of another dtype. Accept the pilot and current writer layout.
         if !pixels.starts_with(b"\x93NUMPY\x01\x00\x76\x00")
             || pixels[127] != b'\n'
-            || std::str::from_utf8(&pixels[10..127]).map(str::trim).ok()
-                != Some("{'descr': '|u1', 'fortran_order': False, 'shape': (37, 540, 960), }")
+            || std::str::from_utf8(&pixels[10..127]).map(str::trim).ok() != Some(header)
         {
             return Err("invalid Lead array header".into());
         }

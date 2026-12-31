@@ -22,6 +22,46 @@ extension ExposureLimit {
 /// Intrinsics in the 960-wide analysis image. The Main setup uses horizontal
 /// focal length only. Lead Ultra Wide also preserves the principal point.
 struct MainCameraOptics {
+  static let leadRequirement = "Lead requires the rear 1× Main camera at 1080p and 240 fps."
+  // Match the Main render's 37% / 61% address in preview coordinates. This
+  // is a starting cue. Measured ball location and gravity take precedence.
+  static let leadAddress = CGPoint(x: 355, y: 329)
+  static let leadTiltDegrees = 47
+
+  static func supportsLead(width: Int, height: Int, minimum: Double, maximum: Double) -> Bool {
+    let target = LabConfiguration.lead
+    return width == target.width && height == target.height
+      && minimum.isFinite && maximum.isFinite && minimum > 0 && minimum <= maximum
+      && minimum <= Double(target.fps) && maximum >= 239.75
+  }
+
+  // Some formats advertise the NTSC rate (240000 / 1001). Writing 1/240 s
+  // to a fractional-only format would request an unsupported frame duration.
+  static func leadDuration(_ format: AVCaptureDevice.Format) throws -> CMTime {
+    let size = CMVideoFormatDescriptionGetDimensions(format.formatDescription)
+    let ranges = format.videoSupportedFrameRateRanges.filter {
+      supportsLead(width: Int(size.width), height: Int(size.height),
+        minimum: $0.minFrameRate, maximum: $0.maxFrameRate)
+    }
+    guard let best = ranges.max(by: { $0.maxFrameRate < $1.maxFrameRate }) else {
+      throw Issue(leadRequirement)
+    }
+    return best.maxFrameRate >= 240 ? CMTime(value: 1, timescale: 240) : best.minFrameDuration
+  }
+
+  // AVFoundation can renegotiate a format when the camera starts. Verify the
+  // physical input after the session commits, before reporting a usable setup.
+  static func verifyLead(_ device: AVCaptureDevice) throws {
+    let size = CMVideoFormatDescriptionGetDimensions(device.activeFormat.formatDescription)
+    let target = LabConfiguration.lead
+    guard device.deviceType == .builtInWideAngleCamera, device.position == .back,
+      device.videoZoomFactor == 1,
+      Int(size.width) == target.width, Int(size.height) == target.height,
+      abs(1 / device.activeVideoMinFrameDuration.seconds - Double(target.fps)) < 0.5,
+      abs(1 / device.activeVideoMaxFrameDuration.seconds - Double(target.fps)) < 0.5
+    else { throw Issue(leadRequirement) }
+  }
+
   let focal: Double
   let source: StereoTrial.FocalSource
   var frameK: (fy: Double, cx: Double, cy: Double)?
@@ -179,6 +219,7 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
   private var exposureLimit = ExposureLimit.auto
   private var recordingExposure = ExposureLimit.auto
   private var rate = 0
+  private var leadRecording = false
   private var previewing = false
   private var lastPreview = -1.0
   private var lastScan = -Double.infinity
@@ -705,12 +746,20 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
     guard let d = device else { return nil }
     let size = CMVideoFormatDescriptionGetDimensions(d.activeFormat.formatDescription)
     let offset = Double(d.exposureTargetOffset)
-    return CaptureInfo(
+    var capture = CaptureInfo(
       fps: rate, width: Int(size.width), height: Int(size.height),
       exposure: d.exposureDuration.seconds, iso: Double(d.iso), camera: d.localizedName,
       demo: false,
       exposureLimit: exposureLimit, exposureOffset: offset.isFinite ? offset : nil
     )
+    if leadRecording {
+      let optics = MainCameraOptics.format(d)
+      capture.leadOptics = optics.lead(format: optics, ultraWide: false, width: capture.width,
+        height: capture.height, fps: rate, corrected: d.isGeometricDistortionCorrectionEnabled)
+      capture.focusPosition = Double(d.lensPosition)
+      capture.frameDuration = d.activeVideoMinFrameDuration.seconds
+    }
+    return capture
   }
   final class Recording {
     let writer: AVAssetWriter
@@ -806,6 +855,7 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
 
   func start(
     exposureLimit: ExposureLimit, scanPreview: Bool = true, stereoCheck: Bool = false,
+    leadRecording: Bool = false,
     preview: @escaping (CGImage, V3, Double, PreviewScan, SurfaceMap.Samples?, CaptureInfo) -> Void,
     failed: @escaping (String) -> Void
   ) {
@@ -814,6 +864,7 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
       self.previewCallback = preview
       self.failure = failed
       do {
+        self.leadRecording = leadRecording
         if self.device == nil { try self.configure(stereoCheck: stereoCheck) }
         // Format and preset changes reset the auto-exposure ceiling.
         self.recordingExposure = exposureLimit
@@ -828,6 +879,14 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
         self.session.startRunning()
         if !self.session.isRunning {
           throw Issue("Camera did not start. Check device availability.")
+        }
+        if leadRecording, let device = self.device {
+          do { try MainCameraOptics.verifyLead(device) }
+          catch {
+            self.session.stopRunning()
+            self.motion.stopDeviceMotionUpdates()
+            throw error
+          }
         }
       } catch { DispatchQueue.main.async { failed(error.localizedDescription) } }
     }
@@ -869,6 +928,13 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
     output.setSampleBufferDelegate(self, queue: queue)
     let choices = d.formats.compactMap { f -> (AVCaptureDevice.Format, Int, Int32)? in
       let dim = CMVideoFormatDescriptionGetDimensions(f.formatDescription)
+      if leadRecording {
+        guard f.videoSupportedFrameRateRanges.contains(where: {
+          MainCameraOptics.supportsLead(width: Int(dim.width), height: Int(dim.height),
+            minimum: $0.minFrameRate, maximum: $0.maxFrameRate)
+        }) else { return nil }
+        return (f, LabConfiguration.lead.fps, dim.width)
+      }
       guard dim.width * 9 == dim.height * 16, dim.width >= 1280, dim.width <= 1920,
         let fps = [240, 120].first(where: { v in
           f.videoSupportedFrameRateRanges.contains {
@@ -879,6 +945,7 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
       return (f, fps, dim.width)
     }
     guard let choice = choices.max(by: { ($0.1, $0.2) < ($1.1, $1.2) }) else {
+      if leadRecording { throw Issue(MainCameraOptics.leadRequirement) }
       throw Issue("No compatible 120 or 240 fps rear camera format.")
     }
     session.beginConfiguration()
@@ -896,7 +963,14 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
       defer { d.unlockForConfiguration() }
       rate = choice.1
       d.activeFormat = choice.0
-      let interval = CMTime(value: 1, timescale: CMTimeScale(rate))
+      if leadRecording {
+        if #available(iOS 18, *), d.isAutoVideoFrameRateEnabled { d.isAutoVideoFrameRateEnabled = false }
+        if d.isGeometricDistortionCorrectionSupported { d.isGeometricDistortionCorrectionEnabled = true }
+        output.automaticallyConfiguresOutputBufferDimensions = false
+        output.deliversPreviewSizedOutputBuffers = false
+      }
+      let interval = try leadRecording ? MainCameraOptics.leadDuration(choice.0)
+        : CMTime(value: 1, timescale: CMTimeScale(rate))
       d.activeVideoMinFrameDuration = interval
       d.activeVideoMaxFrameDuration = interval
       d.videoZoomFactor = 1

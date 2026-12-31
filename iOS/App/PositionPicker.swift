@@ -46,7 +46,7 @@ enum PhonePosition: String {
 
   func instructions(recordOnly: Bool) -> String {
     if recordOnly && self == .lead {
-      return "Mount the phone high across from you, clear of the shot. Turn the top edge left and leave room for early flight."
+      return "Mount across from you, clear of the shot. Turn the top edge left. Move back until you can see the club approach and early ball flight."
     }
     return instructions
   }
@@ -58,7 +58,7 @@ enum PhonePosition: String {
     case .trail:
       return "Facing the target, place the phone behind the ball and to the right. Turn the top edge left to frame the clubhead and early flight."
     case .lead:
-      return "Mount across from you, slightly ahead of the ball and clear of the swing. Turn the top edge left, level the long edge and aim about 45° down. Leave room for flight."
+      return "Mount across from you, slightly ahead of the ball and clear of the swing. Turn the top edge left, level the long edge and aim about \(MainCameraOptics.leadTiltDegrees)° down. Frame the club approach and early flight."
     }
   }
 }
@@ -79,9 +79,9 @@ struct PositionPicker: View {
       VStack(alignment: .leading, spacing: 6) {
         Label(selection.title, systemImage: selection == .behind ? "iphone" : "iphone.landscape")
           .font(.title3.bold()).accessibilityIdentifier("positionTitle")
-        if selection == .lead && !recordOnly {
-          Text("Regulation · 0.5× at 240 fps when available. Foam uses 1× for replay.")
-            .font(.footnote.weight(.semibold)).foregroundStyle(caution)
+        if selection == .lead {
+          Text("1× Main · 1080p at 240 fps")
+            .font(.footnote.weight(.semibold)).foregroundStyle(accent)
             .accessibilityIdentifier("leadNotice")
         }
         Text(selection.instructions(recordOnly: recordOnly)).font(.footnote).foregroundStyle(quiet)

@@ -1,6 +1,6 @@
 # From a measured club delivery to a Lead horizontal image sequence
 
-> **Historical 0.5× Ultra Wide control.** This reproduces the December 30 pilot on its original 960 × 540 measurement grid. The current Lead target is the physical 1× Main camera at 1920 × 1080 and 240 fps. Keep Main capture, training, weights and accuracy reports separate.
+> **Historical 0.5× Ultra Wide control.** The Rust pilot reproduces the original 960 × 540 grid. Use [1× Main](LEAD-MAIN.md) for new recording, rendering, training and evaluation.
 
 [Generate Lead horizontal scenes from recorded TrackMan deliveries in Rust](LEAD-DELIVERIES.md). [Build a generation snapshot in Rust](RUST-IMPACT.md#fit-scenes). This page records the earlier synthetic pilot and its frozen inputs.
 

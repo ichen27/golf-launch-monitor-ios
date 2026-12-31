@@ -1,6 +1,6 @@
 # Lead horizontal camera and temporal labels
 
-> **Historical 0.5× Ultra Wide control.** This reproduces the December 30 pilot on its original 960 × 540 measurement grid. The current Lead target is the physical 1× Main camera at 1920 × 1080 and 240 fps. Keep Main capture, training, weights and accuracy reports separate.
+> **Historical 0.5× Ultra Wide control.** The Rust pilot reproduces the original 960 × 540 grid. Use [1× Main](LEAD-MAIN.md) for new recording, rendering, training and evaluation.
 
 This is a **review-only** capture and measurement path. It keeps the existing Dimple model inputs and detector exports unchanged. A review capture cannot satisfy the [approved environment checks](https://github.com/ichen27/physics-informed-ml-golf-sim/blob/2bbea15b6fae226dffc55dca1636b33603eebcb5/docs/ENVIRONMENTS.md). The regulation spin model still takes only real TrackMan records. Synthetic spin and club delivery stay outside the image observations.
 

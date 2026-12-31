@@ -33,6 +33,8 @@ pub fn sample(mut uniform: impl FnMut() -> f64, tee_m: f64, close: bool) -> Resu
             eye: DVec3::from_array(eye),
             axes: basis.transpose(),
             focal: FOCAL,
+            width: WIDTH,
+            height: HEIGHT,
         };
         let [x, y, d] = cam.project([0., 0., RADIUS + tee_m]);
         let accepted = if close {
@@ -117,8 +119,8 @@ pub(super) fn frames(
                     club(s)
                 }
             })?;
-            let inside = (-0.5..WIDTH as f64 - 0.5).contains(&px[0])
-                && (-0.5..HEIGHT as f64 - 0.5).contains(&px[1]);
+            let inside = (-0.5..cam.width as f64 - 0.5).contains(&px[0])
+                && (-0.5..cam.height as f64 - 0.5).contains(&px[1]);
             f[format!("{name}_m")] = json!(p);
             f[format!("{name}_px")] = json!(&px[..n]);
             f[format!("{name}_row_s")] = json!(mid);

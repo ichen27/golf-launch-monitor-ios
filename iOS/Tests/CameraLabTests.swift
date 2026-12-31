@@ -2,6 +2,35 @@ import XCTest
 @testable import SwingScope
 
 final class CameraLabTests: XCTestCase {
+  func testLeadRequiresOnePhysicalMainStreamAt1080p240() throws {
+    let main = LabConfiguration(lenses: [.main], width: 1920, height: 1080, fps: 240)
+    XCTAssertEqual(main, .lead)
+    XCTAssertTrue(main.accepts(position: .lead, primary: .main))
+    XCTAssertFalse(main.accepts(position: .lead, primary: .main, liveReads: true))
+    XCTAssertTrue(main.accepts(position: .trail, primary: .main, liveReads: true))
+    XCTAssertTrue(main.accepts(position: .behind, primary: .main, liveReads: true))
+    XCTAssertFalse(main.accepts(position: .lead, primary: .ultraWide))
+    for config in [
+      LabConfiguration(lenses: [.ultraWide], width: 1920, height: 1080, fps: 240),
+      LabConfiguration(lenses: [.main, .ultraWide], width: 1920, height: 1080, fps: 60),
+      LabConfiguration(lenses: [.main], width: 1920, height: 1080, fps: 120),
+      LabConfiguration(lenses: [.main], width: 1280, height: 720, fps: 240),
+    ] {
+      let primary = try XCTUnwrap(config.lenses.first)
+      XCTAssertFalse(config.accepts(position: .lead, primary: primary))
+      XCTAssertTrue(config.accepts(position: .trail, primary: primary))
+    }
+    let stream = LabStream(lens: .main, width: 1920, height: 1080, fps: 240, fieldOfView: 70.65,
+      distortionCorrection: true, focusPositionAtOpen: 0.3, zoomFactor: 1)
+    let old = try JSONDecoder().decode(LabStream.self, from: Data(
+      #"{"lens":"ultraWide","width":1920,"height":1080,"fps":240,"fieldOfView":106.2}"#.utf8))
+    XCTAssertNil(old.distortionCorrection)
+    XCTAssertFalse(main.matches([old]))
+    XCTAssertFalse(main.matches([stream, old]))
+    XCTAssertTrue(main.matches([stream]))
+    XCTAssertEqual(try JSONDecoder().decode(LabStream.self, from: JSONEncoder().encode(stream)), stream)
+  }
+
   func testFrameMeterReportsActualRateAndResetsOnClockChange() throws {
     var meter = LabMeter()
     for n in 0...120 { meter.add(10 + Double(n) / 239.5) }

@@ -21,13 +21,18 @@ struct StrikeRotation {
   /// centers onto the near surface of a unit sphere. The camera ray changes
   /// substantially as the ball travels across the sensor.
   private static func marks(
-    _ sample: StrikeSample, _ frame: StrikeCapture.Frame, _ burst: StrikeCapture,
+    _ point: StrikeSample, _ frame: StrikeCapture.Frame, _ burst: StrikeCapture,
     right: V, down: V, forward: V, focal: Double, driftPerRow: SIMD2<Double>
   ) -> [V] {
-    let width = burst.width
-    let height = burst.height
+    let scale = burst.hasNativeLead ? 2 : 1
+    let width = burst.width * scale, height = burst.height * scale
+    let factor = Double(scale)
+    let focal = focal * factor
+    let sample = StrikeSample(x: (point.x + 0.5) * factor - 0.5, y: (point.y + 0.5) * factor - 0.5,
+      diameter: point.diameter * factor, time: point.time)
     let r = sample.diameter / 2
-    guard frame.pixels.count == width * height, (7...42).contains(r),
+    guard let values = scale == 2 ? frame.nativeLuma : frame.pixels,
+      values.count == width * height, (7...42).contains(r / factor),
       sample.x >= r, sample.y >= r, sample.x + r < Double(width), sample.y + r < Double(height)
     else { return [] }
     let u = (sample.x - Double(width - 1) / 2) / focal
@@ -41,7 +46,7 @@ struct StrikeRotation {
     let oy = Int(sample.y) - half
     var pixels = [UInt8](repeating: 255, count: size * size)
     var levels = [UInt8]()
-    frame.pixels.withUnsafeBytes { (data: UnsafeRawBufferPointer) in
+    values.withUnsafeBytes { (data: UnsafeRawBufferPointer) in
       for y in 1..<(size - 1) {
         for x in 1..<(size - 1) {
           let dx = Double(ox + x) - sample.x

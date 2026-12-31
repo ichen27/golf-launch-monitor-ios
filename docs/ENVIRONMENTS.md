@@ -9,7 +9,7 @@ The [reference scene](OMNI-FULL-SCENE.md) binds the golfer, club, motion, contac
 | Model | Allowed data | Build setting | Required file beside the export |
 | --- | --- | --- | --- |
 | [Main](NATIVE-DETECTOR.md), Behind, Trail and Lead at 1× | Checked expansion bursts and optionally checked sweep components | `DIMPLE_FLIGHT_DETECTOR` points to FlightDetector.json | flight-detector-receipt.json |
-| [Lead](LEAD-TEMPORAL.md) at 0.5× | [Checked video batches](LEAD-RTX.md) from the bag plans. Real launch distributions may weight training examples | `DIMPLE_LEAD_TEMPORAL` points to LeadTemporal.json | fit.json |
+| [Lead Main native study](LEAD-MAIN.md) | Main projections of checked motion sources, real 1× windows scored separately | Offline research only | Separate Main profile with training and source hashes |
 | Regulation spin estimate | Real TrackMan records only. No synthetic optical ranker | `DIMPLE_SPIN_MODEL` points to SpinModels.json | spin-receipt.json |
 
 Run the local release check before capture. Use new output directories for training. Keep private exports and receipts together outside the source tree. Do not relabel an old model, reuse an unchecked cache or copy a model into Fixtures. Follow the linked model guides for the complete capture and evaluation steps.
@@ -22,6 +22,8 @@ python -m unittest discover -s tests -p 'test_current_staging.py'
 ```
 
 Xcode checks the source and model hash before packaging. The app rechecks the compact camera receipt against the loaded bytes. Full training records stay private. Start from trusted archives. Hashes detect mismatches and accidental substitutions. They cannot authenticate an untrusted producer. A build with no model settings can record and replay. A missing detector leaves that camera without a model reading. An explicitly requested invalid export fails the build. A marked-ball optical measurement needs its own evidence. A missing prior or an out-of-range ordinary launch can leave spin unavailable.
+
+The [0.5× detector](LEAD-TEMPORAL.md) and its Ultra Wide source receipts are archival. Never assign that export to Main. Lead uses the verified Main detector for proposals and the native burst for measurement.
 
 ## Deprecated environments and exports
 

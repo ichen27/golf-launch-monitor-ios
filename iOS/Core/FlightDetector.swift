@@ -270,6 +270,7 @@ struct FlightDetector {
   /// remains available but this independent geometry check declines to estimate.
   private static func edge(_ image: [UInt8], center: Pixel, expected: Double,
     unit: SIMD2<Double>) -> Double? {
+    let width = image.count == 1920 * 1080 ? 1920 : Self.width
     func sample(_ offset: Double) -> Double {
       let x = center.x + offset * unit.x, y = center.y + offset * unit.y
       let u = Int(x), v = Int(y), i = v * width + u
@@ -288,14 +289,26 @@ struct FlightDetector {
       if drop > best && centerValue - outside >= 10 { best = drop; radius = r }
       r += 0.25
     }
-    return best >= 14 ? radius : nil
+    guard best >= 14 else { return nil }
+    guard width == 1920 else { return radius }
+    // A sharp step can maximize contrast across a whole band. Choosing its
+    // first sample systematically shrinks a clear native silhouette. Resolve
+    // the half-intensity crossing inside the strongest bracket instead.
+    var low = radius - span, high = radius + span
+    let middle = (sample(low) + sample(high)) / 2
+    for _ in 0..<7 {
+      let at = (low + high) / 2
+      if sample(at) >= middle { low = at } else { high = at }
+    }
+    return (low + high) / 2
   }
 
   private static func inside(_ image: [UInt8], _ center: Pixel, _ diameter: Double) -> Bool {
+    let scale = image.count == 1920 * 1080 ? 2 : 1
     let margin = 0.8 * diameter + 3
-    return image.count == width * height && (5...65).contains(diameter)
-      && center.x >= margin && center.x < Double(width) - margin
-      && center.y >= margin && center.y < Double(height) - margin
+    return image.count == width * height * scale * scale && (5...65).contains(diameter / Double(scale))
+      && center.x >= margin && center.x < Double(width * scale) - margin
+      && center.y >= margin && center.y < Double(height * scale) - margin
   }
 
   /// Return a robust, independent check of a stationary bright silhouette.

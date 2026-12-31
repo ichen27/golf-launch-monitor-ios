@@ -13,10 +13,26 @@ enum LabLens: String, Codable, CaseIterable, Hashable {
 }
 
 struct LabConfiguration: Codable, Hashable {
+  /// New Lead recordings have one physical lens and one measurement format.
+  /// Decoding a historical take must preserve its original configuration.
+  static let lead = Self(lenses: [.main], width: 1920, height: 1080, fps: 240)
+
   let lenses: [LabLens]
   let width, height, fps: Int
 
   var label: String { lenses.map(\.label).joined(separator: " + ") }
+
+  func accepts(position: PhonePosition, primary: LabLens, liveReads: Bool = false) -> Bool {
+    // The generic Lab diagnostic uses a reduced image. Lead measurements
+    // belong to Shot Lab, where the native frames are available to the fit.
+    lenses.contains(primary) && (position != .lead || (self == .lead && !liveReads))
+  }
+
+  func matches(_ streams: [LabStream]) -> Bool {
+    streams.map(\.lens) == lenses && streams.allSatisfy {
+      $0.width == width && $0.height == height && $0.fps == fps
+    }
+  }
 
   // A change of lens can remove a rate or resolution. Only select a complete
   // option reported by the device, showing the new values before recording.
@@ -35,6 +51,11 @@ struct LabStream: Codable, Equatable {
   let lens: LabLens
   let width, height, fps: Int
   let fieldOfView: Double
+  // Capture settings at preview startup. Autofocus can move during a take.
+  var distortionCorrection: Bool?
+  var focusPositionAtOpen: Double?
+  var zoomFactor: Double?
+  var frameDurationAtOpen: Double?
 }
 
 struct LabReadSetup: Codable, Equatable {

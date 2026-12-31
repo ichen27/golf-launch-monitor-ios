@@ -1,5 +1,7 @@
 # Lead at 0.5× and 240 fps
 
+> **Historical 0.5× study.** Use [Lead Main](LEAD-MAIN.md) for new captures, generation and fitting. Reproduce this study at [the archived revision](https://github.com/ichen27/physics-informed-ml-golf-sim/tree/176896f90815bb9222203a8adfaeb4d6b4e931ce).
+
 This evaluation covers early launch in Dimple builds 122143 and 122144. Both use the same weights and geometry. Build 122144 keeps the session menu accessible after pausing the camera. **No real Ultra Wide shots were available.** The real recordings below come from the Main lens. Neither the simulation nor the replays establish the accuracy of a live 0.5× session.
 
 **The largest gain came on tees.** In the calibrated simulation the new model passed 24 of 28 teed strikes, up from 18. On the mat it passed 9 of 13, down from 10. The additional reads improved coverage. The model was less precise on the shots both systems read. In a replay of real 1× shots it passed 8 of 32, compared with 9 for the previous system. Use the Ultra Wide build for field testing. Keep the Main detector for 1×.

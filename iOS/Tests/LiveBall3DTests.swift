@@ -5,6 +5,123 @@ import simd
 @testable import SwingScope
 
 final class LiveBall3DTests: XCTestCase {
+  func testNativeLeadPreRollReusesStorageWithoutOverwritingEarlierFrames() throws {
+    let lens = LeadOptics(isUltraWide: false, width: 1920, height: 1080, fps: 240,
+      fx: 677, fy: 677, cx: 479.5, cy: 269.5, focalSource: .frame, formatFOV: 70.65,
+      distortionCorrection: false)
+    let processor = StrikeProcessor()
+    let aim = StrikeProcessor.Aim(x: 320, y: 270, direction: 1, sessionID: UUID(),
+      nativeFlight: true, archiveVideo: true)
+    let mat = [UInt8](repeating: 43, count: 960 * 540)
+    var ball = mat
+    for y in 260...280 {
+      for x in 310...330 where hypot(Double(x - 320), Double(y - 270)) < 9.5 {
+        ball[960 * y + x] = 228
+      }
+    }
+    var sensor = [UInt8](repeating: 92, count: 1920 * 1080)
+    var saved: StrikeCapture?
+    for n in 0...84 {
+      sensor[0] = UInt8(n)
+      let input = n < 50 ? ball : mat
+      let result = sensor.withUnsafeBufferPointer { raw in
+        input.withUnsafeBufferPointer { pixels in
+          processor.observe(luma: pixels.baseAddress!, width: 960, height: 540, stride: 960,
+            time: Double(n) / 240, fov: lens.fieldOfView, tilt: 53, roll: 0, aim: aim,
+            revision: 1, chroma: .init(bytes: raw.baseAddress!, width: 960, height: 540,
+              pitch: 1920, sensorLuma: raw.baseAddress!, sensorPitch: 1920), leadOptics: lens)
+        }
+      }
+      if let burst = result?.burst { saved = burst }
+    }
+    let burst = try XCTUnwrap(saved)
+    XCTAssertTrue(burst.requestedLeadVideo)
+    XCTAssertTrue(burst.hasNativeLead)
+    XCTAssertEqual(burst.departure, 13)
+    XCTAssertLessThanOrEqual(burst.frames.count, 42)
+    for frame in burst.frames {
+      XCTAssertEqual(frame.nativeLuma?.first, UInt8((frame.time * 240).rounded()))
+    }
+  }
+
+  func testMainMeasurementNeverScoresAnIncompleteSensorWindow() throws {
+    let blank = [UInt8](repeating: 33, count: 960 * 540)
+    let frames: [FlightDetector.Frame] = (-6...8).map { (Double($0) / 240, blank) }
+    let setup = LiveBall3D.Setup(position: .lead, measured: nil, manual: true, camera: camera(.lead), hasAim: true)
+    let missing = LiveBall3D.measure(setup, event: 5, frames: frames, native: [])
+    XCTAssertEqual(missing.model, LiveBall3D.mainVersion)
+    XCTAssertEqual(missing.issue, "Missing 1080p Main frames near impact.")
+    XCTAssertNil(missing.launch)
+    let native = [Data](repeating: Data(repeating: 33, count: 1920 * 1080), count: frames.count)
+    let dark = LiveBall3D.measure(setup, event: 5, frames: frames, native: native)
+    XCTAssertEqual(dark.issue, "No clear 1080p view of the resting ball.")
+    XCTAssertNil(dark.launch)
+  }
+
+  func testMainNativeBallUsesOriginalPixelsAndCorrectsRowTimeOnlyOnce() throws {
+    let background = Data(repeating: 32, count: 1920 * 1080)
+    var rest = background, flight = background
+    for y in 280...320 {
+      for x in 380...420 where hypot(Double(x - 400), Double(y - 300)) <= 18 {
+        rest[1920 * y + x] = 225
+      }
+    }
+    let fit = try XCTUnwrap(LiveBall3D.nativeRest(rest, center: Pixel(199, 150), expected: 18))
+    XCTAssertEqual(fit.center.x, 199.75, accuracy: 0.25)
+    XCTAssertEqual(fit.center.y, 149.75, accuracy: 0.25)
+    XCTAssertEqual(fit.diameter, 18, accuracy: 0.35)
+    for y in 285...315 {
+      for x in 595...645 { flight[1920 * y + x] = 218 }
+    }
+    let proposal = SwingObservation(time: 0.014, pixel: Pixel(308, 150), confidence: 0.91, diameter: 15)
+    func measure(_ image: Data) -> SwingObservation? {
+      LiveBall3D.nativeBall(image, reference: background, seed: proposal, rest: Pixel(200, 150),
+        time: 0.015, readout: 0.003)
+    }
+    let ball = try XCTUnwrap(measure(flight))
+    XCTAssertEqual(ball.pixel.x, 309.75, accuracy: 0.05)
+    XCTAssertEqual(ball.pixel.y, 149.75, accuracy: 0.05)
+    XCTAssertEqual(try XCTUnwrap(ball.diameter), 15.5, accuracy: 0.1)
+    XCTAssertEqual(ball.time, 0.015 + 0.003 * (300.5 / 1080 - 0.5), accuracy: 1e-9)
+    XCTAssertNil(measure(background))
+    XCTAssertNil(measure(flight.dropLast()))
+  }
+
+  func testLeadMainSensorPitchAndArchive() throws {
+    var padded = [UInt8](repeating: 45, count: 1936 * 1080)
+    padded[1920] = 99
+    padded[1936] = 103
+    var raw = Data()
+    XCTAssertTrue(padded.withUnsafeBufferPointer { p in
+      StrikeProcessor.Chroma(bytes: p.baseAddress!, width: 960, height: 540, pitch: 1920,
+        sensorLuma: p.baseAddress!, sensorPitch: 1936).copyMainLuma(into: &raw)
+    })
+    XCTAssertEqual(raw.count, 1920 * 1080)
+    XCTAssertEqual(raw[1920], 103)
+    let lens = LeadOptics(isUltraWide: false, width: 1920, height: 1080, fps: 240,
+      fx: 677, fy: 677, cx: 479.5, cy: 269.5, focalSource: .frame, formatFOV: 70.65,
+      distortionCorrection: false)
+    let preview = Data(repeating: 8, count: 960 * 540)
+    let frame = StrikeCapture.Frame(time: 1, pixels: preview, optics: lens, nativeLuma: raw)
+    var burst = StrikeCapture(frames: [frame], samples: [], width: 960, height: 540, fov: 70.65,
+      tilt: 56, roll: 0, direction: 1, leadOptics: lens)
+    XCTAssertTrue(burst.hasNativeLead)
+    let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: root) }
+    try burst.save(in: root)
+    burst.releaseSavedSensorPlanes()
+    XCTAssertNil(burst.frames.first?.nativeLuma)
+    XCTAssertEqual(burst.frames.first?.pixels, preview)
+    let folder = root.appendingPathComponent(burst.id.uuidString)
+    XCTAssertEqual(try Data(contentsOf: folder.appendingPathComponent("frames-1080.gray")), raw)
+    XCTAssertEqual(try Data(contentsOf: folder.appendingPathComponent("frames.gray")), preview)
+    let metadata = try Data(contentsOf: folder.appendingPathComponent("capture.json"))
+    let json = try XCTUnwrap(JSONSerialization.jsonObject(with: metadata) as? [String: Any])
+    let native = try XCTUnwrap(json["nativeLuma"] as? [String: Any])
+    XCTAssertEqual(native["width"] as? Int, 1920)
+    XCTAssertEqual(native["height"] as? Int, 1080)
+  }
+
   private func camera(_ position: StereoCalibration.Position) -> Calibration {
     var c = Calibration.initial
     c.height = 1.05

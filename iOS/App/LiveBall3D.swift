@@ -8,6 +8,7 @@ import simd
 /// rest position and physical coordinate system.
 struct LiveBall3D: Codable {
   static let version = "ball-3d-v1"
+  static let mainVersion = "lead-main-native-v1"
   static let temporalVersion = "lead-uw-temporal-v1"
   let model: String
   let position: StereoCalibration.Position
@@ -32,7 +33,12 @@ struct LiveBall3D: Codable {
   var clubObservations: [SwingObservation]?
 
   var supportsLaunch: Bool {
-    model == Self.version ? leadOptics == nil && clubObservations == nil :
+    if model == Self.mainVersion {
+      return position == .lead && leadOptics == nil && clubObservations == nil
+        && addressCheck != nil && weightsSHA256?.count == 64
+        && weightsSHA256?.allSatisfy({ $0.isHexDigit }) == true
+    }
+    return model == Self.version ? leadOptics == nil && clubObservations == nil :
       model == Self.temporalVersion && position == .lead && leadOptics?.validForUltraWide == true
         && weightsSHA256?.utf8.count == 64 && weightsSHA256?.allSatisfy({ $0.isHexDigit }) == true
         && clubObservations != nil
@@ -224,7 +230,7 @@ struct LiveBall3D: Codable {
   }
 
   static func measure(_ setup: Setup, event: Double, frames: [FlightDetector.Frame],
-    blocked: String? = nil, shotID: UUID? = nil) -> Self {
+    blocked: String? = nil, shotID: UUID? = nil, native: [Data]? = nil) -> Self {
     let source = setup.manual ? "Manual" : setup.measured?.trial.sourceName ?? "Missing"
     var space: SwingSpace?
     var observations = [SwingObservation]()
@@ -233,7 +239,8 @@ struct LiveBall3D: Codable {
     var flight: AirborneTrack?
     var addressCheck: AddressCheck?
     func finish(_ message: String?) -> Self {
-      Self(model: temporal ? temporalVersion : version, position: setup.position, calibration: source,
+      Self(model: temporal ? temporalVersion : (native == nil ? version : mainVersion),
+        position: setup.position, calibration: source,
         trialID: setup.manual ? nil : setup.measured?.trial.id,
         event: event.isFinite ? event : 0, readout: setup.camera.readout.isFinite ? setup.camera.readout : 0,
         space: space, observations: observations, airborne: flight, issue: message, addressCheck: addressCheck,
@@ -254,8 +261,22 @@ struct LiveBall3D: Codable {
     // the trigger. Never change the measured height to fit a moving ball.
     let diameter = 2 * geometry.radius * sqrt(geometry.fx * geometry.fy) / geometry.rest.z
     let center = setup.camera.ball
-    if let prior = frames.last(where: { (-0.060 ... -0.006).contains($0.time) }),
-      let fit = FlightDetector.restFit(prior.luma, center: center, expected: diameter) {
+    let prior = frames.lastIndex(where: { (-0.060 ... -0.006).contains($0.time) })
+    let fit: (center: Pixel, diameter: Double)?
+    if let native {
+      guard setup.position == .lead, !temporal, native.count == frames.count,
+        native.allSatisfy({ $0.count == 1920 * 1080 }), let prior else {
+        return finish("Missing 1080p Main frames near impact.")
+      }
+      // Look for a clean view before the club covers the resting ball.
+      fit = (0...prior).reversed().lazy.compactMap {
+        nativeRest(native[$0], center: center, expected: diameter)
+      }.first
+      guard fit != nil else { return finish("No clear 1080p view of the resting ball.") }
+    } else {
+      fit = prior.flatMap { FlightDetector.restFit(frames[$0].luma, center: center, expected: diameter) }
+    }
+    if let fit {
       addressCheck = AddressCheck(raw: center, fitted: fit.center, expectedDiameter: diameter,
         fittedDiameter: fit.diameter)
       guard abs(fit.diameter - diameter) <= max(2.0, 0.24 * diameter),
@@ -276,6 +297,21 @@ struct LiveBall3D: Codable {
     } else {
       guard let detector = FlightDetector.installed else { return finish("3D ball detector unavailable.") }
       observations = detector.observe(frames, in: geometry, readout: setup.camera.readout)
+      if let native {
+        guard let rest = geometry.project(geometry.rest) else {
+          observations = []
+          return finish("Check the resting ball in the Main view.")
+        }
+        let readout = setup.camera.readout
+        observations = observations.compactMap { hit in
+          // FlightDetector has already applied row timing. Recover the exact
+          // frame first, then apply it once at the newly measured center.
+          let pts = hit.time - readout * ((hit.pixel.y + 0.5) / 540 - 0.5)
+          guard let i = frames.firstIndex(where: { abs($0.time - pts) < 0.00001 }), i > 0 else { return nil }
+          return nativeBall(native[i], reference: native[0], seed: hit, rest: rest,
+            time: frames[i].time, readout: readout)
+        }
+      }
     }
     let result = AirborneTrack.assess(observations, in: geometry)
     flight = result.track
@@ -330,6 +366,84 @@ struct LiveBall3D: Codable {
 }
 
 extension LiveBall3D {
+  /// Report points in the calibrated 960-wide coordinate system, using
+  /// unscaled sensor pixels for *both* boundary measurements.
+  static func nativeRest(_ image: Data, center: Pixel, expected: Double)
+    -> (center: Pixel, diameter: Double)? {
+    guard image.count == 1920 * 1080,
+      let fit = FlightDetector.restFit([UInt8](image),
+        center: Pixel(2 * center.x + 0.5, 2 * center.y + 0.5), expected: 2 * expected)
+    else { return nil }
+    return (Pixel((fit.center.x - 0.5) / 2, (fit.center.y - 0.5) / 2), fit.diameter / 2)
+  }
+
+  /// Use the detector only to propose a search region. Measure the center
+  /// of the bright trail and its transverse width on native luma. Reject
+  /// clipped, weak or ambiguous profiles instead of returning the proposal.
+  static func nativeBall(_ image: Data, reference: Data, seed: SwingObservation, rest: Pixel,
+    time: Double, readout: Double) -> SwingObservation? {
+    guard image.count == 1920 * 1080, reference.count == image.count, seed.usable,
+      let diameter = seed.diameter, (3...65).contains(diameter) else { return nil }
+    let delta = SIMD2(seed.pixel.x - rest.x, seed.pixel.y - rest.y)
+    let distance = simd_length(delta)
+    guard distance.isFinite, distance > 0.8 * diameter else { return nil }
+    let along = delta / distance, across = SIMD2(-along.y, along.x)
+    let p = SIMD2(2 * seed.pixel.x + 0.5, 2 * seed.pixel.y + 0.5)
+    let d = 2 * diameter
+    return image.withUnsafeBytes { (raw: UnsafeRawBufferPointer) -> SwingObservation? in
+      reference.withUnsafeBytes { (background: UnsafeRawBufferPointer) -> SwingObservation? in
+        func profile(_ center: SIMD2<Double>, _ axis: SIMD2<Double>, _ reach: Double)
+          -> (offset: Double, width: Double)? {
+          let normal = SIMD2(-axis.y, axis.x)
+          let n = Int(ceil(reach))
+          var line = [Double]()
+          for i in -n...n {
+            let at = center + axis * Double(i)
+            var total = 0.0
+            for j in -2...2 {
+              let q = at + normal * (Double(j) * max(1, 0.06 * d))
+              guard (0..<1919).contains(q.x), (0..<1079).contains(q.y) else { return nil }
+              let k = Int(q.y) * 1920 + Int(q.x)
+              let dx = q.x - floor(q.x), dy = q.y - floor(q.y)
+              func diff(_ idx: Int) -> Double { Double(raw[idx]) - Double(background[idx]) }
+              let a = (1 - dx) * diff(k) + dx * diff(k + 1)
+              let b = (1 - dx) * diff(k + 1920) + dx * diff(k + 1921)
+              total += max(0, (1 - dy) * a + dy * b)
+            }
+            line.append(total / 5)
+          }
+          let peak = line.sorted()[line.count * 9 / 10]
+          guard peak >= 18 else { return nil }
+          var offsets = [Double](), widths = [Double]()
+          for fraction in [0.30, 0.50, 0.70] {
+            let threshold = fraction * peak
+            guard let l = line.firstIndex(where: { $0 >= threshold }),
+              let r = line.lastIndex(where: { $0 >= threshold }),
+              l > 0, r < line.count - 1, l < r,
+              line[l...r].filter({ $0 >= threshold }).count * 5 >= (r - l + 1) * 4
+            else { return nil }
+            let left = Double(l - 1) + (threshold - line[l - 1]) / (line[l] - line[l - 1])
+            let right = Double(r) + (line[r] - threshold) / (line[r] - line[r + 1])
+            offsets.append((left + right) / 2 - Double(n))
+            widths.append(right - left)
+          }
+          offsets.sort()
+          guard offsets[2] - offsets[0] <= max(2, 0.12 * d) else { return nil }
+          return (offsets[1], widths[1])
+        }
+        guard let x = profile(p, along, 1.7 * d),
+          (0.55...2.9).contains(x.width / d), abs(x.offset) < 0.48 * d,
+          let y = profile(p + along * x.offset, across, d),
+          (0.55...1.4).contains(y.width / d), abs(y.offset) < 0.3 * d else { return nil }
+        let center = p + along * x.offset + across * y.offset
+        let pixel = Pixel((center.x - 0.5) / 2, (center.y - 0.5) / 2)
+        let hit = SwingObservation(time: time + readout * ((center.y + 0.5) / 1080 - 0.5),
+          pixel: pixel, confidence: seed.confidence, diameter: y.width / 2)
+        return hit.usable ? hit : nil
+      }
+    }
+  }
+
   static func lead(_ burst: StrikeCapture, manual: Bool) -> Self {
     let rest = burst.samples.first
     let placement = burst.placement
@@ -352,15 +466,25 @@ extension LiveBall3D {
       shotID: burst.id) }
     let event = burst.frames[index].time
     var frames = [FlightDetector.Frame]()
-    let preRoll = burst.isUltraWideLead ? 12 : 2
-    for frame in burst.frames[max(0, index - preRoll)..<min(index + 25, burst.frames.count)] {
+    let main = burst.leadOptics?.isUltraWide == false
+    let preRoll = burst.isUltraWideLead || main ? 12 : 2
+    let window = burst.frames[max(0, index - preRoll)..<min(index + 25, burst.frames.count)]
+    if main, let lens = burst.leadOptics {
+      guard lens.width == 1920, lens.height == 1080, lens.fps == 240, burst.hasNativeLead,
+        window.allSatisfy({ $0.optics?.sameMount(as: lens) == true }) else {
+        return measure(setup, event: event, frames: [], blocked: "Check Main lens and 1080p at 240 fps.",
+          shotID: burst.id, native: [])
+      }
+    }
+    for frame in window {
       var luma = [UInt8](frame.pixels)
       if burst.videoRangeLuma == true, !expandVideoRange(&luma) {
         return measure(setup, event: event, frames: [], blocked: "Invalid launch frames.", shotID: burst.id)
       }
       frames.append((time: frame.time - event, luma: luma))
     }
-    return measure(setup, event: event, frames: frames, shotID: burst.id)
+    return measure(setup, event: event, frames: frames, shotID: burst.id,
+      native: main ? window.compactMap(\.nativeLuma) : nil)
   }
 
   /// AVFoundation writes the compressed watch buffer starting at its first

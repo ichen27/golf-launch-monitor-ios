@@ -1,5 +1,7 @@
 # Lead horizontal from images to launch
 
+> **Historical 0.5× study.** Use [Lead Main](LEAD-MAIN.md) for new captures, generation and fitting. Reproduce this study at [the archived revision](https://github.com/ichen27/physics-informed-ml-golf-sim/tree/176896f90815bb9222203a8adfaeb4d6b4e931ce).
+
 This is an offline Rust experiment. The live camera and approved weights are unchanged. Use the [delivery generator](LEAD-DELIVERIES.md) for source conventions. Keep the replay windows, camera calibration, generated pixels, fitted weights and per-shot scores private.
 
 ## What the four models actually learn
