@@ -1,6 +1,6 @@
 # Calibrated short-flight replay
 
-This offline experiment asks which information a single high-speed rear view can recover. The Python pipeline runs offline. See the [phone checks](PHONE-ACCURACY.md) for how individual methods are used in the app. [Synthetic scorecard](../examples/benchmark/contrast.json) · [Launch benchmark](LAUNCH-BENCHMARK.md) · [Earlier spin study](RESEARCH.md#spin-transfer-experiment)
+This offline experiment asks which information a single high-speed rear view can recover. The image pipeline still uses Python. Flight transfer runs in Rust. See the [phone checks](PHONE-ACCURACY.md) for how individual methods are used in the app. [Synthetic scorecard](../examples/benchmark/contrast.json) · [Launch benchmark](LAUNCH-BENCHMARK.md) · [Earlier spin study](RESEARCH.md#spin-transfer-experiment)
 
 ## What to measure
 
@@ -51,22 +51,23 @@ The CLI samples the stationary ball at offsets −90, −60 and −30, construct
 
 `vision.burst_spin.BurstSpin` accepts earlier primary launch and delivery records with spin magnitude and signed axis labels. Its rate model uses launch, relative direction and motion-plane geometry. Club speed is present in the six-column input for compatibility and does not directly enter that rate fit. When delivery is missing, it takes the median of three absolute-loss boosted estimates and two forests trained on spin components with simulated input noise. The axis comes from the launch and club motion plane. The estimate blends the current delivery with prior valid readings. With fewer than four earlier readings its initial assumptions are −3° attack and zero path. Restart the history across unrelated sessions. Off-center strikes, changing swing tendencies and poorly constrained club motion can produce large errors. This does not measure ball rotation.
 
-`flight_transfer.FlightTransfer` starts with a still-air flight simulation and fits kernel regressions for airborne residuals and rollout. Learn the physics coefficients on earlier dates only. Fit the model to primary measurements with matching conventions. The target is agreement with a reference simulator. Real grass, slopes, hazards and outdoor landings need independent validation.
+[FlightTransfer](../rust/lead/src/transfer.rs) starts with a still-air flight simulation and fits kernel regressions for airborne residuals and rollout. Learn the physics coefficients on earlier dates only. Fit the model to primary measurements with matching conventions. The target is agreement with a reference simulator. Real grass, slopes, hazards and outdoor landings need independent validation.
 
 ```python
-from evaluate import fit
-from flight_transfer import FlightTransfer
 from vision.burst_spin import BurstSpin
-import numpy as np
 
 # Earlier training arrays, in spin_study.FEATURES and LABELS order.
 prior = BurstSpin().fit(launch3, spin3, delivery6, spin6)
 # One chronological session. Use NaNs in the club row for a missing track.
 spin = prior.predict(phone_launch3, phone_club3)
-# Flight arrays use five primary launch fields and flight_transfer.TARGETS.
-coefficients = fit(train_x, train_y[:, :5])
-model = FlightTransfer(coefficients).fit(train_x, train_y)
-flight = model.predict(np.column_stack((phone_launch3, spin)))
+```
+
+The Rust API takes training and replay launches in mph, elevation and direction in degrees, rpm and axis in degrees. Use the eight target fields in `lead::transfer::TARGETS` order and fit the five aerodynamic coefficients on the earlier dates only.
+
+```rust
+let mut model = lead::transfer::FlightTransfer::new(coefficients)?;
+model.fit(&train_x, &train_y)?;
+let flight = model.predict(&phone_launches)?;
 ```
 
 Keep private data and fitted models local. Preserve no-reads separately and report matched coverage before filtering incomplete fields. A new recording day and multiple camera placements are essential before making any deployment decision.

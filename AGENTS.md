@@ -2,7 +2,7 @@
 
 Use Rust for new implementations, experiments, scripts, data processing and tests. Port every remaining Python component to Rust, verify equivalent behavior and switch its active entry point. Pass this direction to all contributors. Keep historical studies reproducible and do not add Python wrappers. Use the [Rust delivery pipeline](docs/LEAD-DELIVERIES.md) for Lead horizontal generation.
 
-The historical baselines are flight.py for flight and input conventions, camera.py for projection and estimation, and evaluate.py for screening and date holdouts. Keep the browser chart numerically consistent with the integrator. The image pipeline lives under vision/. Separate pixels, camera calibration and labels. Read [the environment policy](docs/ENVIRONMENTS.md) and [vision guide](docs/VISION.md) before training or scoring.
+Use the [Rust studies](docs/RUST-IMPACT.md) for flight, screening, fitting and scoring. The [historical baseline](https://github.com/ichen27/physics-informed-ml-golf-sim/tree/77756451ead212a5d65e93346433d28a6ab7e60d) preserves the previous commands. Keep the browser chart numerically consistent with the integrator. The image pipeline lives under vision/. Separate pixels, camera calibration and labels. Read [the environment policy](docs/ENVIRONMENTS.md) and [vision guide](docs/VISION.md) before training or scoring.
 
 Run cargo test --locked --manifest-path rust/lead/Cargo.toml and bash ci/run.sh before opening or updating a PR. Use topic branches, review the diff and wait for current checks and required reviews before any authorized merge. Never commit private data, calibrated models or credentials.
 

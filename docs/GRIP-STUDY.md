@@ -1,14 +1,14 @@
 # How does shaft bend change delivery for the same grip motion?
 
-[Run the offline comparison](../grip_study.py) to drive a rigid club and a bending club with identical hand motion. Both use the same length, head mass and face geometry. A single isotropic bending mode approximates the shaft in two transverse directions. No golfer, contact, flight or phone scoring model runs here.
+[Run the offline comparison](../rust/lead/src/grip.rs) to drive a rigid club and a bending club with identical hand motion. Both use the same length, head mass and face geometry. A single isotropic bending mode approximates the shaft in two transverse directions. No golfer, contact, flight or phone scoring model runs here.
 
 ## Two synthetic swings
 
-Use the [Python 3.13 research environment](../README.md#run-a-shot) from the repository root.
+Use the [Rust research CLI](../README.md#run-a-shot) from the repository root.
 
 ```sh
-python grip_study.py
-python -m unittest discover -s tests -p 'test_grip_study.py' -v
+lead grip
+cargo test --locked --manifest-path rust/lead/Cargo.toml grip::
 ```
 
 [Example JSON](../examples/grip/comparison.json) records the assumptions and both deliveries. The demo accelerates a translating and rotating grip for 220 ms. The reference time is the last sample. All equipment and movement parameters are illustrative and uncalibrated.
@@ -25,12 +25,12 @@ The average separation is 28.13 mm and the mean signed speed change is +0.78 m/s
 Use a calibrated six-degree-of-freedom grip recording. The CSV has no header. Columns in order are seconds, X, Y, Z in meters, then a unit quaternion qx, qy, qz, qw taking grip coordinates into the world. Supply at least four finite samples in increasing time, spanning up to ten seconds. End at the independently identified pre-contact time. Keep real recordings and output under the ignored private directory.
 
 ```sh
-python grip_study.py --club '7 Iron' --grip private/grip.csv > private/delivery.json
+lead grip --club '7 Iron' --grip private/grip.csv > private/delivery.json
 ```
 
 The world frame is right-handed, with X forward, Y left and Z up. In the grip frame, the straight shaft points down local Z and the face normal points toward local X tilted upward by the specified loft. Positive reported path and face point right. Positive attack means rising. Register the grip frame to the club before capture. Smooth noisy positions independently before differentiating, and check frame gaps and clock alignment. The code interpolates the supplied samples exactly. Include a quiet lead-in because the shaft starts straight with zero relative rate.
 
-The CLI retains the assumed equipment even on a supplied path. For bench parameters use `replay(samples, Club(length_m, head_kg, loft_deg, frequency_hz, damping_ratio))` in Python. It returns both time histories of world head position, velocity and orientation plus bending angle and strain energy at input timestamps. Frequency is the **loaded** small-angle frequency without gravity. Changing head mass while keeping this frequency fixed implicitly changes stiffness.
+The CLI retains the assumed equipment even on a supplied path. For bench parameters use `lead::grip::replay(&samples, club, 0.002)` with a `Club` specifying length_m, head_kg, loft_deg, frequency_hz and damping_ratio. It returns both time histories of world head position, velocity and orientation plus bending angle and strain energy at input timestamps. Frequency is the **loaded** small-angle frequency without gravity. Changing head mass while keeping this frequency fixed implicitly changes stiffness.
 
 ## Mechanical approximation
 
@@ -46,7 +46,7 @@ strain energy = m L² ω² (1 − e · n)
 
 The radial term keeps n on the unit sphere. The shortest rotation from e to n carries the face frame with the shaft. This idealization omits distributed shaft mass, head inertia, torsion, higher modes, grip compliance and feedback to the hands. The grip can do work on the club. A speed increase alone does not establish additional energy from the shaft.
 
-Cubic position and rotation splines drive an adaptive DOP853 solve. The numerical guard rejects bends above 30° at sampled times. This is an illustrative model boundary. Halving the maximum integration step from 2 to 1 ms changed each demo's sampled position by less than 0.001 mm and velocity by less than 0.00001 m/s. This checks numerical convergence only. [Tests](../tests/test_grip_study.py) also verify rigid motion, the stiff limit, fixed-grip energy balance and malformed inputs.
+Cubic position and rotation splines drive an adaptive Runge–Kutta solver with step doubling. The [original comparison](https://github.com/ichen27/physics-informed-ml-golf-sim/tree/77756451ead212a5d65e93346433d28a6ab7e60d) used DOP853. The numerical guard rejects bends above 30° at sampled times. This is an illustrative model boundary. Halving the maximum integration step from 2 to 1 ms changed each demo's sampled position by less than 0.001 mm and velocity by less than 0.00001 m/s. This checks numerical convergence only. [Tests](../rust/lead/src/grip/tests.rs) also verify rigid motion, the stiff limit, fixed-grip energy balance and malformed inputs.
 
 ## What would validate the model?
 

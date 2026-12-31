@@ -49,10 +49,7 @@ view_replay whole_ball whole_swing
 
 class DeprecatedCommandsTests(unittest.TestCase):
     def test_standalone_launchers_stop_before_optional_imports_or_arguments(self):
-        paths = [
-            ROOT / (name + ".py")
-            for name in ("analytics_export", "camera", "spin_transfer")
-        ]
+        paths = [ROOT / "spin_transfer.py"]
         paths += [ROOT / "vision" / (name + ".py") for name in RETIRED]
         for path in paths:
             with self.subTest(path=path.relative_to(ROOT)):

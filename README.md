@@ -118,14 +118,13 @@ Download HTML examples and open them locally. The standalone Pebble Beach demo o
 
 ## Run a shot
 
-Use Python 3.13. From the repository root on macOS or Linux, run:
+Build the offline calculator with stable Rust and Cargo. From the repository root on macOS or Linux, run
 
 ```sh
-python3.13 -m venv .venv
-source .venv/bin/activate
-python -m pip install -r requirements.txt
+cargo build --release --locked --manifest-path rust/lead/Cargo.toml --bin lead
+export PATH="${CARGO_TARGET_DIR:-$PWD/rust/lead/target}/release:$PATH"
 mkdir -p private
-python flight.py 125 15 0 3200 8 --trace private/trajectory.csv
+lead flight 125 15 0 3200 8 --trace private/trajectory.csv
 ```
 
 Inputs in order are ball speed in mph, elevation in degrees, heading in degrees, spin in rpm and axis tilt in degrees. Positive heading and tilt point right. The trace contains seconds and forward, right and up positions in meters at 240 Hz plus first landing. The command prints horizontal carry, lateral displacement, peak height, hang time and landing angle. Use a fresh trace path each time. [Sample output](examples/shot.json) uses those inputs with the default coefficients.
@@ -136,16 +135,16 @@ For the optional research workflow supply a compatible, locally authorized expor
 
 ```sh
 mkdir -p private
-python evaluate.py private/shots.csv private/model.json
-python flight.py 125 15 0 3200 8 --model private/model.json
-python preview.py private/model.json private/flight.html
+lead evaluate private/shots.csv private/model.json
+lead flight 125 15 0 3200 8 --model private/model.json
+lead preview private/model.json private/flight.html
 ```
 
-The [experiment guide](docs/RESEARCH.md) explains the schema, confidence limits, methods and evaluation. Keep exports, reports and trained weights under the ignored private directory. No personal records or fitted parameters are bundled here. The [planning document](docs/PLAN.md) covers longer-term aims.
+The [flight experiment](docs/RESEARCH.md) evaluates five aerodynamic coefficients on normalized virtual-range shots. Each output needs a fresh path. For club delivery through rollout, use the [hybrid study](docs/HYBRID-TRAINING.md) and [architecture comparison](docs/ARCHITECTURE-STUDY.md). Those studies require a private directory outside Git and share the [Rust evidence workflow](docs/RUST-IMPACT.md). No personal records or fitted parameters are bundled here. The [planning document](docs/PLAN.md) covers longer-term aims.
 
 ## Validation and changes
 
-Run `bash ci/run.sh` in the active virtual environment. This installs the test dependencies, runs Ruff and executes the tests. Node.js 22 or newer is required for the course tests and enables the browser-math parity test. Use a focused branch and pull request. Include test results and a synthetic reproducer when reporting a problem. Never attach private shot files to an issue.
+Run `cargo test --locked --manifest-path rust/lead/Cargo.toml` for the Rust suite. The full `bash ci/run.sh` also needs a Python 3.13 virtual environment for the remaining legacy consumers and Node.js 22 or newer for the course and browser checks. It installs the test dependencies and runs lint, formatting and regression checks. Use a focused branch and pull request. Include test results and a synthetic reproducer when reporting a problem. Never attach private shot files to an issue.
 
 The [camera CI guide](docs/CAMERA-CI.md) explains how to read the iPhone simulator checks, when a hosted Mac is used, and how the maintainer can queue local validation.
 

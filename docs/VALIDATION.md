@@ -1,5 +1,7 @@
 # Local validation · 2026-12-12
 
+This is the original test inventory. Current flight, camera, preview and chart regressions live under [rust/lead](../rust/lead/src). Run them with `cargo test --locked --manifest-path rust/lead/Cargo.toml`.
+
 The full Python environment passed 41 tests, including the graphics and training checks. The iPhone simulator passed nine native tests and two UI tests with the evaluation models. The same app suites also passed in collection mode on a clean source export. GitHub runs the dependency-light Python suite separately. See the [reproduction steps](RESULTS.md).
 
 Both MP4 demonstrations and all six MOV fixtures decoded end to end. Chrome rendered the three SVG figures and ran the placement, motion and flight HTML files offline. The 10 cm height replay reproduced the saved trial results. Re-scoring the two motion sets and both placement sets reproduced their summaries.

@@ -48,7 +48,7 @@ Only aggregate counts survived the earlier exploratory comparison. The rerun rec
 
 **Automatic spin.** In the separate [fallback analysis](../examples/analytics/fallback.json), 68 of 70 optical readings met both limits. None of the remaining 20 estimated readings met both. Their mean absolute errors were 845 rpm and 7.44°. The fallback receives harder cases and used historical launch data. This exploratory analysis predates the app's range checks. Ten stationary controls produced no readings. Keep estimates labeled and avoid relying on estimated curvature.
 
-Re-score the saved full-frame trials without the detector. The reference labels remain separate from the predictions. The [automated checks](../tests/test_analytics.py) compare both scorecards with the published JSON.
+Re-score the saved full-frame trials without the detector. The reference labels remain separate from the predictions. The [automated checks](../rust/lead/src/analytics.rs) compare both scorecards with the published JSON.
 
 ```sh
 mkdir -p private
@@ -79,7 +79,7 @@ The paired model estimates a regulation shot from a foam launch. Doubling the ty
 
 | Check | Scope |
 | --- | --- |
-| [Python tests](../tests) and [hosted workflow](../.github/workflows/checks.yml) | Flight math, fits, rendering, motion, transfer, benchmark counts, charts and local links. The minimal environment skips optional graphics and training tests. |
+| [Rust research tests](../rust/lead/src), [legacy tests](../tests) and [hosted workflow](../.github/workflows/checks.yml) | Flight math, fits, rendering, motion, transfer, benchmark counts, charts and local links. The minimal environment skips optional graphics and training tests. |
 | [Native tests](../iOS/Tests/FlightTests.swift) | Launch, motion, storage, spin routing, video replays and flight parity. Model-dependent assertions run when local weights are present. |
 | [UI tests](../iOS/UITests/RecorderTests.swift) | Align, replay, inspect frames, switch balls, view flight, save and reopen shots. |
 
@@ -87,16 +87,10 @@ Run these commands from the repository root in the [project environment](../READ
 
 ```sh
 bash ci/run.sh
-python charts.py
+cargo run --locked --manifest-path rust/lead/Cargo.toml -- charts
 git diff --exit-code -- examples/analytics
 ```
 
-To rerun the additional experiments after [rear training](VISION.md) and [motion training](MOTION.md), use the following paths. The aggregate export expects the outputs from evaluate.py and camera.py in the locations shown in the main README.
-
-```sh
-python -m vision.rear_height private/clips/benchmark private/ball.pt private/correction.npz private/results.json private/height.json
-python -m vision.markers private/motion/spin.pt private/markers.json
-python analytics_export.py private private/shots.csv private/aggregates
-```
+The [historical aggregate exporter](https://github.com/ichen27/physics-informed-ml-golf-sim/tree/77756451ead212a5d65e93346433d28a6ab7e60d) is archived. Rust tests replay the published aggregates and check the camera, motion, foam and marker counts. The older training commands remain retired.
 
 Personal shot rows, date-level records, recordings, fitted models and local app packages remain private. This repository includes the editable simulations, representative rendered clips, standalone reports, synthetic evaluation tracks and aggregate statistics. Large intermediate training frames can be regenerated using the linked methods. A clean app checkout supports collection and replay without private weights.

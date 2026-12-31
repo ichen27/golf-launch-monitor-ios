@@ -20,24 +20,26 @@ Within each date, compare the objective to the incumbent on shared reads, averag
 
 ## Reproduce and update
 
-Use the repository's Python 3.13 environment and requirements. See the [evidence protocol](IMPACT-EVIDENCE.md) for the export formats. Keep inputs, reports, centers and fitted states in private storage outside Git. Set a separate new output folder per run. The following example assumes the parent directories exist.
+Complete the [Rust hybrid comparison](HYBRID-TRAINING.md#run-a-comparison) first. Keep the original inventory, private run directory and independently saved hybrid pin. Create the [sample delivery](HYBRID-TRAINING.md#predict-and-update) for prediction. Keep inputs, reports, centers and fitted states outside Git.
 
 ```sh
-python -m pip install -r requirements-dev.txt
-python -m unittest discover -s tests -p 'test_architecture*.py'
-export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1
-python -m vision.architecture train --sources /private/exports/paths.txt \
-  --reference /private/runs/first --holdout 2026-12-20 --out /private/runs/comparison
-python -m vision.architecture predict --run /private/runs/comparison /private/example-delivery.json
-python -m vision.architecture score --run /private/runs/comparison \
-  --out /private/runs/new-date /private/exports/next-round.json
+ARCH_PIN=$(lead architecture train "$RUN/evidence" 2026-12-20 "$RUN/comparison" \
+  "$RUN/hybrid" "$HYBRID_PIN")
+printf '%s\n' "$ARCH_PIN"
+lead architecture predict "$RUN/comparison" "$ARCH_PIN" "$RUN/example-delivery.json"
 ```
 
-The optional reference is an existing original hybrid run on the identical archive with the three incumbent choices above. The comparison checks its source and artifact hashes, the date map, inventory and all three incumbent scores and coverages. Omit that option when rebuilding on an expanded source list. Use the [sample delivery](HYBRID-TRAINING.md#predict-and-update) for prediction. The scorer rejects reused training keys, earlier dates and mismatched model or implementation digests. Score each genuinely new date first. Preserve the result before adding the export to the source list, setting a new cutoff and training into a new folder.
+The final two training arguments are optional. Supply both for an original hybrid run with the same archive and the three incumbent choices above. The comparison checks the pinned manifest, artifact hashes, date map, inventory, three incumbent objectives and no-read counts. Omit both when a compatible reference is unavailable. Record the new pin separately.
+
+For genuinely new data, first prepare the later-only inventory in the [hybrid scoring instructions](HYBRID-TRAINING.md#predict-and-update). Replay both studies before refitting. Preserve both reports. The scorer rejects reused training keys, dates at or before the fit cutoff and changed artifacts. It records the executable digest at training time and accepts compatible archives across builds.
+
+```sh
+lead architecture score "$RUN/comparison" "$ARCH_PIN" "$RUN/later" "$RUN/new-date.json"
+```
 
 * The three stage JSON files contain development rankings, per-seed errors, coverage and paired differences. The impact file also contains landing errors with a common downstream solver. The choice and pre-cutoff fits are written before replay.
 * The transfer report covers the chronological block. For stochastic alternatives, use the fixed seed 11. Each named change in the connected comparison varies one stage against the original pipeline. The selected pipeline combines the primary stage winners. The optional landing comparator uses the secondary impact fit with the chosen downstream stages. Ground calibration always uses the training fold's incumbent air model. Changing terminal speed at inference can introduce a distribution shift.
-* The candidate and control files hold the full-history fits for future dates. The candidate includes a separate secondary impact state when distinct from the primary and incumbent. Prediction uses the primary. Source and artifact hashes live in the manifest. Preserve the source revision with the run.
+* The candidate and control files hold the full-history fits for future dates. The candidate includes a separate secondary impact state when distinct from the primary and incumbent. Prediction uses the primary. Preserve the source revision with the run.
 * Treat the zero-spin limit explicitly. The new air and ground models reduce the influence of statistical tilt features below 100 rpm with a smoothstep. The selected pipeline also applies that boundary extension if it retains the incumbent ground model. Isolated incumbent and archived control results keep their original convention. This extrapolation rule preserves the actual spin vector, including the rim speed used by contact physics. The threshold is an engineering assumption.
 
 Additional examples can shift both the learned corrections and the preferred architecture. Evaluate new players, equipment, shot types and angles separately. Monitor agreement on normalized data is a simulator comparison. Test physical claims using independent strike marks, measured trajectories and surface contacts.

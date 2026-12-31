@@ -11,32 +11,31 @@ Predict ball launch from a club delivery, integrate the flight and estimate the 
 
 ## Run a comparison
 
-Use Python 3.13 and Node 24. Install the dependencies in a virtual environment and run the synthetic checks from the repository root.
+Build the [Rust study CLI](RUST-IMPACT.md#build-and-check) and add it to PATH. The synthetic checks run from the repository root.
 
 ```sh
-python3.13 -m venv .venv
-source .venv/bin/activate
-python -m pip install -r requirements-dev.txt
-python -m unittest discover -s tests -p 'test_hybrid*.py'
+cargo test --locked --manifest-path rust/lead/Cargo.toml impact::
 ```
 
 Keep outputs in a private directory outside the checkout. The source list is a text file with one original export per line. Paths are absolute or relative to the list. See [input requirements](IMPACT-EVIDENCE.md). Native course and range JSON can be mixed with the historical CSV. Omit scorecards and other copies. A duplicate raw identity is an error. For air and ground provide complete, explicitly normalized records free of both raw and normalized warnings. Blank normalized CSV warnings or JSON null mean no exported warning. Raw outcomes never fill missing normalized fields.
 
-For example, to reserve all dates starting on 2026-12-20 for a chronological check, run
+Set `PATHS` to that source list and `RUN` to an existing private directory. To reserve all dates starting on 2026-12-20 for a chronological check, run
 
 ```sh
-python -m vision.hybrid train --sources /private/exports/paths.txt \
-  --holdout 2026-12-20 --out /private/runs/first
+lead evidence "$PATHS" "$RUN/evidence"
+lead verify-evidence "$RUN/evidence"
+HYBRID_PIN=$(lead hybrid train "$RUN/evidence" 2026-12-20 "$RUN/hybrid")
+printf '%s\n' "$HYBRID_PIN"
 ```
 
-The output directory must be new, with its parent already present. Choose the cutoff before comparing results. Allow at least three earlier supported dates per stage and two training dates in every fold. Each trial covers all three stages. Use `--expect-sha256` with the evidence inventory's `shots_sha256` to pin a particular raw version. To bound CPU usage set OMP_NUM_THREADS, OPENBLAS_NUM_THREADS and VECLIB_MAXIMUM_THREADS to one before training.
+Choose the cutoff before comparing results. Allow at least three earlier supported dates per stage and two training dates in every fold. Each trial covers all three stages. Check the inventory's `shots_sha256` against your independently recorded value before reuse. Save the printed manifest SHA-256 separately from the run. Replay checks this pin and every listed output. Always choose new output paths.
 
 ## Read the results
 
 * `folds.json` maps every private shot key to its Eastern activity date and fold. Use it for all derivatives of every swing. `split.json` stores the digest, attempts, eligibility counts and date plan. A later block has fold −1. Development holds out whole dates, grouping dates round-robin beyond 24 to cap the number of refits.
 * `impact.json`, `air.json` and `ground.json` contain development comparisons. Fit each candidate on other dates. For the ground comparison, refit the chosen air architecture on training dates only and share its predicted terminal speed. Compare each impact fit with and without velocity-only examples. A spin warning masks both spin components. The primary comparison always scores complete labels.
 * `choices.json` and `frozen.json` fix the chosen variants and their pre-cutoff fits. `transfer.json` evaluates these fits on the later dates. Each comparison reports coverage, common reads, absolute errors, tails and signed errors where defined. The selected model also has date, activity, selected-club and offset groups. Offsets beyond 10 mm horizontally or 8 mm vertically name descriptive groups only. Historical dates seen during earlier development remain retrospective evidence.
-* `candidate.json` refits the chosen configurations on all eligible dates after scoring. The transfer scores belong to the earlier fit. Keep every artifact private, including transformed kernel centers. `manifest.json` pins source, data and artifact hashes and records runtime versions. Preserve the corresponding source revision for replay.
+* `candidate.json` refits the chosen configurations on all eligible dates after scoring. The transfer scores belong to the earlier fit. Keep every artifact private, including transformed kernel centers. The manifest records input, output and executable hashes. Keep the original source revision and binary for exact replay. A different build can load compatible states.
 
 The ranking selects a research candidate within the learned physical models. Fixed and unconstrained models are controls. Prefer converged fits with the fewest no-reads. Then minimize 50% mean shot loss, 35% mean of date means, and 15% 90th-percentile shot loss. Check sparse dates separately because a single shot can represent a whole date. These weights are modeling choices. Selection does not automatically promote or deploy a model.
 
@@ -47,19 +46,17 @@ For impact use the mean of absolute errors scaled by 3 mph, 1°, 1°, 600 rpm an
 The following synthetic example exercises a club-only prediction. Speeds use mph, angles use degrees and strike offsets use mm, positive toward the toe and upward. Keep JSON outputs with the same ordered delivery inputs. A null indicates an unavailable output.
 
 ```sh
-cat > /tmp/example-delivery.json <<'JSON'
+cat > "$RUN/example-delivery.json" <<'JSON'
 [{"hand":"Right","club":"7Iron","delivery":{"club_mph":80,"attack_deg":-4,"path_deg":1,"face_deg":0,"loft_deg":24,"toe_mm":2,"high_mm":-3}}]
 JSON
-python -m vision.hybrid predict --run /private/runs/first /tmp/example-delivery.json
+lead hybrid predict "$RUN/hybrid" "$HYBRID_PIN" "$RUN/example-delivery.json"
 ```
 
-Before adding any new activity to training, run the frozen candidate against its original exports. Use the same source revision. The scorer rejects changed model artifacts, reused shot identities and dates at or before the latest fit date. A partial-only session still yields a velocity comparison. Preserve the prospective report even if the session performs poorly.
+Before refitting, set `NEXT_PATHS` to a list containing **only the later exports**. Use the same source revision. The scorer rejects changed model artifacts, reused shot identities and dates at or before the latest fit date. A partial-only session still yields a velocity comparison. Preserve the prospective report even if the session performs poorly.
 
 ```sh
-python -m vision.hybrid score --run /private/runs/first \
-  --out /private/runs/new-check /private/exports/next-round.json
-python -m vision.hybrid train --sources /private/exports/paths.txt \
-  --holdout 2027-01-15 --out /private/runs/second /private/exports/next-round.json
+lead evidence "$NEXT_PATHS" "$RUN/later"
+lead hybrid score "$RUN/hybrid" "$HYBRID_PIN" "$RUN/later" "$RUN/new-check.json"
 ```
 
-In the second example the new activity is on or after January 15. Include each export once in every subsequent source list. Refitting uses all eligible history, not only the latest swing. Recheck held-out errors, tail behavior, no-reads, physical constraints, equipment changes and performance by course and range. More examples from one setup can still hurt another. Obtain fresh independent observations before a physical accuracy claim. Camera validation uses the separate [launch benchmark](LAUNCH-BENCHMARK.md).
+After scoring, build a new inventory from the full history with each export included once. Train into a fresh directory with a separately chosen cutoff. Recheck held-out errors, tail behavior, no-reads, physical constraints, equipment changes and performance by course and range. More examples from one setup can still hurt another. Obtain fresh independent observations before a physical accuracy claim. Camera validation uses the separate [launch benchmark](LAUNCH-BENCHMARK.md).

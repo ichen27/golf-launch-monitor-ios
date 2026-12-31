@@ -1,10 +1,7 @@
 """Flat-ground, still-air flight. Axes are downrange, right, up. SI internally."""
 
-import argparse
-import json
 import math
 from dataclasses import dataclass
-from pathlib import Path
 
 import numpy as np
 
@@ -222,31 +219,3 @@ def simulate(
         # Freeze landed balls while the remaining shots fly.
         v[:, ~active] = 0
     raise RuntimeError("No landing within 20 seconds")
-
-
-if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument(
-        "shot", nargs=5, type=float, help="mph elevation_deg heading_deg rpm tilt_deg"
-    )
-    parser.add_argument("--model", type=Path)
-    parser.add_argument(
-        "--trace",
-        type=Path,
-        help="Save time and position samples at 240 Hz plus landing",
-    )
-    args = parser.parse_args()
-    pars = json.loads(args.model.read_text())["coefficients"] if args.model else INITIAL
-    trace = [] if args.trace else None
-    numbers = simulate(args.shot, pars, 1 / 240, trace)[0]
-    if args.trace:
-        with args.trace.open("x") as out:
-            np.savetxt(
-                out,
-                trace,
-                delimiter=",",
-                header="seconds,forward_m,right_m,up_m",
-                comments="",
-                fmt="%.8f",
-            )
-    print(json.dumps(dict(zip(OUTPUTS, numbers.round(4).tolist())), indent=2))
