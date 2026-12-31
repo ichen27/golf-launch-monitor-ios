@@ -10,7 +10,7 @@ const USAGE:&str=concat!(
             "pose-study COLLECTION PROJECTED NEW_DIR, impact-study FAMILY SHOTS SOURCES REFERENCE MANIFEST_SHA256 NEW_DIR, ",
             "fit-impact SHOTS FOLDS FAMILY HEAD VARIANT NEW_BUNDLE, predict-impact BUNDLE ROWS NEW_OUTPUT, ",
             "generate-setup SHOTS FOLDS FIT_DIR PILOT PACKAGE STRIKE_DIRECTORY NEW_OUTPUT or generate[-raised|-near] SHOTS FOLDS FIT_DIR PILOT PACKAGE NEW_OUTPUT",
-            " or capture[-compact] COLLECTION NEW_OUTPUT PER_GROUP, early RUNS FIT_DIR, pack CAPTURES, train RUN NEW_MODEL, train-calibrated BASE EXTRA nominal|GRID_REPORT NEW_MODEL, burst MODEL STRIKE_DIRECTORY NEW_JSON, replay MODEL FIELD NEW_PREDICTIONS, strike-review REPORT NEW_DIR [NOTES_CSV], strike-frames FIELD REPLAY NEW_DIR, strike-controls NEW_JSON, label-geometry COLLECTION NEW_DIR, observe-scenes MODEL RUN NEW_JSON, score MATCHES BASELINE PREDICTIONS NEW_REPORT, score-archive CSV SHOTS FIT PREDICTIONS NEW_REPORT"
+            " or capture[-compact] COLLECTION NEW_OUTPUT PER_GROUP, early RUNS FIT_DIR, pack CAPTURES, train RUN NEW_MODEL, train-calibrated BASE EXTRA nominal|GRID_REPORT NEW_MODEL, burst MODEL STRIKE_DIRECTORY NEW_JSON, replay MODEL FIELD NEW_PREDICTIONS, strike-review REPORT NEW_DIR [NOTES_CSV], strike-frames FIELD REPLAY NEW_DIR, impact-replay FIELD REPLAY FONT NEW_DIR, strike-controls NEW_JSON, label-geometry COLLECTION NEW_DIR, observe-scenes MODEL RUN NEW_JSON, score MATCHES BASELINE PREDICTIONS NEW_REPORT, score-archive CSV SHOTS FIT PREDICTIONS NEW_REPORT"
         );
 type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
 fn main() -> Result<()> {
@@ -108,6 +108,9 @@ fn main() -> Result<()> {
         [op, root, out] if op == "train" => experiment::train(root.as_ref(), out.as_ref()),
         [op, model, root, out] if op == "burst" => {
             experiment::burst(model.as_ref(), root.as_ref(), out.as_ref())
+        }
+        [op, field, report, font, dir] if op == "impact-replay" => {
+            experiment::through::run(field.as_ref(), report.as_ref(), font.as_ref(), dir.as_ref())
         }
         [op, field, report, dir] if op == "strike-frames" => {
             experiment::strike_review::frames(field.as_ref(), report.as_ref(), dir.as_ref())

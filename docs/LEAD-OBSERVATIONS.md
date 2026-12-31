@@ -2,7 +2,7 @@
 
 The [1× Main pipeline](LEAD-MAIN.md) now preserves the approach, impact neighborhood and early ball flight in offline Rust reports. This is a measurement and evaluation change. The four predictors use the same inputs and weights as before. The phone still runs its own capture and inference path.
 
-See [strike location and off-face review](LEAD-STRIKES.md) for coordinates, manual notes, native contact frames and checks against the complete club mesh.
+See [clubhead tracking through ball departure](LEAD-IMPACT-REPLAY.md) for visual replays and the 32-swing check. See [strike location and off-face review](LEAD-STRIKES.md) for coordinates, manual notes, native contact frames and checks against the complete club mesh.
 
 ## Reading a shot
 
