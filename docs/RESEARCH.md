@@ -33,7 +33,7 @@ Simulate a 1,920 by 1,080 pinhole camera at 240 fps, 3 m behind and 1 m above th
 
 camera.json reports absolute errors in mph, degrees of elevation and degrees of direction, in that order. Each held-out launch has 32 random phase and noise draws. Attempts count draws, not independent observations. Visible is the eligible track count. The paired subset uses nominally visible tracks in both windows. Within-target counts require speed error at most 3 mph and both angle errors at most 1.5°. Use all attempts as the denominator for that rate. Repeating at 3.05 m behind and 1.03 m high probes calibration mismatch. Simulated visibility assumes perfect detection within frame.
 
-Load camera-7.npz or camera-18.npz with numpy.load using allow_pickle=False. Call camera.predict(weights, tracks) with shape (shots, frames, 3). Coordinates are pixels right and up relative to the image center, then apparent diameter. See tests/test_research.py for an example. The camera model has no rejection logic for unusual predictions.
+The [Rust camera regression](../rust/lead/src/impact/archived_camera.rs) exercises projection, training and prediction on numerical tracks. Each frame supplies horizontal position, vertical position and apparent diameter in pixels. The [original archive](https://github.com/ichen27/physics-informed-ml-golf-sim/tree/77756451ead212a5d65e93346433d28a6ab7e60d) documents the older NPZ weights. This experiment remains test-only.
 
 ## Next test with video
 
@@ -41,7 +41,7 @@ The original camera experiment uses numerical tracks. The separate [3D vision ex
 
 ## Club delivery and spin
 
-Run `python spin_study.py private/primary.csv 2026-12-14` with a local primary-measurement export spanning multiple dates. Supply `--exclude YYYY-MM-DD` once per date to omit from the study. The date argument holds out one session day. Later dates are ignored. The command prints aggregate errors and row counts. It does not export weights or change scoring.
+Run `lead spin-study private/primary.csv 2026-12-10` with a local primary-measurement export spanning multiple dates. Supply `--exclude YYYY-MM-DD` once per date to omit from the study. The date argument holds out one session day. Later dates are ignored. The command prints aggregate errors and row counts. It does not export weights or change scoring.
 
 Use the data selection columns above and the **unprefixed** five launch and spin fields, plus `club_speed_mph`, `attack_angle_deg`, `club_path_deg`, `dynamic_loft_deg` and `face_to_path_deg`. Keep missing measurements blank. The same complete, unflagged records feed each comparison. The available counts include incomplete and flagged virtual range records.
 
@@ -55,7 +55,7 @@ Run `OMP_NUM_THREADS=2 python spin_transfer.py` in the project environment. Comp
 
 Generate 217,500 regulation impacts from the extended bag curriculum with seed 74101. Use 17,400 development shots (74151), the existing 870-shot spin prior evaluation (74102), the regulation side of the 43,500 transfer pairs (75101) and another 43,500 draws (74191). These are numeric impacts. The separate motion benchmark uses images. All numeric splits share a simulator and can share its biases.
 
-The hybrid takes the eight primary measurements from `spin_study.FEATURES`. For centered contact the angular impulse is the cross product of the ball contact arm and linear impulse. With a uniform sphere this gives angular speed 2.5 times ball speed times the sine of the angle between launch and face normal, divided by radius. The simulated spin vector is perpendicular to both club motion and ball launch. A boosted classifier learns to flag cases where the centered estimate misses by over 1 rpm in training. A second boosted model estimates rate for flagged contacts. Prediction receives neither the contact type nor the spin labels.
+The historical hybrid takes the eight primary measurements listed in the [spin study](../rust/lead/src/impact/spin.rs). For centered contact the angular impulse is the cross product of the ball contact arm and linear impulse. With a uniform sphere this gives angular speed 2.5 times ball speed times the sine of the angle between launch and face normal, divided by radius. The simulated spin vector is perpendicular to both club motion and ball launch. A boosted classifier learns to flag cases where the centered estimate misses by over 1 rpm in training. A second boosted model estimates rate for flagged contacts. Prediction receives neither the contact type nor the spin labels.
 
 | Simulation with exact inputs | Rate MAE (rpm) | Axis MAE (°) | Shots under both limits |
 | --- | ---: | ---: | ---: |

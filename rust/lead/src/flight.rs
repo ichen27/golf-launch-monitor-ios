@@ -1,25 +1,40 @@
 //! Lead scene flight and roll, with the frozen force and turf maps described in
 //! docs/LEAD-TRAJECTORY.md. Coordinates are forward, right, up in metres.
+use crate::launch::{initial, RADIUS as R};
 use glam::{DMat3, DVec3 as V};
 use serde::Deserialize;
 use serde_json::{json, Value};
 use std::f64::consts::PI;
 
-const R: f64 = 0.021335;
 pub(crate) const G: f64 = 9.80665;
 pub(crate) const K: f64 = 0.4; // inertia / (mass * radius²)
 pub(crate) const STICK: f64 = K / (1.0 + K);
 const FPS: f64 = 240.0;
 type Launch = [f64; 5];
 
+/// Scenario inputs for a trajectory. Wind is forward and right. Slope is
+/// downrange rise per metre. The tee gap is measured below the ball.
 #[derive(Deserialize)]
-struct Conditions {
-    tee_m: f64,
-    elevation_m: f64,
-    wind_mps: [f64; 2],
-    slope: f64,
-    surface: String,
-    net_m: Option<f64>,
+pub struct Conditions {
+    pub tee_m: f64,
+    pub elevation_m: f64,
+    pub wind_mps: [f64; 2],
+    pub slope: f64,
+    pub surface: String,
+    pub net_m: Option<f64>,
+}
+
+impl Default for Conditions {
+    fn default() -> Self {
+        Self {
+            tee_m: 0.,
+            elevation_m: 0.,
+            wind_mps: [0.; 2],
+            slope: 0.,
+            surface: "fairway".into(),
+            net_m: None,
+        }
+    }
 }
 
 impl Conditions {
@@ -27,8 +42,11 @@ impl Conditions {
         if !(-500.0..=5000.0).contains(&self.elevation_m)
             || !(0.0..=0.09).contains(&self.tee_m)
             || !(-0.08..=0.08).contains(&self.slope)
-            || self.wind_mps.iter().any(|w| w.abs() > 20.0)
-            || self.net_m.is_some_and(|n| n <= R || n > 500.0)
+            || self
+                .wind_mps
+                .iter()
+                .any(|w| !w.is_finite() || w.abs() > 20.0)
+            || self.net_m.is_some_and(|n| !(n > R && n <= 500.0))
         {
             return Err("unsupported flight environment".into());
         }
@@ -246,7 +264,12 @@ pub(crate) fn ground_features(shot: Launch, t: f64, angle: f64, terminal: f64) -
     (rim, basis.map(|v| v.clamp(-4., 4.)))
 }
 
-pub(crate) fn ground_parameters(basis: &[f64; 20], weights: &[f64]) -> Result<[f64; 4], String> {
+/// Four logit offsets, optionally followed by the scene's three corrections
+/// per feature. Other study models compute their own offsets before calling.
+pub(crate) fn ground_parameters(basis: &[f64], weights: &[f64]) -> Result<[f64; 4], String> {
+    if weights.len() != 4 && weights.len() != 4 + 3 * basis.len() {
+        return Err("invalid ground parameter count".into());
+    }
     let prior = GROUND_PRIOR;
     let low = [0.001, 0.15, 0.35, 0.004];
     let high = [0.18, 0.95, 5., 0.095];
@@ -385,19 +408,16 @@ impl Trace {
         {
             return Err("outside forward airborne launch domain".into());
         }
-        let (sa, ca) = elevation.to_radians().sin_cos();
-        let (sb, cb) = heading.to_radians().sin_cos();
-        let (sc, cc) = tilt.to_radians().sin_cos();
-        let forward = V::new(ca * cb, ca * sb, sa);
-        let right = V::new(-sb, cb, 0.);
+        let start = initial(shot);
         let air_step = Flight {
             profile: air.profile,
             scales: air.scales(shot, env.density_ratio())?,
             wind: V::new(env.wind_mps[0], env.wind_mps[1], 0.),
-            axis: -cc * right + sc * forward.cross(right),
+            axis: start.axis,
+            // Preserve the archived scene's exact rpm conversion order.
             rim: rpm * (2. * PI / 60.) * R,
         };
-        let v = forward * (speed * 0.44704);
+        let v = start.velocity;
         self.change("launch", v, air_step.axis * (air_step.rim / R), "flight");
         if self.last().p.z <= R && v.z <= self.slope * v.x {
             return Err("launch below the terrain tangent".into());
@@ -582,12 +602,12 @@ impl Trace {
         });
     }
 
-    fn output(mut self, net_hit: bool, environment: Value) -> Result<Value, String> {
+    fn output(mut self, net_hit: bool, environment: Value, fps: u32) -> Result<Value, String> {
         self.change("rest", V::ZERO, V::ZERO, "rest");
         let rest = self.last();
-        let frames = (rest.t * FPS).ceil() as usize;
+        let frames = (rest.t * f64::from(fps)).ceil() as usize;
         self.path.push(Knot {
-            t: (frames + 1) as f64 / FPS,
+            t: (frames + 1) as f64 / f64::from(fps),
             ..rest
         });
         if self
@@ -607,7 +627,7 @@ impl Trace {
         let land = vector(&first["position_m"])?;
         let apex = self.path.iter().map(|a| a.p.z).fold(R, f64::max) - R;
         let mut out = json!({
-            "fps":FPS as u32,
+            "fps":fps,
             "summary":{
                 "carry_yd":land.x.hypot(land.y)/0.9144,
                 "carry_side_yd":land.y/0.9144,
@@ -629,7 +649,7 @@ impl Trace {
         let mut phases = Vec::with_capacity(frames + 1);
         let mut i = 0;
         for frame in 0..=frames {
-            let t = frame as f64 / FPS;
+            let t = frame as f64 / f64::from(fps);
             // Duplicate instants encode pre/post impact. Use the outgoing
             // state for samples falling exactly on an event.
             while self.path[i + 1].t <= t {
@@ -669,13 +689,46 @@ pub fn simulate(bundle: &Value, scene: &Value, launch: Launch) -> Result<Value, 
     if !matches!(scene["venue"].as_str(), Some("Fairway" | "Range")) {
         return Err("outdoor scenes only, indoor hits require venue barrier geometry".into());
     }
-    let flight = &bundle["flight"];
+    track(&bundle["flight"], launch, &env, surface, FPS as u32)
+}
+
+/// Isolated airborne experiment at 24–1000 samples/s. Supply the `flight`
+/// object of a generation fit or explicitly use None for the unfitted law.
+/// Output cadence does not change the physics, event times or scene camera.
+pub fn trajectory(
+    state: Option<&Value>,
+    launch: Launch,
+    env: &Conditions,
+    fps: u32,
+) -> Result<Value, String> {
+    if !(24..=1000).contains(&fps) || launch[1] <= 0. {
+        return Err("invalid airborne launch or output frequency".into());
+    }
+    env.validate()?;
+    let surface = env.surface_parameters()?;
+    if let Some(value) = state {
+        return track(value, launch, env, surface, fps);
+    }
+    let control = json!({
+            "air":{"state":crate::impact::air::Model::physics()},
+            "ground":{"state":{"name":"fairway","weights":[0.,0.,0.,0.]}}
+    });
+    track(&control, launch, env, surface, fps)
+}
+
+fn track(
+    flight: &Value,
+    launch: Launch,
+    env: &Conditions,
+    surface: [f64; 4],
+    fps: u32,
+) -> Result<Value, String> {
     let air =
         AirModel::deserialize(&flight["air"]["state"]).map_err(|e| format!("air state: {e}"))?;
     let ground = GroundModel::deserialize(&flight["ground"]["state"])
         .map_err(|e| format!("ground state: {e}"))?;
     let mut trace = Trace::new(env.tee_m, env.slope);
-    trace.fly(launch, &air, &env)?;
+    trace.fly(launch, &air, env)?;
     let mut net_hit = trace.screen(env.net_m)?;
     if !net_hit {
         trace.ground(launch, &ground, surface)?;
@@ -685,7 +738,7 @@ pub fn simulate(bundle: &Value, scene: &Value, launch: Launch) -> Result<Value, 
         "tee_m":env.tee_m, "elevation_m":env.elevation_m, "density_kg_m3":1.184*env.density_ratio(),
         "surface":env.surface,"wind_mps":env.wind_mps, "slope":env.slope, "net_m":env.net_m,
         "air_model":air.name, "ground_model":ground.name
-    }))
+    }), fps)
 }
 
 fn vector(x: &Value) -> Result<V, String> {
@@ -695,7 +748,7 @@ fn vector(x: &Value) -> Result<V, String> {
 }
 
 /// Sample the linear USD motion keys. Include exact impulse times between
-/// adjacent 240 Hz samples and hold the ball fixed before separation.
+/// adjacent samples and hold the ball fixed before separation.
 pub fn position(trace: &Value, t: f64) -> Result<[f64; 3], String> {
     let times = trace["times_s"].as_array().ok_or("missing time samples")?;
     let points = trace["positions_m"].as_array().ok_or("missing positions")?;
@@ -926,3 +979,6 @@ mod tests {
         }
     }
 }
+
+#[cfg(test)]
+mod trajectory_tests;

@@ -1,13 +1,16 @@
 //! Still-air response study. Preserve the reference integrator's coarse
 //! training steps and quadratic first-landing interpolation. The live scene
 //! renderer uses its own ground crossing, wind and elevation conventions.
-use super::{kernel, unit, Launch, MPH, RADIUS, RPM, V3};
+use super::{kernel, Launch, MPH, RADIUS, RPM, V3};
 use crate::flight::{air_acceleration, air_features as features};
+use crate::launch;
+pub(super) use crate::launch::{valid_launch, ResultAtGround};
 use serde::{Deserialize, Serialize};
+use std::{cell::RefCell, rc::Rc};
 
 pub type Landing = [f64; 5];
-type Profile = [f64; 7];
-type Sample = (Launch, Landing);
+pub(super) type Profile = [f64; 7];
+pub(super) type Sample = (Launch, Landing);
 const CONTROL: Profile = [0.21, 0.18, 0.10, 1.6, 3., 0., 0.];
 const LOW: Profile = [0.08, 0., 0., 0.4, 0.25, 0., 0.];
 const HIGH: Profile = [0.38, 1.9, 0.4, 5., 12., 6., 5.75];
@@ -32,19 +35,7 @@ pub struct Model {
     pub weights: Vec<Vec<f64>>,
 }
 
-pub(super) fn valid_launch(launch: Launch) -> bool {
-    let [speed, elevation, heading, rpm, tilt] = launch;
-    launch.iter().all(|x| x.is_finite())
-        && speed > 0.
-        && speed <= 230.
-        && elevation > 0.
-        && elevation < 90.
-        && heading.abs() < 90.
-        && (0.0..=16000.).contains(&rpm)
-        && tilt.abs() <= 180.
-}
-
-fn spin_ratio(x: Launch) -> f64 {
+pub(super) fn spin_ratio(x: Launch) -> f64 {
     RADIUS / RPM * x[3] / (x[0] * MPH)
 }
 
@@ -75,68 +66,31 @@ impl Flight {
     }
 }
 
-struct ResultAtGround {
-    landing: Landing,
-    forward: f64,
-    speed: f64,
+/// Coarser control used by the standalone ground study without observed terminal speed.
+pub fn fallback_speed(x: Launch) -> Result<Option<f64>, String> {
+    if !valid_launch(x) {
+        return Ok(None);
+    }
+    Ok(Some(simulate(x, CONTROL, [0.; 4], 0.04)?.speed))
 }
 
-fn simulate(
+pub(super) fn simulate(
     x: Launch,
     profile: Profile,
     logs: [f64; 4],
     dt: f64,
 ) -> Result<ResultAtGround, String> {
-    let forward = unit(x[2], x[1]);
-    let (sb, cb) = x[2].to_radians().sin_cos();
-    let right = V3::new(-sb, cb, 0.);
-    let (sa, ca) = x[4].to_radians().sin_cos();
+    let start = launch::initial(x);
     let flight = Flight {
         profile,
-        axis: -ca * right + sa * forward.cross(right),
-        rim: x[3] / RPM * RADIUS,
+        axis: start.axis,
+        rim: start.rim,
         logs,
     };
-    let mut p = V3::ZERO;
-    let mut v = forward * (x[0] * MPH);
-    let mut peak = 0.0_f64;
-    for i in 0..(20. / dt).ceil() as usize {
-        let t = i as f64 * dt;
-        let mid = v + (dt * 0.5) * flight.acceleration(v, t);
-        let q = p + dt * mid;
-        let w = v + dt * flight.acceleration(mid, t + dt * 0.5);
-        peak = peak.max(q.z);
-        if q.z <= 0. {
-            let az = (w.z - v.z) / dt;
-            let terminal = (v.z * v.z - 2. * az * p.z).max(0.).sqrt();
-            let h = if v.z > 0. {
-                (v.z + terminal) / (-az).max(1e-10)
-            } else {
-                2. * p.z / (terminal - v.z).max(1e-10)
-            }
-            .clamp(0., dt);
-            let delta = (h / dt) * (w - v);
-            let end = p + h * (v + 0.5 * delta);
-            let speed = v + delta;
-            let horizontal = speed.x.hypot(speed.y);
-            return Ok(ResultAtGround {
-                landing: [
-                    end.x.hypot(end.y) / 0.9144,
-                    end.y / 0.9144,
-                    peak / 0.3048,
-                    t + h,
-                    (-speed.z).atan2(horizontal).to_degrees(),
-                ],
-                forward: end.x / 0.9144,
-                speed: horizontal.hypot(speed.z),
-            });
-        }
-        p = q;
-        v = w;
-    }
-    Err("no aerodynamic landing within twenty seconds".into())
+    launch::integrate(start.velocity, dt, 0., None, |v, t| {
+        flight.acceleration(v, t)
+    })
 }
-
 impl Model {
     pub fn physics() -> Self {
         Self {
@@ -145,7 +99,7 @@ impl Model {
             weights: vec![],
         }
     }
-    fn validate(&self) -> Result<(), String> {
+    pub(super) fn validate(&self) -> Result<(), String> {
         let n = if self.name == "rbf_dynamic" { 4 } else { 2 };
         let valid = if self.name.starts_with("rbf_") {
             self.weights.len() == FEATURES
@@ -156,15 +110,12 @@ impl Model {
         } else {
             self.weights.is_empty()
         };
-        if !NAMES.contains(&self.name.as_str())
-            || !valid
-            || (0..7).any(|i| !(LOW[i]..=HIGH[i]).contains(&self.profile[i]))
-        {
+        if !NAMES.contains(&self.name.as_str()) || !valid || !valid_profile(self.profile) {
             return Err("invalid air model".into());
         }
         Ok(())
     }
-    fn evaluate(&self, x: Launch) -> Result<Option<ResultAtGround>, String> {
+    pub(super) fn evaluate(&self, x: Launch) -> Result<Option<ResultAtGround>, String> {
         if !valid_launch(x) {
             return Ok(None);
         }
@@ -185,6 +136,10 @@ impl Model {
         let result = simulate(x, self.profile, logs, 0.01)?;
         Ok((result.forward >= 0.).then_some(result))
     }
+}
+
+pub(super) fn valid_profile(profile: Profile) -> bool {
+    (0..7).all(|i| (LOW[i]..=HIGH[i]).contains(&profile[i]))
 }
 
 /// Output order is radial carry and lateral travel in yards, peak height in feet,
@@ -222,250 +177,201 @@ fn residual(samples: &[Sample], p: Profile) -> Result<Vec<f64>, String> {
     Ok(out)
 }
 
-fn objective(r: &[f64]) -> f64 {
-    r.iter().map(|x| x.hypot(1.) - 1.).sum()
-}
-
-// Soft-L1 trust-region Gauss-Newton, scaled by distance to the active
-// parameter bounds. The numerical Jacobian differentiates the actual
-// integrator, including its first-contact interpolation and peak search.
 fn global(samples: &[Sample]) -> Result<Profile, String> {
-    let mut p = CONTROL;
-    p[5] = 1.;
-    p[6] = 2.;
-    let mut r = residual(samples, p)?;
-    let mut cost = objective(&r);
-    let mut radius = 5.;
-    let mut evaluations = 1;
-    const MAX_EVALUATIONS: usize = 96;
-    while evaluations < MAX_EVALUATIONS {
-        let mut jac = Vec::with_capacity(7);
-        for i in 0..7 {
-            let mut probe = p;
-            probe[i] += H;
-            let mut values = residual(samples, probe)?;
-            for (v, b) in values.iter_mut().zip(&r) {
-                *v = (*v - b) / H;
-            }
-            jac.push(values);
-        }
-        let mut normal = [[0.; 7]; 7];
-        let mut gradient = [0.; 7];
-        for (k, &e) in r.iter().enumerate() {
-            let w = e.hypot(1.).recip();
-            let curvature = w.powi(3);
-            for i in 0..7 {
-                gradient[i] += e * w * jac[i][k];
-                for j in 0..=i {
-                    normal[i][j] += curvature * jac[i][k] * jac[j][k];
-                }
-            }
-        }
-        let scale: Profile = std::array::from_fn(|i| {
-            let distance = if gradient[i] < 0. {
-                HIGH[i] - p[i]
-            } else {
-                p[i] - LOW[i]
-            };
-            (REG[i] * distance.max(1e-14)).sqrt()
-        });
-        let g: Profile = std::array::from_fn(|i| scale[i] * gradient[i]);
-        let mut h: Vec<_> = (0..7)
-            .map(|i| {
-                (0..=i)
-                    .map(|j| scale[i] * normal[i][j] * scale[j])
-                    .collect::<Vec<_>>()
-            })
-            .collect();
-        for i in 0..7 {
-            h[i][i] += gradient[i].abs() * REG[i];
-        }
-        loop {
-            // Solve the trust-region subproblem to the boundary. A coarse
-            // doubling of damping can leave a good step too short to trigger
-            // expansion, effectively freezing the radius after a rejected step.
-            let mut lo = 0.;
-            let mut hi = g.iter().map(|v| v * v).sum::<f64>().sqrt() / radius;
-            let mut damping = 0.;
-            let mut iteration = 0;
-            let d = loop {
-                let mut system = h.clone();
-                let mut d = g.map(|v| [-v]);
-                for (i, row) in system.iter_mut().enumerate() {
-                    row[i] += damping;
-                }
-                kernel::solve(system, &mut d)?;
-                let length = d.iter().map(|a| a[0] * a[0]).sum::<f64>().sqrt();
-                if iteration >= 55 {
-                    break d;
-                } else if length > radius * 1.001 {
-                    lo = damping;
-                } else if damping > 0. && length < radius * 0.999 {
-                    hi = damping;
-                } else {
-                    break d;
-                }
-                damping = if iteration == 54 { hi } else { (lo + hi) * 0.5 };
-                iteration += 1;
-            };
-            let candidate: Profile =
-                std::array::from_fn(|i| (p[i] + scale[i] * d[i][0]).clamp(LOW[i], HIGH[i]));
-            let step: Profile = std::array::from_fn(|i| (candidate[i] - p[i]) / scale[i]);
-            let size = step.iter().map(|v| v * v).sum::<f64>().sqrt();
-            if size < 1e-9 {
-                return Ok(p);
-            }
-            let mut reduction = 0.;
-            for i in 0..7 {
-                reduction -= step[i] * (g[i] + 0.5 * h[i][i] * step[i]);
-                for j in 0..i {
-                    reduction -= step[i] * h[i][j] * step[j];
-                }
-            }
-            if reduction <= 0. {
-                radius = size * 0.25;
-                continue;
-            }
-            let next = residual(samples, candidate)?;
-            evaluations += 1;
-            let updated = objective(&next);
-            let gain = cost - updated;
-            let ratio = gain / reduction;
-            if ratio < 0.25 {
-                radius = 0.25 * size;
-            } else if ratio > 0.75 && size > 0.95 * radius {
-                radius *= 2.;
-            }
-            if gain > 0. {
-                p = candidate;
-                if gain < 1e-5 * cost && ratio > 0.25 {
-                    return Ok(p);
-                }
-                cost = updated;
-                r = next;
-                break;
-            }
-            if evaluations >= MAX_EVALUATIONS {
-                break;
-            }
-        }
+    let mut start = CONTROL;
+    start[5] = 1.;
+    start[6] = 2.;
+    super::trust::Bounded {
+        low: LOW,
+        high: HIGH,
+        units: REG,
+        delta: Some(H),
+        ftol: 1e-5,
     }
-    Err("air coefficient fit exhausted its evaluation budget".into())
+    .fit(start, |p| residual(samples, p))
 }
 
-struct Sensitivity {
-    basis: [f64; FEATURES],
-    jac: [[f64; 4]; 5],
-    rhs: Landing,
+pub(super) struct Sensitivity {
+    pub(super) jac: [[f64; 4]; 5],
+    pub(super) rhs: Landing,
 }
 
-fn sensitivities(
-    name: &str,
-    p: Profile,
-    samples: &[Sample],
-    channels: usize,
-) -> Result<Vec<Sensitivity>, String> {
-    let units = match name {
-        "rbf_balanced" => UNITS,
-        "rbf_dynamic" => [0.45, 0.35, 1.2, 0.07, 1.2],
-        _ => [0.45, 0.35, 6., 0.35, 6.],
-    };
-    samples
-        .iter()
-        .map(|&(x, y)| {
-            let base = simulate(x, p, [0.; 4], 0.018)?.landing;
+pub(super) struct Calibration {
+    samples: Vec<Sample>,
+    pub(super) profile: Profile,
+    local: Vec<Sensitivity>,
+}
+
+impl Calibration {
+    fn new(samples: &[Sample]) -> Result<Self, String> {
+        let profile = global(samples)?;
+        let mut local = Vec::with_capacity(samples.len());
+        for &(x, y) in samples {
+            let base = simulate(x, profile, [0.; 4], 0.018)?.landing;
             let mut jac = [[0.; 4]; 5];
-            for j in 0..channels {
+            for j in 0..4 {
                 let mut perturb = [0.; 4];
                 perturb[j] = H;
-                let probe = simulate(x, p, perturb, 0.018)?.landing;
+                let probe = simulate(x, profile, perturb, 0.018)?.landing;
                 for i in 0..5 {
                     if y[i].is_finite() {
-                        jac[i][j] = (probe[i] - base[i]) / H / units[i];
+                        jac[i][j] = (probe[i] - base[i]) / H;
                     }
                 }
             }
-            let rhs = std::array::from_fn(|i| {
-                if y[i].is_finite() {
-                    (y[i] - base[i]) / units[i]
-                } else {
-                    0.
-                }
-            });
-            Ok(Sensitivity {
-                basis: features(x),
-                jac,
-                rhs,
-            })
+            let rhs = std::array::from_fn(|i| if y[i].is_finite() { y[i] - base[i] } else { 0. });
+            local.push(Sensitivity { jac, rhs });
+        }
+        Ok(Self {
+            samples: samples.to_vec(),
+            profile,
+            local,
         })
-        .collect()
+    }
+
+    pub(super) fn scaled(&self, name: &str) -> Vec<Sensitivity> {
+        let units = match name {
+            "rbf_balanced" => UNITS,
+            "rbf_dynamic" | "spline_dynamic" | "neural_ode" | "gated_ode" => {
+                [0.45, 0.35, 1.2, 0.07, 1.2]
+            }
+            _ => [0.45, 0.35, 6., 0.35, 6.],
+        };
+        self.local
+            .iter()
+            .map(|row| Sensitivity {
+                jac: std::array::from_fn(|i| row.jac[i].map(|x| x / units[i])),
+                rhs: std::array::from_fn(|i| row.rhs[i] / units[i]),
+            })
+            .collect()
+    }
+
+    fn matches(&self, rows: &[Sample]) -> bool {
+        self.samples.len() == rows.len()
+            && self.samples.iter().zip(rows).all(|((a, b), (x, y))| {
+                a.map(f64::to_bits) == x.map(f64::to_bits)
+                    && b.map(f64::to_bits) == y.map(f64::to_bits)
+            })
+    }
 }
+
+// The same fold is fitted with several feature maps. Only reuse a calibration
+// when the launch, labels, missing values and order are bit-identical.
+pub(super) fn calibration(samples: &[Sample]) -> Result<Rc<Calibration>, String> {
+    thread_local! {
+        static CACHE: RefCell<Vec<Rc<Calibration>>> = const { RefCell::new(Vec::new()) };
+    }
+    CACHE.with(|cache| {
+        let mut recent = cache.borrow_mut();
+        let value = if let Some(i) = recent.iter().position(|v| v.matches(samples)) {
+            recent.remove(i)
+        } else {
+            Rc::new(Calibration::new(samples)?)
+        };
+        recent.insert(0, Rc::clone(&value));
+        recent.truncate(2);
+        Ok(value)
+    })
+}
+
+pub(super) type Matrix = Vec<Vec<f64>>;
 
 // Ridge on the integrated response to log drag and lift. Keep a single
 // bounded-size Gram matrix instead of materializing the full design.
-fn adapt(name: &str, p: Profile, samples: &[Sample]) -> Result<Vec<Vec<f64>>, String> {
-    let channels = if name == "rbf_dynamic" { 4 } else { 2 };
-    let n = channels * FEATURES;
-    let data = sensitivities(name, p, samples, channels)?;
-    let mut weights = vec![1.; data.len()];
-    let mut answer = vec![vec![0.; channels]; FEATURES];
-    let passes = if name == "rbf_ridge" { 1 } else { 3 };
-    for pass in 0..passes {
-        let mut gram: Vec<_> = (0..n)
-            .map(|i| {
-                let mut row = vec![0.; i + 1];
-                row[i] = if i >= 2 * FEATURES { 225. } else { 25. };
-                row
-            })
-            .collect();
-        let mut rhs = vec![[0.]; n];
-        for (row, &weight) in data.iter().zip(&weights) {
-            // Factor each five-target outer product by aerodynamic channel.
-            for a in 0..channels {
-                let v = weight
-                    * row
-                        .jac
-                        .iter()
-                        .zip(row.rhs)
-                        .map(|(j, y)| j[a] * y)
-                        .sum::<f64>();
-                for (i, &f) in row.basis.iter().enumerate() {
-                    rhs[a * FEATURES + i][0] += v * f;
-                }
-                for b in 0..=a {
-                    let cross = weight * row.jac.iter().map(|j| j[a] * j[b]).sum::<f64>();
-                    for (i, &f) in row.basis.iter().enumerate() {
-                        let factor = cross * f;
-                        let block = &mut gram[a * FEATURES + i][b * FEATURES..];
-                        for (cell, x) in block.iter_mut().zip(&row.basis) {
-                            *cell += factor * x;
-                        }
-                    }
-                }
-            }
-        }
-        kernel::solve(gram, &mut rhs)?;
-        for (i, output) in answer.iter_mut().enumerate() {
-            for (c, w) in output.iter_mut().enumerate() {
-                *w = rhs[c * FEATURES + i][0];
-            }
-        }
-        if pass + 1 < passes {
-            for (w, row) in weights.iter_mut().zip(&data) {
-                let mut v = [0.; 4];
-                for (f, coef) in row.basis.iter().zip(&answer) {
-                    for (target, value) in v.iter_mut().zip(coef) {
-                        *target += f * value;
-                    }
-                }
-                let error = row
+pub(super) fn output_layer(
+    data: &[Sensitivity],
+    basis: &[Vec<f64>],
+    weights: &[f64],
+    ridge: &[f64],
+) -> Result<(Matrix, f64), String> {
+    let features = basis[0].len();
+    let channels = ridge.len();
+    let n = channels * features;
+    let mut gram: Vec<_> = (0..n)
+        .map(|i| {
+            let mut row = vec![0.; i + 1];
+            row[i] = ridge[i / features].powi(2);
+            row
+        })
+        .collect();
+    let mut rhs = vec![[0.]; n];
+    for ((row, f), &weight) in data.iter().zip(basis).zip(weights) {
+        // Factor each five-target outer product by aerodynamic channel.
+        for a in 0..channels {
+            let v = weight
+                * row
                     .jac
                     .iter()
                     .zip(row.rhs)
-                    .map(|(j, y)| (j.iter().zip(v).map(|(u, x)| u * x).sum::<f64>() - y).powi(2))
+                    .map(|(j, y)| j[a] * y)
                     .sum::<f64>();
+            for (i, &x) in f.iter().enumerate() {
+                rhs[a * features + i][0] += v * x;
+            }
+            for b in 0..=a {
+                let cross = weight * row.jac.iter().map(|j| j[a] * j[b]).sum::<f64>();
+                for (i, &x) in f.iter().enumerate() {
+                    if x == 0. {
+                        continue;
+                    }
+                    let factor = cross * x;
+                    let block = &mut gram[a * features + i][b * features..];
+                    for (cell, z) in block.iter_mut().zip(f) {
+                        *cell += factor * z;
+                    }
+                }
+            }
+        }
+    }
+    kernel::solve(gram, &mut rhs)?;
+    let mut answer = vec![vec![0.; channels]; features];
+    let mut penalty = 0.;
+    for (i, output) in answer.iter_mut().enumerate() {
+        for (c, w) in output.iter_mut().enumerate() {
+            *w = rhs[c * features + i][0];
+            penalty += (*w * ridge[c]).powi(2);
+        }
+    }
+    Ok((answer, penalty))
+}
+
+pub(super) fn correction(f: &[f64], weights: &[Vec<f64>]) -> [f64; 4] {
+    let mut v = [0.; 4];
+    for (x, row) in f.iter().zip(weights) {
+        for (target, w) in v.iter_mut().zip(row) {
+            *target += x * w;
+        }
+    }
+    v
+}
+
+impl Sensitivity {
+    pub(super) fn error(&self, v: [f64; 4]) -> Landing {
+        std::array::from_fn(|i| {
+            self.jac[i].iter().zip(v).map(|(u, x)| u * x).sum::<f64>() - self.rhs[i]
+        })
+    }
+}
+
+fn adapt(name: &str, fit: &Calibration) -> Result<Matrix, String> {
+    let channels = if name == "rbf_dynamic" { 4 } else { 2 };
+    let ridge = &[5., 5., 15., 15.][..channels];
+    let data = fit.scaled(name);
+    let basis: Vec<_> = fit
+        .samples
+        .iter()
+        .map(|&(x, _)| features(x).to_vec())
+        .collect();
+    let mut weights = vec![1.; data.len()];
+    let mut answer = output_layer(&data, &basis, &weights, ridge)?.0;
+    if name != "rbf_ridge" {
+        for _ in 0..2 {
+            for ((w, row), f) in weights.iter_mut().zip(&data).zip(&basis) {
+                let e = row.error(correction(f, &answer));
+                let error = e.iter().map(|x| x * x).sum::<f64>();
                 *w = (1. + error / 2.25).sqrt().recip();
             }
+            answer = output_layer(&data, &basis, &weights, ridge)?.0;
         }
     }
     Ok(answer)
@@ -492,15 +398,15 @@ pub fn fit_named(name: &str, rows: &[Launch], labels: &[Landing]) -> Result<Mode
     if samples.is_empty() {
         return Err("no usable launch and landing pairs".into());
     }
-    let profile = global(&samples)?;
+    let fit = calibration(&samples)?;
     let weights = if name == "global" {
         vec![]
     } else {
-        adapt(name, profile, &samples)?
+        adapt(name, &fit)?
     };
     let result = Model {
         name: name.into(),
-        profile,
+        profile: fit.profile,
         weights,
     };
     result.validate()?;

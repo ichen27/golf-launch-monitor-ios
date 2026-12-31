@@ -1,6 +1,6 @@
 # Fit and replay Lead horizontal physics in Rust
 
-Use `rust/lead` for new TrackMan imports, grouped impact comparisons, generation fits and Lead scene generation. These commands use Rust throughout. All fitted files, source paths, launch references, replay output and generated scenes belong in a private directory outside the checkout. The executable refuses existing output files and directories.
+Use `rust/lead` for new TrackMan imports, grouped impact comparisons, generation fits and Lead scene generation. Keep fitted files, source paths, launch references, replay output and generated scenes in a private directory outside the checkout. Use fresh paths for study outputs.
 
 ## Build and check
 
@@ -13,6 +13,19 @@ export PATH="${CARGO_TARGET_DIR:-$PWD/rust/lead/target}/release:$PATH"
 ```
 
 The [synthetic fixture](../rust/lead/tests/fixtures/clubhead-v1.json) contains 28 training observations and the original single-shot responses from [the earlier solver](https://github.com/ichen27/physics-informed-ml-golf-sim/tree/3183e89). It exercises eleven fits per head. Separate tests require exact single vs batch answers, independence from labels and dates, and exact round trips for Rust-fitted states. Independent optimizers use physical-unit tolerances. The kernel sums observations in a fixed order. Missing inputs, unsupported hands and non-target clubs retain a row with a missing prediction.
+
+## Choose an experiment
+
+| Question | Entry point | Interpretation |
+| --- | --- | --- |
+| What happens given measured ball launch? | [flight, evaluate and preview](../README.md#run-a-shot) | The original five-coefficient virtual-range fit has its own model format. |
+| How much does each group of delivery measurements explain? | [spin-study](RESEARCH.md#club-delivery-and-spin) | Six fits share one set of complete primary measurements. |
+| Which contact, air and turf responses transfer across dates? | [hybrid train, predict and score](HYBRID-TRAINING.md) | Compare 39 configurations, including partial velocity labels. The air models use a separate seven-coefficient calibration. |
+| Which architectures beat those controls? | [architecture train, predict and score](ARCHITECTURE-STUDY.md) | Compare 17 configurations, including the incumbents. Keep the secondary impact fit for diagnosis. |
+| What changes with prescribed grip motion? | [grip](GRIP-STUDY.md) | Compare a rigid and a bending shaft. |
+| How do I inspect a saved game or paired spin replay? | [arc](ARC-LAB.md) | Rust validates the inputs and runs the existing JavaScript course engine through Node. |
+
+The two training commands write a manifest digest to standard output. Record it independently. The scorer accepts a verified inventory of **later dates only**. For a new recording, score both original full-history fits before any refit. Reusing historical dates tests the software. Independent measurements are still needed to test physical performance.
 
 ## Prepare a private split
 
@@ -73,7 +86,7 @@ The scene command needs the original, verified camera pilot and private coupled 
 
 ## Reproduction checks and limits
 
-With the matching private archives available, set `LEAD_EVIDENCE` to the evidence workspace and `LEAD_RUNS` to its runs directory. Run the impact checks including the private fixtures.
+With the matching private archives available, set `LEAD_EVIDENCE` to the evidence workspace, `LEAD_RUNS` to its runs directory and `LEAD_REFERENCE_REPORT` to the original five-coefficient report beside the camera archive. Set `LEAD_SPIN_REPORTS` to the private folder containing the original `spin-old-YYYY-MM-DD.json` outputs for June 24 and 28, 2025, and January 1 and December 10, 2026. Install Node for the browser reference. Run the impact checks including the private fixtures.
 
 ```sh
 cargo test --release --locked --manifest-path rust/lead/Cargo.toml --lib impact:: -- --include-ignored
@@ -81,6 +94,8 @@ cargo test --release --locked --manifest-path rust/lead/Cargo.toml --lib impact:
 
 The original seven exports reproduced the same 1,879 serialized attempts. The comparison used 275 supported complete training swings and 103 later swings. The matched studies retained model choices and coverage. Across 285 head, stage and variant summaries, overall landing MAE differed from the archived results by less than 0.00008 yd. A few counts of improved dates changed where numerical rounding broke near-ties. The independent stress checks cover the original sample counts and ranges with a different deterministic random sequence. On 553 fitted flights, the largest carry change was under 0.00002 yd. Holding archived air fixed, the largest rollout change was below 0.000001 yd. These comparisons establish numerical agreement on historical data. They do not validate new equipment, turf, radar measurements or live camera accuracy.
 
+The Rust hybrid and architecture runs recovered the archived stage selections and all 56 development no-read counts. The later block held 174 attempts, with 103 complete delivery and launch references and 144 normalized air and ground references. Frozen replay checks 14,309 numeric values within 1e-7 and separately checks date wins. Refitting can change the result of a near-tie or a regression tree split. The [contact tests](../rust/lead/src/impact/contact/tests.rs) bound the refitted forest's change in held-date mean absolute error at 0.01 mph, 0.01° per angle and 2 rpm. These bounds apply to the aggregate replay on this archive.
+
 ## Migration boundary
 
-The [pre-migration snapshot](https://github.com/ichen27/physics-informed-ml-golf-sim/tree/0efa2cd) retains the original studies. Existing Python callers still include the earlier pilot and renderer integrations, other vision and architecture studies, iOS packaging utilities and CI. The repository-wide checks still run legacy tests. Keep those callers covered while replacing them in Rust. Avoid adding Python adapters. For each remaining entry point, compare inputs, coverage and failure behavior, move consumers and tests together, then retire the old implementation once dependents have moved.
+The [pre-migration snapshot](https://github.com/ichen27/physics-informed-ml-golf-sim/tree/0efa2cd) retains the original studies. The [previous command set](https://github.com/ichen27/physics-informed-ml-golf-sim/tree/77756451ead212a5d65e93346433d28a6ab7e60d) includes the archived Python implementations. Existing Python callers still include the earlier pilot, renderer integrations, additional calibration and vision studies, iOS packaging utilities and CI. The repository-wide checks still run legacy tests. Keep those callers covered while replacing them in Rust. Avoid adding Python adapters. For each remaining entry point, compare inputs, coverage and failure behavior, move consumers and tests together, then retire the old implementation once dependents have moved.

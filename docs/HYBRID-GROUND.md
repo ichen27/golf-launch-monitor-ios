@@ -1,6 +1,6 @@
 # Learning a ground response from simulated distance
 
-The [ground experiment](../vision/hybrid/ground.py) predicts the change in radial distance between first landing and rest, in yards. TrackMan supplies a normalized launch, a normalized flight summary and the corresponding normalized total. The training target is total minus carry from that same record. A negative increment is valid. Radial distance change can differ from the path length across the turf.
+The [ground experiment](../rust/lead/src/impact/ground.rs) predicts the change in radial distance between first landing and rest, in yards. TrackMan supplies a normalized launch, a normalized flight summary and the corresponding normalized total. The training target is total minus carry from that same record. A negative increment is valid. Radial distance change can differ from the path length across the turf.
 
 ## What the simulator can teach us
 
@@ -53,4 +53,4 @@ All fits append twice the coefficient vector to distance residuals, shrinking th
 
 The trajectory-conditioned family uses Gaussian functions of descent centered at 15°, 30° and 45°, with width parameter 15°. It adds launch speed, elevation, time aloft and absolute spin tilt, plus their products with scaled descent. Features saturate at ±4. Its 44 or 64 weights stay fixed in number as training grows. A finite difference per physical parameter and the chain rule supply all weight sensitivities. On new sessions, check errors by date and trajectory, especially for shallow contact. A small vertical speed limits the friction impulse, so the modeled skid can become long even with physically bounded coefficients.
 
-Run `python -m unittest tests.test_hybrid_ground` to check the Arc Lab rebound reference, energy dissipation, signed spin transfer, skid and roll distances, learned sensitivities, invalid inputs and JSON replay. These checks use synthetic states.
+Run `cargo test --locked --manifest-path rust/lead/Cargo.toml impact::` to check the Arc Lab rebound reference, energy dissipation, signed spin transfer, skid and roll distances, learned sensitivities, invalid inputs and JSON replay. These checks use synthetic states.

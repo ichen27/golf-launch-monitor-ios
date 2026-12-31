@@ -1,13 +1,9 @@
 """Calibrate a still-air flight simulation against normalized virtual-range records."""
 
-import argparse
 import csv
-import json
-from pathlib import Path
 
 import numpy as np
 from scipy.optimize import least_squares
-from sklearn.ensemble import ExtraTreesRegressor
 
 from flight import HIGH, INITIAL, LOW, OUTPUTS, launch, simulate
 
@@ -66,75 +62,6 @@ def fit(x, y, *, landing_only=False):
     if not opt.success:
         raise RuntimeError(opt.message)
     return opt.x
-
-
-def metrics(errors):
-    return {
-        name: dict(
-            zip(
-                ("median_abs", "mean_abs", "p90_abs", "bias"),
-                [
-                    float(np.median(abs(e))),
-                    float(np.mean(abs(e))),
-                    float(np.quantile(abs(e), 0.90)),
-                    float(e.mean()),
-                ],
-            )
-        )
-        for name, e in zip(OUTPUTS, errors.T)
-    }
-
-
-def estimate_spin(train, test):
-    # Regress the back and side spin components to avoid an angle wrap at 180.
-    tilt = np.deg2rad(train[:, 4])
-    components = train[:, 3, None] * np.column_stack((np.cos(tilt), np.sin(tilt)))
-    model = ExtraTreesRegressor(n_estimators=120, min_samples_leaf=5, random_state=42)
-    back, side = model.fit(train[:, :3], components).predict(test[:, :3]).T
-    return np.column_stack(
-        (test[:, :3], np.hypot(back, side), np.rad2deg(np.arctan2(side, back)))
-    )
-
-
-def evaluate(dates, x, y):
-    errors = {
-        name: np.empty_like(y)
-        for name in ("initial", "calibrated", "estimated_spin", "median_spin")
-    }
-    report = {"shots": len(x), "folds": []}
-    for date in np.unique(dates):
-        test = dates == date
-        train = ~test
-        params = fit(x[train], y[train])
-        guess = estimate_spin(x[train], x[test])
-        simple = x[test].copy()
-        simple[:, 3:] = np.median(x[train, 3:], axis=0)
-        for name, inputs in (
-            ("initial", x[test]),
-            ("calibrated", x[test]),
-            ("estimated_spin", guess),
-            ("median_spin", simple),
-        ):
-            errors[name][test] = (
-                simulate(inputs, INITIAL if name == "initial" else params) - y[test]
-            )
-        report["folds"].append(
-            {
-                "held_out": str(date),
-                "shots": int(test.sum()),
-                "metrics": {key: metrics(err[test]) for key, err in errors.items()},
-            }
-        )
-        print(
-            date,
-            int(test.sum()),
-            "carry MAE",
-            {k: round(abs(e[test, 0]).mean(), 2) for k, e in errors.items()},
-            flush=True,
-        )
-    report["pooled"] = {name: metrics(e) for name, e in errors.items()}
-    report["coefficients"] = fit(x, y).tolist()
-    return report
 
 
 # Raw (not normalized) measurements. Keep the same historical cohort for each
@@ -259,14 +186,3 @@ def flight_date_folds(dates):
     for day in np.unique(dates):
         test = dates == day
         yield str(day), ~test, test
-
-
-if __name__ == "__main__":
-    p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("source", type=Path)
-    p.add_argument("report", type=Path)
-    args = p.parse_args()
-    dates, x, y = read_records(args.source)
-    report = evaluate(dates, x, y)
-    args.report.write_text(json.dumps(report, indent=2, allow_nan=False) + "\n")
-    print(json.dumps(report["pooled"], indent=2))

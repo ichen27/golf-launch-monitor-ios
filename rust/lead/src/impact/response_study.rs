@@ -502,14 +502,20 @@ fn summarize(data: &[Attempt<'_>], scores: [Trials<'_>; HEADS.len()]) -> Result<
 
 #[derive(Clone, Copy, PartialEq)]
 pub(super) enum Stage {
+    Velocity,
+    Ground,
+    Total,
     Impact,
     Air,
 }
 
 impl Stage {
-    fn fields(self) -> &'static [&'static str] {
+    pub(super) fn fields(self) -> &'static [&'static str] {
         match self {
             Self::Impact => &IMPACT,
+            Self::Velocity => &IMPACT[..3],
+            Self::Ground => &["rollout_yd"],
+            Self::Total => &["total_yd"],
             Self::Air => &[
                 "carry_yd",
                 "carry_side_yd",
@@ -526,11 +532,11 @@ impl Stage {
         for i in 0..5 {
             e[i] = prediction[i] - target[i];
         }
-        if self == Self::Impact {
+        if matches!(self, Self::Impact | Self::Velocity) {
             for i in [2, 4] {
                 e[i] = (e[i] + 180.).rem_euclid(360.) - 180.;
             }
-        } else {
+        } else if self == Self::Air {
             // Carry is radial. Reconstruct the downrange coordinate before
             // combining forward and lateral errors into a first-landing miss.
             let forward = |z: Launch| (z[0].powi(2) - z[1].powi(2)).max(0.).sqrt();
@@ -542,6 +548,10 @@ impl Stage {
     fn loss(self, errors: [f64; 6]) -> f64 {
         let scales = match self {
             Self::Impact => [3., 1., 1., 600., 4.],
+            Self::Ground | Self::Total => return errors[0].abs() / 3.,
+            Self::Velocity => {
+                return (errors[0].abs() / 3. + errors[1].abs() + errors[2].abs()) / 3.
+            }
             Self::Air => [1., 1., 4., 0.2, 3.],
         };
         let mean = errors
@@ -550,7 +560,7 @@ impl Stage {
             .map(|(v, s)| v.abs() / s)
             .sum::<f64>()
             / 5.;
-        if self == Self::Impact {
+        if matches!(self, Self::Impact | Self::Velocity) {
             mean
         } else {
             0.5 * (mean + errors[5])
@@ -614,7 +624,7 @@ fn counts(delta: &[f64]) -> Value {
     json!({"n":delta.len(),"wins":wins,"losses":losses,"ties":delta.len()-wins-losses,"mean_yd":mean})
 }
 
-fn paired<const N: usize>(stage: Stage, rows: &[Reading<'_, N>], i: usize) -> Value {
+pub(super) fn paired<const N: usize>(stage: Stage, rows: &[Reading<'_, N>], i: usize) -> Value {
     let mut common = vec![];
     let mut days = BTreeMap::<_, [f64; 6]>::new();
     let mut changes = vec![];

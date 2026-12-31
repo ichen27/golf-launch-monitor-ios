@@ -6,6 +6,15 @@ type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
 fn main() -> Result<()> {
     let args: Vec<_> = std::env::args().skip(1).collect();
     match args.as_slice() {
+        [op, source, report] if op == "evaluate" => impact::evaluation::run(source.as_ref(), report.as_ref()),
+        [op, rest @ ..] if op == "arc" => lead::arc::run(rest),
+        [op, rest @ ..] if op == "grip" => lead::grip::run(rest),
+        [op, rest @ ..] if op == "spin-study" => impact::spin::run(rest),
+        [op, rest @ ..] if op == "charts" => lead::charts::run(rest),
+        [op, rest @ ..] if op == "preview" => lead::preview::run(rest),
+        [op, rest @ ..] if op == "proposals" => lead::proposals::run(rest),
+        [op, rest @ ..] if op == "flight" => lead::launch::run(rest),
+        [op, args @ ..] if matches!(op.as_str(), "hybrid" | "architecture") => impact::experiment::run(op, args),
         [op, fit, evidence, out] if op == "score-new" => {
             impact::prospective::run(fit.as_ref(), evidence.as_ref(), out.as_ref())
         }
@@ -59,7 +68,7 @@ fn main() -> Result<()> {
             )
         }
         _ => Err(concat!(
-            "expected score-new FIT_DIR NEW_EVIDENCE NEW_REPORT, fit-scenes EVIDENCE PATHS THROUGH CHOICES NEW_DIR, ",
+            "expected arc saved|paired, grip [--grip FILE --club NAME], spin-study PRIMARY_CSV HELD_DATE [--exclude DATE], charts [EXAMPLES], evaluate CSV NEW_REPORT, preview MODEL NEW_HTML, proposals CLIPS SWIFT_BRIDGE NEW_REPORT, flight MPH ELEVATION HEADING RPM TILT [--model MODEL] [--trace PATH], hybrid|architecture train|score|predict, score-new FIT_DIR NEW_EVIDENCE NEW_REPORT, fit-scenes EVIDENCE PATHS THROUGH CHOICES NEW_DIR, ",
             "evidence PATHS NEW_DIR [SURVEYS], verify-evidence DIR, split SHOTS TRANSFER_FROM NEW_FOLDS, ",
             "impact-study FAMILY SHOTS SOURCES REFERENCE MANIFEST_SHA256 NEW_DIR, ",
             "fit-impact SHOTS FOLDS FAMILY HEAD VARIANT NEW_BUNDLE, predict-impact BUNDLE ROWS NEW_OUTPUT, ",

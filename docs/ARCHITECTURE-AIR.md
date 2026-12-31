@@ -1,6 +1,6 @@
 # Comparing learned force laws in flight
 
-The [new aerodynamic models](../vision/architecture/air.py) use the [same physical integrator](../flight.py), training-only global calibration and launch domain as the [original hybrid study](HYBRID-AIR.md). The original `rbf_ridge` is the comparison model. It fits a readout of fixed Gaussian basis functions. Four alternatives test cubic splines, a hidden neural layer and a mixture of experts.
+The [Rust aerodynamic models](../rust/lead/src/impact/aero.rs) use the [same physical integrator](../rust/lead/src/launch.rs), training-only global calibration and launch domain as the [original hybrid study](HYBRID-AIR.md). The original `rbf_ridge` is the comparison model. It fits a readout of fixed Gaussian basis functions. Four alternatives test cubic splines, a hidden neural layer and a mixture of experts.
 
 ## What changes in the differential equation
 
@@ -44,11 +44,13 @@ $$
 
 The diagonal scales of $\Lambda$ are 6 for intercepts and 36 for slopes. The larger penalty discourages cancellation between the two terms. Static residual scales in output order are 0.45 yd carry, 0.35 yd right, 6 ft peak, 0.35 s hang and 6° descent. Dynamic variants use 0.45 yd, 0.35 yd, 1.2 ft, 0.07 s and 1.2°. These are modeling choices, so a comparison with the static model includes a change in training emphasis.
 
-Each evaluation of the neural objective solves the ridge readout $W$ exactly in the linearized problem, accumulating normal equations in blocks of up to 512 launches. At this minimum the derivative with respect to the readout vanishes. This permits analytic differentiation through the hidden activations with $W$ held fixed. L-BFGS-B adjusts hidden weights for up to 25 iterations, retaining the current solution at that budget. This is variable projection on a local approximation. The gradient is not an exact derivative through the full nonlinear trajectory.
+Each evaluation of the neural objective solves the ridge readout $W$ in the linearized problem, accumulating normal equations one launch at a time. At this minimum the derivative with respect to the readout vanishes. This permits analytic differentiation through the hidden activations with $W$ held fixed. [Limited-memory BFGS](../rust/lead/src/impact/aero/optimizer.rs) adjusts hidden weights for up to 25 iterations, retaining the current solution at that budget. This is variable projection on a local approximation. The gradient applies to that approximation.
 
 Score predictions by integrating the nonlinear trajectory again at 10 ms. Poor linearization or clipping can hurt the result. The outputs are radial carry, signed right displacement, peak height, flight time and descent, with terminal speed optionally appended for the ground model. Invalid launches and landings behind the starting line remain missing. Keep predictions from supplied normalized launch separate from the end-to-end club prediction. Simulator agreement still requires independent outdoor testing before any physical accuracy claim.
 
-Run `python -m unittest tests.test_architecture_air` for the historical comparison and `cargo test --locked --manifest-path rust/lead/Cargo.toml impact::air` for the [Rust air solver](RUST-IMPACT.md). The synthetic checks cover the analytic gradient against finite differences with a fresh readout solve, reproducibility, unsupported inputs, JSON replay, symmetry, terminal speed and force bounds.
+Run `cargo test --locked --manifest-path rust/lead/Cargo.toml impact::aero` for the architecture checks and replace `impact::aero` with `impact::air` for the hybrid controls. The synthetic checks cover the analytic gradient against finite differences with a fresh readout solve, reproducibility, unsupported inputs, JSON replay, symmetry, terminal speed and force bounds.
+
+The [private replay check](../rust/lead/src/impact/aero/tests.rs) verifies the pinned archive and compares five mean absolute errors on the same 144 later flights. It tests both the frozen gated model and seed-11 refits of all four alternatives on 409 earlier flights. Run it with `LEAD_EVIDENCE` set as in the [Rust workflow](RUST-IMPACT.md) and `cargo test --release --locked --manifest-path rust/lead/Cargo.toml archived_frozen_and_refitted_air -- --ignored`. This checks numerical reproduction on familiar dates.
 
 ## Limit at negligible spin
 

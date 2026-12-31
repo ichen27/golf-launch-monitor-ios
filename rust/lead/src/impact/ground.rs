@@ -1,7 +1,7 @@
 //! Longitudinal fairway response used to fit Lead generation scenes. The
 //! simulator target is signed total minus carry. Only incident motion and
 //! launch features enter the fitted law, shared with the 3-D scene renderer.
-use super::{air, kernel, Launch};
+use super::{air, turf, Launch};
 use crate::flight::{ground_features, ground_parameters, G, K, STICK};
 use serde::Deserialize;
 use serde_json::{json, Value};
@@ -9,8 +9,6 @@ use std::collections::BTreeSet;
 
 pub const NAME: &str = "conditioned_turf_soft";
 const N: usize = 64;
-type Weights = [f64; N];
-const STEP: f64 = 1e-5;
 
 // Planar reduction of the 3-D scene contact. Rim velocity is R * omega_y.
 // Use the same signed contact impulse for momentum and angular momentum.
@@ -23,7 +21,7 @@ fn rebound([u, down, rim]: [f64; 3], damping: f64, mu: f64) -> [f64; 3] {
     [u + j, up, rim - j / K]
 }
 
-fn rollout(mut landing: [f64; 3], [damping, mu, a, b]: [f64; 4]) -> Result<f64, String> {
+pub(super) fn rollout(mut landing: [f64; 3], [damping, mu, a, b]: [f64; 4]) -> Result<f64, String> {
     let mut distance = 0.;
     for _ in 0..16 {
         landing = rebound(landing, damping, mu);
@@ -40,13 +38,13 @@ fn rollout(mut landing: [f64; 3], [damping, mu, a, b]: [f64; 4]) -> Result<f64, 
     Err("invalid ground state or excessive rebounds".into())
 }
 
-struct Contact {
-    landing: [f64; 3],
-    basis: [f64; 20],
+pub(super) struct Contact {
+    pub(super) landing: [f64; 3],
+    pub(super) basis: [f64; 20],
 }
 
 impl Contact {
-    fn new(shot: Launch, hang: f64, angle: f64, terminal: f64) -> Option<Self> {
+    pub(super) fn new(shot: Launch, hang: f64, angle: f64, terminal: f64) -> Option<Self> {
         if !air::valid_launch(shot)
             || !(hang > 0. && hang <= 20.)
             || !(0.0..=90.).contains(&angle)
@@ -65,22 +63,6 @@ impl Contact {
 
     fn predict(&self, w: &[f64]) -> Result<f64, String> {
         rollout(self.landing, ground_parameters(&self.basis, w)?)
-    }
-
-    // Differentiate the four physical logits once. Every remaining weight
-    // acts through the damping, friction or speed-dependent drag logit.
-    fn jacobian(&self, w: &Weights, base: f64) -> Result<Weights, String> {
-        let mut row = [0.; N];
-        for i in 0..4 {
-            let mut probe = *w;
-            probe[i] += STEP;
-            row[i] = (self.predict(&probe)? - base) / STEP;
-        }
-        let slopes = [row[0], row[1], row[3]];
-        for (block, feature) in row[4..].as_chunks_mut::<3>().0.iter_mut().zip(self.basis) {
-            *block = slopes.map(|v| v * feature);
-        }
-        Ok(row)
     }
 }
 
@@ -107,164 +89,12 @@ pub fn predict(
         .transpose()
 }
 
-type Sample = (Contact, f64);
-fn residual(data: &[Sample], w: &Weights) -> Result<Vec<f64>, String> {
-    let mut out = Vec::with_capacity(data.len() + N);
-    for (x, y) in data {
-        out.push(x.predict(w)? - y);
-    }
-    // Soft-L1 regularization toward the fairway coefficients.
-    out.extend(w.iter().map(|v| 2. * v));
-    Ok(out)
-}
-
-fn cost(r: &[f64]) -> f64 {
-    r.iter().map(|x| x.hypot(1.) - 1.).sum()
-}
-fn dot(a: &Weights, b: &Weights) -> f64 {
-    a.iter().zip(b).map(|(x, y)| x * y).sum()
-}
-fn norm(a: &Weights) -> f64 {
-    dot(a, a).sqrt()
-}
-
-struct Quadratic {
-    h: Vec<Vec<f64>>,
-    g: Weights,
-}
-
-impl Quadratic {
-    fn new(data: &[Sample], w: &Weights, r: &[f64]) -> Result<Self, String> {
-        let mut h: Vec<_> = (0..N).map(|i| vec![0.; i + 1]).collect();
-        let mut g = [0.; N];
-        for ((x, y), &error) in data.iter().zip(r) {
-            let j = x.jacobian(w, error + y)?;
-            let weight = error.hypot(1.).recip();
-            let curvature = weight.powi(3);
-            for (i, row) in h.iter_mut().enumerate() {
-                g[i] += j[i] * error * weight;
-                let rate = j[i] * curvature;
-                for (v, d) in row.iter_mut().zip(&j) {
-                    *v += rate * d;
-                }
-            }
-        }
-        for (i, &e) in r[data.len()..].iter().enumerate() {
-            let weight = e.hypot(1.).recip();
-            g[i] += 2. * e * weight;
-            h[i][i] += 4. * weight.powi(3);
-        }
-        Ok(Self { h, g })
-    }
-
-    fn solve(&self, alpha: f64, rhs: Weights) -> Result<Weights, String> {
-        let mut matrix = self.h.clone();
-        for (i, row) in matrix.iter_mut().enumerate() {
-            row[i] += alpha;
-        }
-        let mut b = rhs.map(|v| [v]);
-        kernel::solve(matrix, &mut b)?;
-        Ok(b.map(|v| v[0]))
-    }
-
-    // More's trust-region step. A shifted solve gives both the step and
-    // the derivative of its length, without materializing the full Jacobian.
-    fn step(&self, radius: f64, mut alpha: f64) -> Result<(Weights, f64), String> {
-        let rhs = self.g.map(|v| -v);
-        let mut step = self.solve(0., rhs)?;
-        let mut length = norm(&step);
-        if length <= radius {
-            return Ok((step, 0.));
-        }
-        let mut hi = norm(&rhs) / radius;
-        let derivative = dot(&step, &self.solve(0., step)?) / length;
-        let mut lo = (length - radius) / derivative;
-        for _ in 0..10 {
-            if alpha < lo || alpha > hi {
-                alpha = (0.001 * hi).max((lo * hi).sqrt());
-            }
-            step = self.solve(alpha, rhs)?;
-            length = norm(&step);
-            let difference = length - radius;
-            let derivative = dot(&step, &self.solve(alpha, step)?) / length;
-            if difference < 0. {
-                hi = alpha;
-            }
-            let correction = difference / derivative;
-            lo = lo.max(alpha + correction);
-            alpha += length * correction / radius;
-            if difference.abs() < 0.01 * radius {
-                break;
-            }
-        }
-        // The last Newton update changes the multiplier. Solve at that
-        // multiplier before projecting onto the trust-region boundary.
-        step = self.solve(alpha, rhs)?;
-        length = norm(&step);
-        Ok((step.map(|v| v * radius / length), alpha))
-    }
-
-    fn reduction(&self, step: &Weights) -> f64 {
-        let mut value = dot(&self.g, step);
-        for (i, row) in self.h.iter().enumerate() {
-            let cross = row[..i].iter().zip(step).map(|(v, x)| v * x).sum::<f64>();
-            value += step[i] * (cross + 0.5 * step[i] * row[i]);
-        }
-        -value
-    }
-}
-
-fn calibrate(data: &[Sample]) -> Result<(Weights, usize), String> {
-    let mut w = [0.; N];
-    let mut r = residual(data, &w)?;
-    let mut old = cost(&r);
-    let mut calls = 1;
-    let mut radius = 1.;
-    let mut alpha = 0.;
-    while calls < 350 {
-        let q = Quadratic::new(data, &w, &r)?;
-        if q.g.iter().all(|x| x.abs() < 1e-8) {
-            return Ok((w, calls));
-        }
-        while calls < 350 {
-            let (step, damping) = q.step(radius, alpha)?;
-            let trial = std::array::from_fn(|i| w[i] + step[i]);
-            let candidate = residual(data, &trial)?;
-            let loss = cost(&candidate);
-            calls += 1;
-            let gain = old - loss;
-            let predicted = q.reduction(&step);
-            let ratio = if predicted > 0. { gain / predicted } else { 0. };
-            let length = norm(&step);
-            let done = (gain < 2e-5 * old && ratio > 0.25) || length < 1e-8 * (1e-8 + norm(&w));
-            if gain > 0. {
-                w = trial;
-                r = candidate;
-                old = loss;
-            }
-            if done {
-                return Ok((w, calls));
-            }
-            let previous = radius;
-            if ratio < 0.25 {
-                radius = 0.25 * length;
-            } else if ratio > 0.75 && length > 0.95 * radius {
-                radius *= 2.;
-            }
-            alpha = damping * previous / radius;
-            if gain > 0. {
-                break;
-            }
-        }
-    }
-    Err("conditioned turf fit did not converge".into())
-}
-
 /// Fit normalized history already restricted to the requested training dates.
 /// The supplied frozen air law sees only the first five launch measurements.
 pub fn fit(rows: &[Value], law: &air::Model) -> Result<Value, String> {
-    let mut dates = BTreeSet::new();
+    let mut dates = Vec::new();
     let mut data = vec![];
+    let mut targets = vec![];
     for row in rows {
         let values = &row["normalized"];
         if values.is_null() {
@@ -276,14 +106,14 @@ pub fn fit(rows: &[Value], law: &air::Model) -> Result<Value, String> {
         if values[10].is_null() {
             continue;
         }
-        let v = <[f64; 11]>::deserialize(values).map_err(|e| e.to_string())?;
+        let mut v = <[f64; 11]>::deserialize(values).map_err(|e| e.to_string())?;
         let shot = [v[0], v[1], v[2], v[3], v[4]];
         let Some((_, terminal)) = air::predict_with_speed(law, shot)? else {
             continue;
         };
-        let Some(contact) = Contact::new(shot, v[8], v[9], terminal) else {
+        if Contact::new(shot, v[8], v[9], terminal).is_none() {
             continue;
-        };
+        }
         let date = row["date"]
             .as_str()
             .filter(|s| !s.is_empty())
@@ -292,15 +122,20 @@ pub fn fit(rows: &[Value], law: &air::Model) -> Result<Value, String> {
         if !target.is_finite() {
             return Err("invalid rollout target".into());
         }
-        dates.insert(date);
-        data.push((contact, target));
+        dates.push(date.to_owned());
+        v[10] = terminal;
+        data.push(v);
+        targets.push(target);
     }
-    if dates.len() < 2 {
+    let days: BTreeSet<_> = dates.iter().collect();
+    if days.len() < 2 {
         return Err("ground needs more supported training dates".into());
     }
-    let (weights, evaluations) = calibrate(&data)?;
-    Ok(json!({"variant":NAME,"rows":data.len(),"dates":dates,
-      "state":{"name":NAME,"weights":weights.as_slice(),"evaluations":evaluations,"converged":true}}))
+    let state = turf::fit(NAME, 0, &data, &targets, &dates)?;
+    if state["converged"] != true {
+        return Err("conditioned turf fit did not converge".into());
+    }
+    Ok(json!({"variant":NAME,"rows":data.len(),"dates":days, "state":state}))
 }
 
 #[cfg(test)]
@@ -436,19 +271,6 @@ mod tests {
             assert!(j.abs() <= mu * (up + d) + 1e-12);
             assert!((v - wheel) * (u - rim) >= -1e-11);
         }
-    }
-
-    #[test]
-    fn projected_jacobian() {
-        let x = Contact::new([150., 12., 0., 2700., 2.], 6., 32., 31.).unwrap();
-        let w = std::array::from_fn(|i| -0.1 + 0.2 * i as f64 / (N - 1) as f64);
-        let step = std::array::from_fn(|i| 1e-7 * (0.1 + 0.9 * i as f64 / (N - 1) as f64));
-        let base = x.predict(&w).unwrap();
-        let shifted: Weights = std::array::from_fn(|i| w[i] + step[i]);
-        let delta = x.predict(&shifted).unwrap() - base;
-        assert!(
-            (dot(&x.jacobian(&w, base).unwrap(), &step) - delta).abs() < 1e-10 + 1e-4 * delta.abs()
-        );
     }
 
     #[test]

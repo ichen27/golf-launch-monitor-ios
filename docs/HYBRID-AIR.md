@@ -1,10 +1,10 @@
 # Learning a flight response from supplied launch
 
-The [air experiment](../vision/hybrid/air.py) estimates how a regulation ball flies from a supplied launch in the normalized simulator frame. The target is TrackMan's computed first landing, peak height, flight time and descent angle. Agreement on those outputs cannot establish real outdoor carry or identify the actual drag of a particular ball.
+The [air experiment](../rust/lead/src/impact/air.rs) estimates how a regulation ball flies from a supplied launch in the normalized simulator frame. The target is TrackMan's computed first landing, peak height, flight time and descent angle. Agreement on those outputs cannot establish real outdoor carry or identify the actual drag of a particular ball.
 
 ## Inputs and outputs
 
-Each training pair uses one normalized launch and its own normalized flight labels. Cross-validation holds out entire dates. The simulator receives five numbers in [flight.launch](../flight.py) order.
+Each training pair uses one normalized launch and its own normalized flight labels. Cross-validation holds out entire dates. The simulator receives five numbers in the [standalone flight command's](../rust/lead/src/launch/cli.rs) input order.
 
 | Input | Unit |
 | --- | --- |
@@ -17,7 +17,7 @@ Heading and tilt are positive to the right. Predictions are radial carry and sig
 
 ## Shared physics
 
-All candidates call the existing explicit midpoint integrator in [flight.py](../flight.py). The assumed ball has mass 45.93 g and radius 21.335 mm. Air is still, at density 1.184 kg/m³. Landing and launch are at the same height. The spin axis is fixed and spin decays exponentially at 0.04 per second. The acceleration is
+All candidates use the [explicit midpoint integrator](../rust/lead/src/launch.rs). The assumed ball has mass 45.93 g and radius 21.335 mm. Air is still, at density 1.184 kg/m³. Landing and launch are at the same height. The spin axis is fixed and spin decays exponentially at 0.04 per second. The acceleration is
 
 ```
 dv/dt = -g e_z + ρ π R² u / (2m) × [CL (axis × v) - CD v]
@@ -31,7 +31,7 @@ Speed is in m/s, spin in radians per second and gravity is 9.80665 m/s². Positi
 
 ## What is learned
 
-**Global calibration.** Fit the seven shared coefficients from training dates with a bounded trust-region least-squares solve using a soft L1 loss. Include a prior toward the baseline. Double the normalized residuals for launch spin ratios below 0.07 to keep low-spin behavior visible. Batch finite differences at a 40 ms integration step and stop at convergence or fail at the evaluation limit.
+The [global calibration](../rust/lead/src/impact/trust.rs) fits seven shared coefficients on training dates using bounded trust-region least squares and soft L1 loss. It includes a prior toward the baseline and doubles normalized residuals for launch spin ratios below 0.07. The solver estimates sensitivities at a 40 ms integration step. When a step crosses a physical bound it compares shortened, reflected and steepest-descent steps. A fit must converge within 45 objective evaluations.
 
 **Launch-conditioned coefficients.** Nine Gaussian basis functions of log-scaled spin ratio interact with ten combinations of launch speed, elevation and mirror-symmetric tilt. The resulting 90 features predict small log multipliers on drag and lift. A finite-difference sensitivity of all five outputs to the multipliers is computed on training launches at an 18 ms step. Fit the output layer on this local approximation. Predictions always integrate the actual modified forces at 10 ms. No correction is added to the final landing position.
 
@@ -46,10 +46,10 @@ Speed is in m/s, spin in radians per second and gravity is 9.80665 m/s². Positi
 | `rbf_balanced` | Three reweighted solves with greater emphasis on height, time and angle | 0.6, 0.4, 1, 0.06, 0.75 |
 | `rbf_dynamic` | Four learned multipliers with three reweighted solves | 0.45, 0.35, 1.2, 0.07, 1.2 |
 
-The reweighted loss takes one weight per shot from the norm of its scaled residual vector. Each iteration downweights a shot by the reciprocal square root of one plus the squared norm divided by 1.5². The ridge penalty is 25 times the sum of squared static weights and 225 times the sum of squared speed slopes. The fixed network size gives 180 or 360 weights regardless of the number of examples. Training accumulates the normal equations in blocks of up to 512 shots and batches trajectory sensitivities in blocks of up to 1,024. The two most recent fold calibrations are cached in memory only for byte-identical training pairs.
+The reweighted loss takes one weight per shot from the norm of its scaled residual vector. Each iteration downweights a shot by the reciprocal square root of one plus the squared norm divided by 1.5². The ridge penalty is 25 times the sum of squared static weights and 225 times the sum of squared speed slopes. The fixed network size gives 180 or 360 weights regardless of the number of examples. Training accumulates the normal equations one shot at a time. Each thread caches its two most recent calibrations and sensitivities. Reuse requires bit-identical launches and targets in the same order, including missing values.
 
 ## Checks and limits
 
-Run `cargo test --locked --manifest-path rust/lead/Cargo.toml impact::air` for the synthetic controls. They check mirror symmetry, the public baseline, finite-domain handling, dissipation, zero-spin lift, landing speed in a vacuum, refitting and JSON replay. The optional `flight.simulate(..., include_speed=True)` appends terminal speed in m/s after any optional forward-distance column.
+Run `cargo test --locked --manifest-path rust/lead/Cargo.toml impact::air` for the synthetic controls. They check mirror symmetry, the public baseline, finite-domain handling, dissipation, zero-spin lift, landing speed in a vacuum, refitting and JSON replay. The Rust function `air::predict_with_speed` returns the five landing measurements and terminal speed in m/s. The standalone `launch::simulate` also exposes signed forward distance in yards.
 
 The learned coefficients may absorb simulator conventions, calibration errors and unmodeled motion. The dynamic and static variants both depend on initial conditions. Neither identifies a unique material property. Physical validation requires independently observed launch and timed flight in known conditions, including first landing. Evaluate predicted launch through the frozen air model separately from supplying TrackMan launch.

@@ -1,15 +1,15 @@
 # Export Dimple flights to Arc Lab
 
-[arc_export.py](../arc_export.py) reads a local copy of a saved range game or a frozen research comparison. It writes a JSON array of `arc-lab/test-v1` tests for private playback. It never modifies a session or trains a model. Keep the outputs private even though they omit videos, timestamps, UUIDs, player fields and fitted coefficients. The trajectories and reference values are still shot data.
+[The Rust exporter](../rust/lead/src/arc.rs) reads a local copy of a saved range game or a frozen research comparison. It writes a JSON array of `arc-lab/test-v1` tests for private playback. It never modifies a session or trains a model. Keep the outputs private even though they omit videos, timestamps, UUIDs, player fields and fitted coefficients. The trajectories and reference values are still shot data.
 
-Use Python 3.13 with the [research environment](../README.md#run-a-shot) and Node 22 or newer. The JavaScript adapter uses only built-in modules. Give every output a fresh filename under the ignored `private/` directory or outside this checkout. Outputs use owner-only permissions.
+Use the [Rust CLI](../README.md#run-a-shot) and Node 22 or newer. The JavaScript adapter uses only built-in modules. Give every output a fresh filename under the ignored `private/` directory or outside this checkout. Outputs use owner-only permissions.
 
 ## Try a synthetic saved shot
 
 ```sh
 mkdir -p private
-python arc_export.py saved examples/arc-lab/range-shot.json --out private/example.json
-python -m unittest discover -s tests -p 'test_arc_export.py' -v
+lead arc saved examples/arc-lab/range-shot.json --out private/example.json
+cargo test --locked --manifest-path rust/lead/Cargo.toml arc::
 ```
 
 For this public preset, the [ready-to-import JSON](../examples/arc-lab/range-replay.json) contains the same test as the command above. Open **Tests → Import JSON** in [Arc Lab](https://github.com/ichen27/arc-lab) and select the file. Look for **Range · #1**, 100.4 yd carry and 103.7 yd total. The sample uses only synthetic data. Keep exports from personal sessions private.
@@ -23,7 +23,7 @@ The adapter rotates each stored sample into the aim frame, removes the ball radi
 Use the existing private research artifacts for one session. Select the first and last in-session **reference attempt** numbers, inclusive. The example window below is illustrative.
 
 ```sh
-python arc_export.py paired \
+lead arc paired \
   --crosswalk private/Shot-crosswalk.csv --window 2 4 \
   --trackman private/trackman.json --replay private/final.npy \
   --archive private/ground/launch.npz --profile private/FlightProfile.json \

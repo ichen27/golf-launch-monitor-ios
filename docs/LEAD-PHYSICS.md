@@ -12,6 +12,14 @@ This experiment uses a separate camera dataset for **Lead, landscape, rear 0.5×
 4. Compose private OpenUSD layers on the **coupled-7i-1** reference with a new clock, optics, lighting, static props, the checked skinned golfer, actual club transform and updated ball path. Keep the release intact. Simulate the same 37 exposures at 960 × 540 as the 2:1 analysis path from the nominal 1920 × 1080 sensor. [Camera and labels](LEAD-CAMERA.md) describes the standard and close mounts, moving row times and visibility.
 5. Render and audit in an isolated directory. An OpenGL inspection pass draws the venue, golfer and moving equipment using depth testing, diffuse preview colors and simplified lighting. It omits the RTX texture, path tracing and device processing. Its separate ID buffer checks for the ball or head within one pixel of each projected landmark during the row exposure. This can see a nearby part of the head even if the exact striking point is hidden. Keep RTX visibility unknown until independent render masks can verify it. Neither backend grants approval to train a production model.
 
+## Check proposals on the saved pilot
+
+With the [Rust CLI](RUST-IMPACT.md#build-and-check), point `CLIPS` at the saved pilot clips and `SWIFT_BRIDGE` at the original unweighted Swift detector executable. The scorer reads train and development samples, counts excluded test clips and requires a new private report path. The historical pilot reproduced all 17 eligible clips and excluded five test clips.
+
+```sh
+lead proposals "$CLIPS" "$SWIFT_BRIDGE" "$RUN/components.json"
+```
+
 ## Repeat privately
 
 For the historical pilot only, use a clean checkout of [the archived revision](https://github.com/ichen27/physics-informed-ml-golf-sim/tree/3183e89) with Python 3.13, dependencies in requirements-vision.txt, and OpenUSD Python bindings from usd-core 26.11. The local pass also needs an OpenGL 3.3 context. The checked camera and motion readers are pinned to a separate [source revision](https://github.com/ichen27/physics-informed-ml-golf-sim/tree/2bbea15b6fae226dffc55dca1636b33603eebcb5). Use the private [Lead package](https://github.com/ichen27/physics-informed-ml-golf-sim/blob/2bbea15b6fae226dffc55dca1636b33603eebcb5/docs/LEAD-RTX.md) containing Release and Variants. The project does not redistribute the private rig, measurements, fitted coefficients or sensor outputs. Unit tests need none of these assets.

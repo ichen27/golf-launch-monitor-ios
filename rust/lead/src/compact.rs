@@ -60,7 +60,13 @@ fn decode(blob: &[u8], delta: bool) -> Result<Vec<u8>, String> {
             pixels[i] = pixels[i].wrapping_add(pixels[i - FRAME]);
         }
     } else {
-        if !pixels.starts_with(b"\x93NUMPY\x01\x00\x76\x00") {
+        // A byte count alone cannot distinguish transposed images or an
+        // array of another dtype. Accept the pilot and current writer layout.
+        if !pixels.starts_with(b"\x93NUMPY\x01\x00\x76\x00")
+            || pixels[127] != b'\n'
+            || std::str::from_utf8(&pixels[10..127]).map(str::trim).ok()
+                != Some("{'descr': '|u1', 'fortran_order': False, 'shape': (37, 540, 960), }")
+        {
             return Err("invalid Lead array header".into());
         }
         pixels.drain(..128);
