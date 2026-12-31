@@ -13,11 +13,13 @@ Use the Dimple [full-swing recorder](WHOLE-SWING-IOS.md) in the same camera mode
 
 ## Run locally
 
-Use Python 3.13 and the repository vision dependencies, including OpenCV with FFmpeg. Extract a displayed image of the marks, here using frame 240, counted from zero.
+Build the Rust Lead tools from the repository root. Install FFmpeg on your executable search path for video decoding. Extract a displayed image of the marks, here using frame 240, counted from zero.
 
 ```sh
 umask 077
-python -m vision.whole_calibration still private/board 240 private/marks.png
+cargo build --manifest-path rust/lead/Cargo.toml --release --locked
+lead="${CARGO_TARGET_DIR:-rust/lead/target}/release/lead"
+"$lead" whole-calibration still private/board 240 private/marks.png
 ```
 
 Read displayed pixel centers from the extracted full-size image. The top left pixel is (0, 0). Save `private/setup.json` with entries of the form [X meters, Y meters, x pixels, y pixels]. These coordinates are an illustrative layout. Replace all dimensions, clicks and the frequency with actual readings. `firstFrame` selects the first frame of a stable interval in the lamp movie. Folder paths are relative to the setup file.
@@ -37,9 +39,9 @@ Read displayed pixel centers from the extracted full-size image. The top left pi
 ```
 
 ```sh
-python -m vision.whole_calibration fit private/setup.json > private/calibrated.json
-python -m vision.whole_calibration trial
-python -m unittest discover -s tests -p 'test_whole_calibration.py'
+"$lead" whole-calibration fit private/setup.json > private/calibrated.json
+"$lead" whole-calibration trial
+cargo test --manifest-path rust/lead/Cargo.toml --locked --lib spin_evidence::dual::calibration
 ```
 
 ## Interpret the output

@@ -1,6 +1,6 @@
 # Independent measurements at impact
 
-[Impact measurement](../vision/impact_measurement.py) reduces synchronized, calibrated **3D positions** from a lab capture to angular velocity, apparent normal restitution and energy transfer. This is a measurement step for [material studies](OMNI-FULL-SCENE.md). Arc Lab remains the only forward solver. The importer cannot reconstruct these tracks from scalar TrackMan data. It does not triangulate pixels or estimate launch from a phone video.
+[Impact measurement](../rust/lead/src/flight/indoor/material/session/measurement.rs) reduces synchronized, calibrated **3D positions** from a lab capture to angular velocity, apparent normal restitution and energy transfer. This is a measurement step for [material studies](OMNI-FULL-SCENE.md). Arc Lab remains the only forward solver. The importer cannot reconstruct these tracks from scalar TrackMan data. It does not triangulate pixels or estimate launch from a phone video.
 
 For a controlled series, use the [two-date session guide](IMPACT-SESSION.md) to plan randomized strikes, register the center-frame axes, audit every attempt and compare paired replays.
 
@@ -15,7 +15,7 @@ For a controlled series, use the [two-date session guide](IMPACT-SESSION.md) to 
 
 ## Record and units
 
-Each record is a Python dictionary compatible with JSON. The mass center is the head-frame origin. Express all survey data in a consistent right-handed frame with local X along the strike normal toward the ball, Y along the chosen toe axis and Z up the face. The fixed lab frame is also right-handed. Order every marker array identically.
+Each record is a JSON object. The mass center is the head-frame origin. Express all survey data in a consistent right-handed frame with local X along the strike normal toward the ball, Y along the chosen toe axis and Z up the face. The fixed lab frame is also right-handed. Order every marker array identically.
 
 | Field | Meaning |
 | --- | --- |
@@ -26,19 +26,10 @@ Each record is a Python dictionary compatible with JSON. The mass center is the 
 | `before`, `after` | Each contains `timeS` (N), `headM` (N × M × 3) and `ballM` (N × 3). Positions are in the lab frame. |
 | `ballOmegaRadS`, `ballInertiaKgM2` | Optional pair giving outgoing spin vector in rad/s and scalar moment of inertia for an isotropic ball |
 
-The following synthetic check runs from the repository root with the test dependencies installed.
+The following synthetic check runs from the repository root with the Rust toolchain installed.
 
 ```sh
-python -m unittest discover -s tests -p test_impact_measurement.py
-python - <<'PY'
-from runpy import run_path
-from vision.impact_measurement import measure, rotation_input
-r = run_path("tests/test_impact_measurement.py")["observation"]()
-pre = {key: r["before"][key] for key in ("timeS", "headM")}
-print(rotation_input(r["markersM"], pre, r["firstTouchS"]))
-audit = measure(r)
-print(audit["normalRestitution"], audit["translationFraction"])
-PY
+cargo test --locked --manifest-path rust/lead/Cargo.toml --lib -- flight::indoor::material::session::tests::
 ```
 
 The example should return a local rate near [2, −20, 12] rad/s, restitution about 0.80354 and a translational fraction about 0.39390. These are numerical fixtures. Validate the physical rig with reference motion and repeat captures before interpreting a measured change.

@@ -48,32 +48,24 @@ The [aggregate results](../examples/validation/portrait-clubhead.json) include p
 
 ## Reproduction
 
-Use Python 3.13 with the [vision dependencies](../requirements-vision.txt), PyTorch, Node, Xcode and a working OpenGL context. Run from the repository root. Install coremltools 9 in a compatible environment for export. Use CPU instead of MPS on unsupported hardware. This study used an Apple M4, seed 2741, a batch size of 48 and an AdamW learning rate of 0.003 with cosine decay. Hardware-dependent training can vary. The published code uses new output folders and refuses to overwrite prediction logs.
+The historical training and adaptation commands are retired. The [Rust data generator](../rust/lead/src/video_club/portrait/data.rs) uses a macOS OpenGL context and Node. The [locator](../rust/vision/src/club.rs) uses LibTorch, and the [native exporter](../rust/vision/src/coreml/club.rs) verifies Core ML on macOS with Xcode. This study used an Apple M4, seed 2741, a batch size of 48 and an AdamW learning rate of 0.003 with cosine decay. Hardware-dependent training can vary. The published code uses new output folders and refuses to overwrite prediction logs.
+
+Use the saved predictions and manifests for the original comparison. The Rust scorer needs stable Rust and Cargo. Run from the repository root.
 
 ```sh
 D=private/club-study
-python -m vision.portrait_club_data "$D/extended" train 4400
-python -m vision.portrait_club_data "$D/extended" dev 520
-python -m vision.portrait_club "$D/extended" "$D/cnn" --device mps
-python -m vision.portrait_club "$D/extended" "$D/cnn" --export-only
-python -m vision.portrait_club_data "$D/extended" test 240 --paired
-for split in train dev test; do
-  python -m vision.portrait_club_replay "$D/replay" "$D/cnn/PortraitClub.bin" \
-    "$D/extended/$split/inputs" "$D/$split.jsonl"
-done
-python -m vision.portrait_club_score "$D/test.jsonl" "$D/extended/test/answers" --fit "$D/cnn/fit.json"
+cargo install --locked --path rust/lead
+lead portrait-club-score "$D/test.jsonl" "$D/extended/test/answers" --fit "$D/cnn/fit.json"
+cargo test --locked --manifest-path rust/lead/Cargo.toml --lib video_club::portrait::
 ```
+
+For offline reproduction, `generate_archived` reserves station IDs from 4000 for the original 4,400 training, 520 development and 240 paired test families. The second paired test panel starts at 6000. `train_archived` fits the 23-epoch model. `adapt_archived` uses four whole-swing folds, training-only synthetic examples and 65 updates per fit. [`replay`](../rust/lead/src/video_club/portrait/replay.rs) sends only the camera mark, scale, row count and five pre-contact frames to the Swift reader.
 
 For independent phone data, supply a private folder of matched ID.json and ID.gray files. Each gray file contains five consecutive 256 × 464 upright uint8 planes at the unchanged launch origin. Supply the actual visible row count via the camera offset. Metadata uses the same geometry fields as the synthetic inputs. Keep a separate CSV with id, k (0–4), x, y, extended_visible (1), one visible point per frame for all five frames. List control IDs separately, one per line. Use disjoint clips and check source identity before assigning folds. Retain missed attempts outside the clip table.
 
 ```sh
-python -m vision.portrait_club_adapt "$D/cnn" "$D/extended/train" "$D/phone" \
-  "$D/labels.csv" "$D/replay" "$D/adapted" --device mps
-python -m vision.portrait_club_score "$D/adapted/crossfit.jsonl" "$D/labels.csv" --controls "$D/controls.txt"
-python -m vision.portrait_club_data "$D/fresh" test 240 --paired --start 6000
-python -m vision.portrait_club_replay "$D/replay" "$D/adapted/final/PortraitClub.bin" \
-  "$D/fresh/test/inputs" "$D/fresh.jsonl"
-python -m vision.portrait_club_score "$D/fresh.jsonl" "$D/fresh/test/answers" --fit "$D/adapted/final/fit.json"
+lead portrait-club-score "$D/adapted/crossfit.jsonl" "$D/labels.csv" --controls "$D/controls.txt"
+lead portrait-club-score "$D/fresh.jsonl" "$D/fresh/test/answers" --fit "$D/adapted/final/fit.json"
 ```
 
-Add only the chosen PortraitClub.bin alongside the optional portrait assets in PORTRAIT_MODEL_DIR. Never commit private video, labels, calibrated models or signed bundles. The synthetic checkpoint SHA-256 was `83d1e01a9d881209d09190f47798ab34b2aece282243acca09cacf9ec4afa25f`. The adapted Core ML export SHA-256 was `764b760f200da0ae6e9402d8183366c2872537515a7b9f2c0cdcca7dde202d2e`.
+Keep these historical models separate from current capture and scoring. Never commit private video, labels, calibrated models or signed bundles. The synthetic checkpoint SHA-256 was `83d1e01a9d881209d09190f47798ab34b2aece282243acca09cacf9ec4afa25f`. The adapted Core ML export SHA-256 was `764b760f200da0ae6e9402d8183366c2872537515a7b9f2c0cdcca7dde202d2e`.

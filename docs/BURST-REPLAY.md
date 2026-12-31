@@ -1,6 +1,6 @@
 # Calibrated short-flight replay
 
-This offline experiment asks which information a single high-speed rear view can recover. The image pipeline still uses Python. Flight transfer runs in Rust. See the [phone checks](PHONE-ACCURACY.md) for how individual methods are used in the app. [Synthetic scorecard](../examples/benchmark/contrast.json) · [Launch benchmark](LAUNCH-BENCHMARK.md) · [Earlier spin study](RESEARCH.md#spin-transfer-experiment)
+This offline experiment asks which information a single high-speed rear view can recover. The image pipeline and flight transfer run in Rust. FFmpeg and ffprobe decode native movies. See the [phone checks](PHONE-ACCURACY.md) for how individual methods are used in the app. [Synthetic scorecard](../examples/benchmark/contrast.json) · [Launch benchmark](LAUNCH-BENCHMARK.md) · [Earlier spin study](RESEARCH.md#spin-transfer-experiment)
 
 ## What to measure
 
@@ -12,12 +12,12 @@ Each row has its own exposure time. Use frame time plus signed readout times the
 
 ## Reproduce the system comparison
 
-Use Python 3.13 and the [vision setup](VISION.md). With a clean, unpacked development directory from [launch v1](LAUNCH-BENCHMARK.md) and the foam-aware baseline predictions from the [temporal release](TEMPORAL.md), run
+Use stable Rust and Cargo. With a clean, unpacked development directory from [launch v1](LAUNCH-BENCHMARK.md) and the foam-aware baseline predictions from the [temporal release](TEMPORAL.md), run
 
 ```sh
-python -m unittest tests.test_contrast tests.test_burst_calibration tests.test_flight_transfer
-python -m vision.contrast_benchmark private/dev dev private/contrast.json --workers 4 --baseline private/dev-round/baseline.json
-python -m vision.benchmark_score dev examples/benchmark/dev-answers.json private/contrast.combined.json --baseline private/dev-round/baseline.json
+cargo test --locked --release --manifest-path rust/lead/Cargo.toml --lib spin_evidence::contrast::
+cargo run --locked --release --manifest-path rust/lead/Cargo.toml -- contrast-benchmark private/dev dev private/contrast.json --workers 2 --baseline private/dev-round/baseline.json
+cargo run --locked --release --manifest-path rust/lead/Cargo.toml -- benchmark-score dev examples/benchmark/dev-answers.json private/contrast.combined.json --baseline private/dev-round/baseline.json
 ```
 
 Omit the baseline flag to run the new tracker alone. The standalone output includes per-clip track length, elapsed worker seconds and fit residual. Each input and the calibration manifest are verified before inference. Score frozen submissions only after predictions are saved. Keep test answers with the evaluator.
@@ -34,11 +34,11 @@ The new tracker uses frame differences, a perspective search over start times an
 
 Parentheses count missed readings. A pass requires all three errors within 3 mph and 1.5° on each angle. Two of the four recovered core launches passed. Core speed MAE on returned readings **rose** from 0.672 to 0.721 mph. The paired interval for the pass-rate change spans 0 to 0.42 percentage points. The standalone method passed 403/600 white-ball core shots and 0/120 red. Keep the neural tracker for general use. The fallback needs further qualification.
 
-For the timing rows, replay each frozen temporal cache record with `vision.temporal_predict.solve((setup, origin, track, None, True))` after changing only `setup["camera"]["readout"]` to 0 or 0.004 seconds. The synthetic cameras span approximately 0.30 to 4.15 ms. Using one constant across them damaged accuracy. The previous detector, model hashes and baseline training are in the [frozen protocol](../examples/temporal/PROTOCOL.md). Inference used Python 3.13 on an M4 CPU, three workers for timing and four for contrast. Contrast median and 95th percentile per clip including file checks and decoding were 115 and 179 ms. These are desktop timings.
+For the timing rows, replay each frozen temporal cache record with [the Rust temporal solver](../rust/vision/src/trajectory/temporal/predict.rs) with the foam option enabled after changing only `setup["camera"]["readout"]` to 0 or 0.004 seconds. The synthetic cameras span approximately 0.30 to 4.15 ms. Using one constant across them damaged accuracy. The previous detector, model hashes and baseline training are in the [frozen protocol](../examples/temporal/PROTOCOL.md). Inference used Python 3.13 on an M4 CPU, three workers for timing and four for contrast. Contrast median and 95th percentile per clip including file checks and decoding were 115 and 179 ms. These are desktop timings.
 
 ## Local phone replay
 
-Run `python -m vision.burst_replay private/swing.mov private/setup.json`. Use a stationary 1920 × 1080 BGR-compatible landscape recording at 240 fps, a white regulation ball with a visible outline and a physical level screen hem. The JSON object contains
+Run `cargo run --locked --release --manifest-path rust/lead/Cargo.toml -- burst-replay private/swing.mov private/setup.json`. Use a stationary 1920 × 1080 BGR-compatible landscape recording at 240 fps, a white regulation ball with a visible outline and a physical level screen hem. The JSON object contains
 
 - `times` in seconds, one presentation timestamp per decoded frame, and `start`, a zero-based index close to impact. The window needs 90 earlier frames and 18 from the start.
 - `ball` as a center pair and `screen` as two approximate endpoint pairs from left to right, at least 100 pixels apart. Supply both in 960 × 540 analysis coordinates. Optionally give `crop` as left, top, right and bottom.
@@ -49,17 +49,18 @@ The CLI samples the stationary ball at offsets −90, −60 and −30, construct
 
 ## Spin and flight
 
-`vision.burst_spin.BurstSpin` accepts earlier primary launch and delivery records with spin magnitude and signed axis labels. Its rate model uses launch, relative direction and motion-plane geometry. Club speed is present in the six-column input for compatibility and does not directly enter that rate fit. When delivery is missing, it takes the median of three absolute-loss boosted estimates and two forests trained on spin components with simulated input noise. The axis comes from the launch and club motion plane. The estimate blends the current delivery with prior valid readings. With fewer than four earlier readings its initial assumptions are −3° attack and zero path. Restart the history across unrelated sessions. Off-center strikes, changing swing tendencies and poorly constrained club motion can produce large errors. This does not measure ball rotation.
+[`BurstSpin`](../rust/lead/src/spin_evidence/burst.rs) accepts earlier primary launch and delivery records with spin magnitude and signed axis labels. Its rate model uses launch, relative direction and motion-plane geometry. Club speed is present in the six-column input for compatibility and does not directly enter that rate fit. When delivery is missing, it takes the median of three absolute-loss boosted estimates and two forests trained on spin components with simulated input noise. The axis comes from the launch and club motion plane. The estimate blends the current delivery with prior valid readings. With fewer than four earlier readings its initial assumptions are −3° attack and zero path. Restart the history across unrelated sessions. Off-center strikes, changing swing tendencies and poorly constrained club motion can produce large errors. This does not measure ball rotation.
 
 [FlightTransfer](../rust/lead/src/transfer.rs) starts with a still-air flight simulation and fits kernel regressions for airborne residuals and rollout. Learn the physics coefficients on earlier dates only. Fit the model to primary measurements with matching conventions. The target is agreement with a reference simulator. Real grass, slopes, hazards and outdoor landings need independent validation.
 
-```python
-from vision.burst_spin import BurstSpin
+```rust
+use lead::spin_evidence::burst::BurstSpin;
 
-# Earlier training arrays, in spin_study.FEATURES and LABELS order.
-prior = BurstSpin().fit(launch3, spin3, delivery6, spin6)
-# One chronological session. Use NaNs in the club row for a missing track.
-spin = prior.predict(phone_launch3, phone_club3)
+// Launch includes ball speed, elevation and heading. The six-column training
+// rows append club speed, attack and path. Labels contain rpm and signed axis.
+let prior = BurstSpin::fit(&launch3, &spin3, &delivery6, &spin6)?;
+// Use NaN in the club row for a missing track. Start a fresh session per call.
+let spin = prior.predict(&phone_launch3, &phone_club3)?;
 ```
 
 The Rust API takes training and replay launches in mph, elevation and direction in degrees, rpm and axis in degrees. Use the eight target fields in `lead::transfer::TARGETS` order and fit the five aerodynamic coefficients on the earlier dates only.

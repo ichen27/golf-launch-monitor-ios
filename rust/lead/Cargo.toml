@@ -13,3 +13,15 @@ png = "0.18"
 zip = {version = "2.4", default-features = false, features = ["deflate"]}
 csv = "1.4"
 jiff = "0.2"
+ab_glyph = "0.2"
+npyz = { version = "0.8", features = ["half"] }
+half = "2"
+base64 = "0.22"
+jpeg-encoder = "0.6"
+zune-jpeg = "0.5"
+zune-core = "0.5"
+tempfile = "3"
+dimple-ios-tools = { path = "../ios-tools" }
+dimple-camera-ci = { path = "../../ci/camera", default-features = false }
+hdf5-reader = { version = "0.13.1", default-features = false }
+ufbx = "0.11.8"

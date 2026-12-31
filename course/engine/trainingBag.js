@@ -1,7 +1,7 @@
 // Opt-in scene simulation only. These are illustrative delivery and head
 // priors, not measured equipment or a calibration of a golfer. Keep separate
 // from the original Physics Lab bag and the shared-v2 measurement benchmark.
-// Static lofts mirror vision/omni_equipment.py and vision/curriculum.py.
+// Static lofts mirror the historical Rust picker profiles in rust/lead/src/venue/omni_stage/equipment.rs.
 // Speeds are mph, angles degrees, head masses kg and moments kg m².
 export const trainingVersion = "picker-39-v1";
 

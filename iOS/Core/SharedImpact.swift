@@ -134,7 +134,7 @@ struct SharedImpact: Codable, Equatable {
               && layer.weights.allSatisfy { vector($0, widths[i]) }
           }
       }
-      // Staging recomputes the fingerprint of both networks with shared_schema.py.
+      // The archived fixture parser recomputes the fingerprint of both networks.
       let inputs = version == 2 ? 67 : 57
       guard version == 1 || version == 2,
         modelID.utf8.count == 64, modelID.allSatisfy({ $0.isHexDigit }),
@@ -145,7 +145,7 @@ struct SharedImpact: Codable, Equatable {
       }
     }
 
-    // Both versions share the first 57 inputs. check-shared.py checks parity with Python.
+    // Both versions share the first 57 inputs. The Rust check-shared command verifies parity.
     static let clubs = [
       "7 iron", "Driver", "3 wood", "5 wood", "4 iron", "5 iron", "6 iron", "8 iron",
       "9 iron", "PW", "GW", "SW", "LW",
@@ -239,7 +239,7 @@ struct SharedImpact: Codable, Equatable {
 extension SharedImpact {
   /// Provisional measurement weights in Field order. They express how much
   /// to preserve a reading, not probabilities of being correct. See
-  /// vision/shared_confidence.py for the training and replay implementation.
+  /// rust/ios-tools/src/shared/study.rs for replay and rust/vision/src/shared.rs for fitting.
   private static let nominal: [View: [Double]] = [
     .behind: [0.88, 0.82, 0.88, 0.84, 0.68, 0.52, 0.50, 0.58, 0.44, 0.42],
     .trail: [0.90, 0.87, 0.82, 0.76, 0.71, 0.65, 0, 0, 0.50, 0.43],

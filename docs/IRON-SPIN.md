@@ -10,12 +10,12 @@
 
 ## Reproduce the comparison
 
-Use Node 22+ and the Python and USD prerequisites for [the contact scene](OMNI-CONTACT.md). Run the unit checks without any recordings.
+Use Node 22+ and the Rust and OpenUSD prerequisites for [the contact scene](OMNI-CONTACT.md). Run the unit checks without any recordings.
 
 ```sh
 node --test tests/compliant_strike.test.mjs tests/arc_trajectory.test.mjs tests/spin_study.test.mjs
-python -m unittest discover -s tests -p 'test_joint_dynamics.py'
-python -m unittest discover -s tests -p 'test_turf_validation.py'
+cargo test --locked --manifest-path rust/lead/Cargo.toml --lib venue::variants::orbit::dynamics::
+cargo test --locked --manifest-path rust/lead/Cargo.toml --lib -- venue::variants::turf::validation::
 ```
 
 Keep private media, per-shot rows, identifiers and fitted profiles out of Git. Use a new directory with the following JSON arrays. Supply a unique opaque string `id` per attempt and local ISO `day`. Include no-reads. A null delivery or a missing delivery field prevents a contact estimate. Never impute a center hit.
@@ -39,16 +39,16 @@ Speed is mph. Angles are degrees, positive toward the right for horizontal direc
 
 ```sh
 R=private/study
-python -m vision.measurement_splits "$R/inventory.jsonl" --holdout-session
+lead measurement-splits "$R/inventory.jsonl" --holdout-session
 node vision/spin_study.mjs fit "$R" "$ARC_LAB_CHECKOUT"
 node vision/spin_study.mjs predict "$R" "$ARC_LAB_CHECKOUT"
 node vision/spin_study.mjs score "$R"
 node vision/spin_study.mjs sessions "$R" "$ARC_LAB_CHECKOUT"
 node vision/spin_study.mjs retry "$R" "$ARC_LAB_CHECKOUT"
 node vision/spin_study.mjs rescore "$R"
-python -m vision.shot_physics "$SCENES" "$ARC_LAB_CHECKOUT" private/scene \
+lead shot-physics "$SCENES" "$ARC_LAB_CHECKOUT" private/scene \
   --contact "$R/guarded.json" --body-kg 64
-python -m vision.joint_dynamics private/scene/Fairway/Swing.usdc private/body
+lead joint-dynamics private/scene/Fairway/Swing.usdc private/body
 ```
 
 The [combined split inventory](MEASUREMENT-SPLITS.md) uses one monitor row per event plus a phone row for each matched clip, with shared event, family and session IDs. The historical comparison uses day/session isolation. Unknown player and venue coverage precludes a test claim. Output files are exclusive. Reusing a directory with old outputs fails.

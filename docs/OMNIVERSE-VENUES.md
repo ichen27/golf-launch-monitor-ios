@@ -21,19 +21,22 @@ Extract the private scenes archive intact. Open any of the four Views.usda layer
 
 ## Build and capture
 
-Start with the [shared golfer study](SHARED-GOLFER.md), including its private source folder with Range, Rig and Indoor.blend. Use the project's Python environment with OpenUSD, NumPy, OpenCV and Pillow, Blender 5.2 for geometry export and FFmpeg with libx264 for encoding. Set SHARED to the source folder and SCENES to a fresh destination.
+Start with the [shared golfer study](SHARED-GOLFER.md). Set SHARED to its private folder containing Range and Rig, INTERIORS to the exported indoor meshes and maps, and SCENES to a fresh destination. Build the [Rust commands](RUST-IMPACT.md) and put `lead`, the native OpenUSD tools and FFmpeg with libx264 on PATH. Keep these private assets separate from camera recordings.
 
 ```sh
-python -m vision.omni_interiors "$SHARED/Indoor.blend" "$SCENES" --blender blender
-python -m vision.omni_fairway "$SHARED/Range/venue" "$SCENES/Fairway"
-python -m vision.omni_venues "$SHARED" "$SCENES"
+lead omni-interiors "$SHARED/Indoor.blend" "$SCENES" --evaluated "$INTERIORS"
+lead omni-fairway "$SHARED/Range/venue" "$SCENES/Fairway"
+lead omni-venues "$SHARED" "$SCENES"
 ```
 
-Copy the resulting tree and only the three modules omni_swing_capture.py, shared_rig.py and video_club_render.py to a private NVIDIA RTX host. In an Isaac Sim 6.0.1 environment, set SCENES to the copied folder and run from the directory containing the three modules. Use fresh output directories. Check the first four poses from each camera before the full run.
+This builds the original gravity-only scene for inspection. You can package the archived frames with the matching original scene folder using the movie command below. For a fresh capture, use the [approved coupled release](OMNI-FULL-SCENE.md) as RELEASE. Capture checks its rig and component hashes. A rebuilt visual study has no such receipt.
+
+On the private RTX host, start the [Kit render service](DIMPLE-CAPTURE.md) and set KIT_PORT to its loopback port. Use fresh output directories. Inspect the four probe poses from each camera before the full run.
 
 ```sh
-/isaac-sim/python.sh omni_swing_capture.py "$SCENES" pilot --probe --spp 12
-/isaac-sim/python.sh omni_swing_capture.py "$SCENES" frames --spp 12
+lead omni-swing-capture "$RELEASE" pilot --probe --spp 12 --check-only
+lead omni-swing-capture "$RELEASE" pilot --probe --spp 12 --kit-port "$KIT_PORT"
+lead omni-swing-capture "$RELEASE" frames --spp 12 --kit-port "$KIT_PORT"
 ```
 
 In the RTX preview, the original indoor panel levels obscured the shaft. The exporter defaults use gains of 3.5 in the room and 5 in the bay with a projector multiplier of 1.2. These are visual choices for this review. The lamps have not been measured on location.
@@ -41,10 +44,10 @@ In the RTX preview, the original indoor panel levels obscured the shaft. The exp
 The capture evaluates the shared skeleton and rigid equipment at each selected tick before reading all three camera buffers. It samples every eighth tick from 4 to 588 inclusive, with no optical flow or synthetic intermediate frames. The 74 frames per view play at 30 fps. The 41st frame is impact. Return the frames directory, including complete.json, to the local project.
 
 ```sh
-python -m vision.omni_swing_movies frames "$SCENES" review
-python -m unittest discover -s tests -p 'test_omni_*.py'
+lead omni-swing-movies frames "$RELEASE" review
+cargo test --locked --manifest-path rust/lead/Cargo.toml --lib -- venue::variants::scenes venue::flight_study::movie::acquire::review
 ```
 
-The encoder rejects incomplete or mismatched runs. The twelve individual MP4s keep the camera aspect and resolution. The three All movies place the corresponding views side by side with a mark at impact. Each JPG uses the first frame of the corresponding movie. Open review/index.html to switch cameras at a fixed time, jump to the strike or step through individual frames. All-videos.zip contains the portable gallery. Scenes.zip holds all four USD stages with their dependencies and checksums.
+For the historical archive, replace `frames "$RELEASE"` with the original frame folder and its matching SCENES folder. The encoder rejects incomplete or mismatched runs. The twelve individual MP4s keep the camera aspect and resolution. The three All movies place the corresponding views side by side with a mark at impact. Each JPG uses the first frame of the corresponding movie. Open review/index.html to switch cameras at a fixed time, jump to the strike or step through individual frames. All-videos.zip contains the portable gallery. Scenes.zip holds all four USD stages with their dependencies and checksums.
 
 These are synthetic visual checks. Ball finish, surroundings and light vary. This comparison cannot isolate a surface effect or establish real-device detection accuracy. The fixed grip and original swing are unchanged. The scene tree, private rig and footage stay out of Git.

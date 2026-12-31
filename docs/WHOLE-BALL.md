@@ -4,15 +4,13 @@ Run this check on **each view of the same simulated swing**. It measures ball lo
 
 ## Reproduce
 
-Use Python 3.13 with the [vision requirements](../requirements-vision.txt). Place the DenseBall and PrecisionNet checkpoints in the same private directory. For public example weights see [the trajectory demo](TRAJECTORY.md#try-one-shot-without-any-training-data). Keep the same two SHA-256 digests for all views in an experiment. A local training candidate can differ from the public checkpoints or the model on a device.
-
-From the repository root run the following commands. Replace the sample paths with the matching video and renderer answers. Each output path must be new.
+This archived check runs through the [Rust vision library](../rust/vision/README.md). The deprecated standalone scorer stays disabled. Set up LibTorch, then exercise both detector scales, coordinate mapping, label validation, distractor ranking and no-read accounting.
 
 ```sh
-python -m unittest discover -s tests -p 'test_whole_ball.py'
-python -m vision.whole_ball private/portrait.mp4 private/portrait.json private/weights private/portrait-score.json
-python -m vision.whole_ball private/landscape.mp4 private/landscape.json private/weights private/landscape-score.json
+cargo test --locked --manifest-path rust/vision/Cargo.toml --lib -- trajectory::whole_ball::
 ```
+
+For an authorized historical replay, call `trajectory::whole_ball::infer` with the movie and private DenseBall and PrecisionNet checkpoint directory. Pass its prediction and the corresponding answer to `score`. Use the same two SHA-256 digests for every view. A training candidate can differ from the public checkpoints or the weights on a phone.
 
 Each synthetic input must have upright decoded dimensions of 1080 × 1920 or 1920 × 1080, constant 240 fps, and impact at 2.00 s. The JSON file must specify matching numeric `width`, `height`, `fps`, `impact` in seconds and one entry per video frame in `frames`. Each entry supplies `ball` as [x, y, diameter] in full-resolution pixels from the top left and `visible` as an estimated fraction in [0, 1]. Pair files by swing and view before scoring. Matching dimensions and timing alone cannot establish that two files depict the same shot.
 

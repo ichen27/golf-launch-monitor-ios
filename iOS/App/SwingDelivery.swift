@@ -1,8 +1,8 @@
 import Foundation
 import simd
 
-/// The five observed head centers precede ball departure. Like the Python export,
-/// this estimate uses neither a club selection nor any measured launch values.
+/// The five observed head centers precede ball departure. This estimate
+/// uses neither a club selection nor any measured launch values.
 enum SwingDelivery {
   private static let bundled: Model? = {
     let url = PortraitAnalysis.directory.appending(path: "ClubDelivery.json")

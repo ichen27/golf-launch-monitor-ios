@@ -34,12 +34,7 @@ Rebuild the local engine with `node course/engine/build.js` after installing the
 
 To try varied colors, use a separate destination in the [detector recipe](PortraitDetector.md#reproduce). Start with the same pilot and authorized starting weights.
 
-```sh
-D=private/portrait-foam-colors
-python -m vision.dual_data "$P" "$D" portrait --foam-colors
-python -m vision.dual_ball "$P" "$D" portrait "$WEIGHTS" --count 5000 --device mps
-python -m vision.portrait_detector "$P" "$D/portrait" "$D/portrait/models/setup" --device mps
-```
+The historical renderer and [detector adapters](../rust/vision/src/training.rs) preserve this training variant. Use the same pilot ordering and [setup model](../rust/vision/src/setup.rs) for a comparison. Keep its weights separate from the ordinary portrait bundle.
 
 Each training burst keeps one smooth ball appearance across all 16 frames. The renderer samples across the hue range and includes dark and light neutral balls. It varies illumination, shade and surface textures while retaining the original camera, club motion, shutter blur, strike trajectories and whiff controls. The appearance settings are saved only with training answers. Development and test renders keep their original appearance and seeds.
 
@@ -79,37 +74,13 @@ Three full synthetic movies checked automatic and manually selected impact in th
 
 ## Reproduce v2 with authorized inputs
 
-Follow [detector training and conversion](PortraitDetector.md) to produce `private/trail-arm/portrait` and the three Core ML assets. Use the same pilot for [optical training](PortraitOptical.md). Supply your own [flight calibration](WHOLE-FLIGHT.md) with drag and lift percentages. For an explicitly uncalibrated simulation use 100 for each. Keep checkpoints, clips and answer keys private.
+The [original v2 recipe](https://github.com/ichen27/physics-informed-ml-golf-sim/blob/cec19469e8f970729d14cfdd648ba89f1b41f364/docs/PORTRAIT-TRAINING.md) documents the provenance and split layout. Keep the original 100,000-event training file, 1,000-event test file, detector weights and all answers private. Use disjoint output directories and the [Rust archive routines](../rust/lead/src/portrait/training.rs) for simulation, fitting and rendering. The v2 fit is `compare_archived`. See [the exporter](PortraitSolver.md#export-and-validation) and [native replay](../vision/portrait_native/README.md). Score sealed predictions against the same baseline and flight profile.
 
 ```sh
-set -eu
-P=private/pilot
-D=private/trail-arm
-F=private/flight-study/candidate.json
-node course/engine/portrait-training.js "$D/events"
-for split in train dev; do
-  python -m vision.dual_features "$D/portrait/inputs/$split" "$D/portrait/features/$split" "$D/portrait/models/ball" --device mps
-done
-python -m vision.dual_study "$D" fit portrait "$P" "$F"
-python -m vision.portrait_training fit "$D/events" "$D/final" "$D/portrait"
-python -m vision.portrait_export "$D/final" "$D/app/PortraitSolver.bin"
-python -m vision.portrait_optical_train "$P" "$D/optical" --portrait "$D/portrait"
-cp "$D/optical/Optical.json" "$D/app/Optical.json"
-cp "$F" "$D/app/Flight.json"
-python -m vision.portrait_training render "$D/events" "$D/fresh"
-bash vision/portrait_native/build.sh
-python -m vision.portrait_native.run "$D/fresh/inputs/test" "$D/app" "$D/native.jsonl"
-python -m unittest discover -s tests -p 'test_portrait*.py'
-node --test course/engine/spin-pilot.test.js
+cargo test --locked --release --manifest-path rust/lead/Cargo.toml --lib portrait::training::
+cargo run --locked --release --manifest-path rust/lead/Cargo.toml -- portrait-score "$DATASET" "$REPORT" "$READINGS" "$BASELINE" "$FLIGHT"
 ```
 
-Use a new output directory for each run. To compare to the earlier system, first run its frozen models on the new input split. Place that system's models under `private/control/portrait/models`, with the same flight calibration. The [native replay](../vision/portrait_native/README.md) reads only input frames and camera metadata. Only scoring needs the answers.
-
-```sh
-C=private/control/portrait
-python -m vision.dual_features "$D/fresh/inputs/test" "$C/features/test" "$C/models/ball" --device mps
-python -c 'from pathlib import Path; from vision.dual_study import predict_folder; predict_folder(Path("private/control/portrait"), "test")'
-python -m vision.portrait_score "$D/fresh" "$D/results.json" "$D/native.jsonl" "$C/test-predictions.json" "$D/app/Flight.json"
-```
+Pass `--native-baseline` when the earlier readings are native JSONL. Otherwise use the frozen video estimates. Keep all no-reads and controls in the input roster.
 
 Pass `PORTRAIT_MODEL_DIR="$PWD/private/trail-arm/app"` as an absolute build setting to the regular [SwingScope build](../iOS/README.md). The build copies only the three detector files, solver, optical ranker and flight settings into `Portrait/`. A missing file in a specified bundle fails the build. Omitting the setting leaves recording and playback available without portrait analysis.

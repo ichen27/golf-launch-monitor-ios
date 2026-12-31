@@ -39,27 +39,19 @@ The remaining 234 of the 1,000 held-out clips included 33 whiffs and 201 foam st
 
 ## How the model works
 
-1. **Search the frame.** [DenseBall](../vision/trajectory_net.py) is a 174,500-parameter convolutional network. It processes a 480 × 270 image and its difference from the first frame. An eight-pixel grid in the original image predicts ball likelihood, subpixel offsets and diameter. Nearby votes are combined at up to twelve peaks per frame.
-2. **Refine the measurement.** [PrecisionNet](../vision/trajectory_precision.py) uses 305,798 parameters on paired 32 × 32 crops at the original resolution. It estimates center, apparent diameter and a separate error scale for each. The training loss includes a Laplace likelihood. These scales weight observations and do not tell the user the probability of an accurate launch.
-3. **Recover motion.** The [tracker and solver](../vision/trajectory_fit.py) look for a resting ball near the calibrated origin and link detections moving away from it. A ball still present at the end can veto a launch. The fit uses each row's exposure time, apparent diameter, lens distortion, gravity and approximate lift and drag. It jointly estimates velocity, height and impact time. For low shots the fit also tests a ground phase with no bounce and a horizontal decay rate of 2.88 per second, approximating the simulator. It constrains initial vertical velocity to be nonnegative. These assumptions can fail on real turf. An apparent displacement caused by club occlusion can occur before impact. The solver allows a stationary segment before the fitted launch.
+1. **Search the frame.** [DenseBall](../rust/vision/src/model.rs) is a 174,500-parameter convolutional network. It processes a 480 × 270 image and its difference from the first frame. An eight-pixel grid in the original image predicts ball likelihood, subpixel offsets and diameter. Nearby votes are combined at up to twelve peaks per frame.
+2. **Refine the measurement.** [PrecisionNet](../rust/vision/src/model.rs) uses 305,798 parameters on paired 32 × 32 crops at the original resolution. It estimates center, apparent diameter and a separate error scale for each. The training loss includes a Laplace likelihood. These scales weight observations and do not tell the user the probability of an accurate launch.
+3. **Recover motion.** The [tracker and solver](../rust/lead/src/spin_evidence/simulation/trajectory.rs) look for a resting ball near the calibrated origin and link detections moving away from it. A ball still present at the end can veto a launch. The fit uses each row's exposure time, apparent diameter, lens distortion, gravity and approximate lift and drag. It jointly estimates velocity, height and impact time. For low shots the fit also tests a ground phase with no bounce and a horizontal decay rate of 2.88 per second, approximating the simulator. It constrains initial vertical velocity to be nonnegative. These assumptions can fail on real turf. An apparent displacement caused by club occlusion can occur before impact. The solver allows a stationary segment before the fitted launch.
 
 These models replace the proposal stage in the [scaling experiment](SCALING.md). The results above use the Python tracker and solver. [SwingScope on iOS](../iOS/README.md#automatic-trajectory-detection) can run both networks locally with its own tracker, geometry checks and foam projection. The Python benchmark does not measure iPhone accuracy.
 
-To export the two checkpoints on macOS, follow the demo setup below and then run these commands from the repository root. The exporter checks the published checkpoint hashes and compares the Core ML outputs used by the app against PyTorch.
-
-```sh
-python -m pip install coremltools==9.0
-python -m vision.ios_trajectory "$D" iOS/Fixtures
-```
+The [macOS archive exporter](../rust/vision/src/coreml/camera.rs) verifies both published checkpoint hashes and compares Core ML with LibTorch. It checks all six raw output channels and the Swift uncertainty bounds. This is an offline check. The earlier assets remain outside current builds.
 
 ## Try one shot without any training data
 
-Use Python 3.13 from the repository root. This downloads two state dictionaries and one synthetic burst from the [research release](https://github.com/ichen27/physics-informed-ml-golf-sim/releases/tag/trajectory-v0.1.0).
+Use stable Rust and LibTorch 2.10 from the repository root. This downloads two state dictionaries and one synthetic burst from the [research release](https://github.com/ichen27/physics-informed-ml-golf-sim/releases/tag/trajectory-v0.1.0).
 
 ```sh
-python3.13 -m venv .venv
-source .venv/bin/activate
-python -m pip install -r requirements-vision.txt
 D=private/trajectory-demo
 mkdir -p "$D"
 URL=https://github.com/ichen27/physics-informed-ml-golf-sim/releases/download/trajectory-v0.1.0
@@ -68,18 +60,18 @@ for f in dense-15.pt precision.pt burst.zip; do
 done
 grep -E ' (dense-15.pt|precision.pt|burst.zip)$' examples/trajectory/SHA256SUMS > "$D/demo.sha256"
 (cd "$D" && shasum -a 256 -c demo.sha256 && unzip -qo burst.zip)
-python -m vision.trajectory "$D/burst" "$D/dense-15.pt" --precision "$D/precision.pt"
+cargo run --locked --release --manifest-path rust/vision/Cargo.toml --bin camera-report -- burst "$D" "$D/burst"
 ```
 
 Development shot 6400001 has a simulated reference of 110.65 mph, 3.40° elevation and 10.64° right. The burst contains only images and camera parameters. A successful run prints the launch and the linked track. A rejected shot returns a null launch.
 
-For another burst, provide 10–48 sequential 960 × 540 PNG frames at 240 fps, with at least five resting frames, zero-padded filenames and a fixed camera. Supply `camera.json` in the example format. Eye and aim are in meters relative to the ground below the ball, with axes downrange, right and up. Focal length is in pixels, readout in seconds and k1 is the radial distortion coefficient in [Camera.project](../vision/scene.py). Rotation, digital stabilization, dropped frames or unknown calibration can invalidate the fit.
+For another burst, provide 10–48 sequential 960 × 540 PNG frames at 240 fps, with at least five resting frames, zero-padded filenames and a fixed camera. Supply `camera.json` in the example format. Eye and aim are in meters relative to the ground below the ball, with axes downrange, right and up. Focal length is in pixels, readout in seconds and k1 is the radial distortion coefficient in [Camera.project](../rust/lead/src/spin_evidence/simulation/images.rs). Rotation, digital stabilization, dropped frames or unknown calibration can invalidate the fit.
 
 ## Reproduce the experiment
 
-All examples use the same [simulator](../vision/field_render.py) and [shot generator](../vision/shot_matrix.py). The 6,240 cropped training clips start at seed 6120000 and the 2,400 full-frame training clips at 6260000. The networks trained separately for 15 and 16 epochs on 61,265 and 80,103 paired patches. See [training curves](../examples/trajectory/training.json). The old scaling benchmarks now form one development set of 480 clips starting at 6400000. The held-out set starts at 6500000 and contains 1,000 different clips. These splits test new draws from a familiar distribution. The renderer supplies exact camera geometry. No player footage or measured launch monitor data entered training or evaluation.
+All examples use the same [simulator](../rust/lead/src/spin_evidence/simulation/images/field.rs) and [shot generator](../rust/lead/src/portrait/matrix.rs). The 6,240 cropped training clips start at seed 6120000 and the 2,400 full-frame training clips at 6260000. The networks trained separately for 15 and 16 epochs on 61,265 and 80,103 paired patches. See [training curves](../examples/trajectory/training.json). The old scaling benchmarks now form one development set of 480 clips starting at 6400000. The held-out set starts at 6500000 and contains 1,000 different clips. These splits test new draws from a familiar distribution. The renderer supplies exact camera geometry. No player footage or measured launch monitor data entered training or evaluation.
 
-Use the variables from the quickstart. The optional downloads are large. [Checksums](../examples/trajectory/SHA256SUMS) cover each release file. Unpack both holdout archives into the same directory. To run on an Apple GPU use `--device mps` in place of `--device cpu`.
+Use the variables from the quickstart. The optional downloads are large. [Checksums](../examples/trajectory/SHA256SUMS) cover each release file. Unpack both holdout archives into the same directory.
 
 ```sh
 for f in development.zip holdout-a.zip holdout-b.zip training.zip measurements.zip; do
@@ -87,27 +79,9 @@ for f in development.zip holdout-a.zip holdout-b.zip training.zip measurements.z
 done
 cp examples/trajectory/SHA256SUMS "$D/"
 (cd "$D" && shasum -a 256 -c SHA256SUMS && for f in *.zip; do unzip -qo "$f"; done)
-python -m vision.trajectory_score "$D" holdout "$D/measurements/holdout" "$D/score.json"
-python -m vision.trajectory_score "$D" holdout "$D/measurements/holdout" "$D/short.json" --frame-limit 21
-python -m vision.trajectory_score "$D" holdout "$D/measurements/holdout" "$D/sensitivity.json" --focal-scale 1.01
+cargo run --locked --release --manifest-path rust/lead/Cargo.toml -- trajectory-score "$D" holdout "$D/measurements/holdout" "$D/score.json"
+cargo run --locked --release --manifest-path rust/lead/Cargo.toml -- trajectory-score "$D" holdout "$D/measurements/holdout" "$D/short.json" --frame-limit 21
+cargo run --locked --release --manifest-path rust/lead/Cargo.toml -- trajectory-score "$D" holdout "$D/measurements/holdout" "$D/sensitivity.json" --focal-scale 1.01
 ```
 
-To repeat pixel inference with the released weights, run the following commands with fresh output directories. The first stage reads only compressed images and their byte counts. The second uses these images and the proposed locations. The scorer joins simulator references after inference. The published measurements reuse the unchanged prefix of each video and process the extra frames against the same resting image. Floating-point results may differ with batch shape and hardware.
-
-```sh
-python -m vision.trajectory_detect "$D" holdout "$D/dense-15.pt" "$D/raw" --device cpu
-python -m vision.trajectory_precision "$D" --split holdout --source "$D/raw" --output "$D/refined" --device cpu
-python -m vision.trajectory_score "$D" holdout "$D/refined" "$D/recomputed.json"
-```
-
-The training archive holds the exact paired tensors in `patches/` and `detail/`. To train fresh weights without overwriting the downloaded ones, use a separate directory.
-
-```sh
-T=private/trajectory-training
-mkdir -p "$T"
-unzip -q "$D/training.zip" -d "$T"
-python -m vision.trajectory_net "$T" --device cpu
-python -m vision.trajectory_precision "$T" --device cpu
-```
-
-To render from scratch instead, use an empty directory and run `python -m vision.trajectory_data "$T" SPLIT` for `crop`, `training`, then `patches`, followed by `python -m vision.trajectory_detail "$T"`. For evaluation use `development` and `holdout` with `--extended`. Rendering requires a compatible OpenGL context.
+To repeat the original pixel inference in a separate research directory, see [proposal and refinement replay](../rust/vision/src/trajectory/replay.rs). The [dataset](../rust/vision/src/trajectory/dataset.rs) and [training schedule](../rust/vision/src/trajectory/training.rs) preserve the earlier research paths. The current split checks use bag-v3. Historical material that predates those checks is replayed under its own archive tests. Do not feed these crops into the active model release.

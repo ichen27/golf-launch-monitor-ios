@@ -5,6 +5,7 @@ use super::{
     Result, HEIGHT, WIDTH,
 };
 use glam::DMat4;
+pub(crate) mod optics;
 use std::{
     ffi::{c_void, CStr},
     ptr,
@@ -155,12 +156,15 @@ fn checked() -> Result<()> {
 }
 
 fn program() -> Result<u32> {
+    compile(VERTEX, FRAGMENT)
+}
+fn compile(vertex: &CStr, fragment: &CStr) -> Result<u32> {
     // SAFETY: both shader strings and their pointers remain valid through
     // glShaderSource. The log buffer has room for the specified byte count.
     unsafe {
         let program = glCreateProgram();
         let mut ok = 0;
-        for (kind, code) in [(0x8B31, VERTEX), (0x8B30, FRAGMENT)] {
+        for (kind, code) in [(0x8B31, vertex), (0x8B30, fragment)] {
             let shader = glCreateShader(kind);
             glShaderSource(shader, 1, &code.as_ptr(), ptr::null());
             glCompileShader(shader);
@@ -183,6 +187,9 @@ fn program() -> Result<u32> {
 }
 
 fn target() -> Result<u32> {
+    framebuffer(W, H)
+}
+fn framebuffer(width: i32, height: i32) -> Result<u32> {
     // SAFETY: names are generated for the current context, one object at a
     // time. Both attachments have the fixed capture dimensions.
     unsafe {
@@ -194,7 +201,7 @@ fn target() -> Result<u32> {
             let mut buffer = 0;
             glGenRenderbuffers(1, &mut buffer);
             glBindRenderbuffer(RENDERBUFFER, buffer);
-            glRenderbufferStorage(RENDERBUFFER, format, W, H);
+            glRenderbufferStorage(RENDERBUFFER, format, width, height);
             glFramebufferRenderbuffer(FRAMEBUFFER, slot, RENDERBUFFER, buffer);
         }
         if glCheckFramebufferStatus(FRAMEBUFFER) != 0x8cd5 {

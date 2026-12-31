@@ -16,28 +16,28 @@ The output is time-sampled OpenUSD. Omniverse RTX renders the solution. Playback
 Use the [scene build prerequisites](OMNIVERSE-VENUES.md), a trusted checkout of [Arc Lab](https://github.com/ichen27/arc-lab) at revision `9087c1d` with its dependencies installed and Node 24. Supply paths to the existing four scenes, the Arc Lab root and a new output directory. The script loads JavaScript from the specified checkout and records source hashes in the result.
 
 ```sh
-python -m vision.shot_physics "$SCENES" "$ARC_LAB" "$OUTPUT"
+lead shot-physics "$SCENES" "$ARC_LAB" "$OUTPUT"
 ```
 
 To compare the same stage against a monitor-supplied launch, append `--reference-spin BACK SIDE` with spin components in rpm. The optional replay reads the existing vector from Rig/shot.json. Positive sidespin means right. The main impact solve does not read this vector to calculate launch.
 
 Open Fairway/Views.usda from the export, select Behind, Trail, Lead, Detail or Follow and use the authored timeline. All the samples and the cameras live in the scene. The actor remains at the finish after its animation ends. Inspect physics.json for the strike, body response, comparison lie, cut, energy budget, ball path and per-contact velocities. level.json contains the same solve over a level fairway. The optional reference.json separates the measured-launch version on both surfaces. OpenUSD is in metres with X forward, Y left and Z up. The path array records displacements in forward, **right**, up order from the address ball center.
 
-For rendering, copy the export with its dependencies and the same three Python modules as in the four-venue instructions. In a headless Isaac Sim 6.0.1 environment run the following with its Python interpreter. The capture folders must be fresh.
+For rendering, use the approved coupled release as OUTPUT. A new solve is a comparison candidate and cannot substitute for the pinned release. Copy the private release and the Rust executable to the RTX host. Start the [Kit service](DIMPLE-CAPTURE.md) and set KIT_PORT to its loopback port. Use fresh capture folders.
 
 ```sh
-./python.sh omni_swing_capture.py "$OUTPUT" "$FRAMES/divot" --venues Fairway --views Behind Trail Lead Detail --detail
-./python.sh omni_swing_capture.py "$OUTPUT" "$FRAMES/flight" --venues Fairway --views Follow
-./python.sh omni_swing_capture.py "$OUTPUT" "$FRAMES/mats" --venues Range Home Bay
+lead omni-swing-capture "$OUTPUT" "$FRAMES/divot" --venues Fairway --views Behind Trail Lead Detail --detail --kit-port "$KIT_PORT"
+lead omni-swing-capture "$OUTPUT" "$FRAMES/flight" --venues Fairway --views Follow --kit-port "$KIT_PORT"
+lead omni-swing-capture "$OUTPUT" "$FRAMES/mats" --venues Range Home Bay --kit-port "$KIT_PORT"
 ```
 
-Return the three complete frame folders and manifests. Use the local Python environment with FFmpeg to produce the review and individual views.
+Use `--check-only` in place of `--kit-port "$KIT_PORT"` to verify inputs and clocks without a GPU. To separate submission and readback, first use `--prepare` with a batch directory as the destination, run the requests in Kit, then use `--from BATCH` with identical selections and a fresh frame directory. Return the three complete frame folders and manifests. Use the local Rust encoder with FFmpeg to produce the review and individual views in a new directory. See the [full-shot review](OMNI-FULL-SCENE.md) for fonts and optional replay modes.
 
 ```sh
-python -m vision.physics_review "$OUTPUT" "$FRAMES" "$MOVIES"
+cargo run --locked --release --manifest-path rust/lead/Cargo.toml -- physics-review "$OUTPUT" "$FRAMES" "$MOVIES"
+cargo test --locked --manifest-path rust/lead/Cargo.toml --lib venue::
 export ARC_LAB_CHECKOUT="$ARC_LAB" SHOT_BUNDLE="$OUTPUT"
 node --test tests/arc_trajectory.test.mjs
-PYTHONPATH=.:tests python -m unittest test_club_delivery test_course_contact test_divot_stage test_swing_response test_turf_cut test_turf_debris test_turf_surface test_omni_venues test_physics_review
 ```
 
 The review edits together a normal-speed swing, contact replay and a fresh look at flight from impact. The contact edit uses 1/64 speed from ticks 322 to 329, 1/8 speed to 356, then real time. These are sub-tick samples of a model driven by a 240 Hz animation. Live camera capture at 1,920 fps would supply additional independent information.

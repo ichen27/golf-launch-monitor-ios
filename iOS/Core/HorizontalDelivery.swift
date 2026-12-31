@@ -119,7 +119,7 @@ struct HorizontalDelivery: Codable, Equatable {
     }
 
     // Integrate across plausible unknowns instead of substituting a center
-    // strike. Full-swing contact widths come from vision/shot_matrix.py.
+    // strike. Full-swing contact widths follow lead::portrait::matrix.
     let attacks = attack.map { [$0] } ?? (-6...6).map { head.attack + Double($0) }
     let sides = lateralMM.map { [$0] } ?? (-6...6).map { Double($0) * 4 }
     let heights = heightMM.map { [$0] } ?? (-5...5).map { Double($0) * 3 }

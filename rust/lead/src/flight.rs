@@ -7,7 +7,7 @@ use serde_json::{json, Value};
 use std::f64::consts::PI;
 
 mod indoor;
-pub use indoor::{PilotRooms, HOME_WALL_CENTER, HOME_WALL_SIZE};
+pub use indoor::{material, PilotRooms, HOME_WALL_CENTER, HOME_WALL_SIZE};
 
 pub(crate) const G: f64 = 9.80665;
 pub(crate) const K: f64 = 0.4; // inertia / (mass * radius²)

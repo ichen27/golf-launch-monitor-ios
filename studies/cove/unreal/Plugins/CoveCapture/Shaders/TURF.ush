@@ -1,0 +1,14 @@
+float2 yard = float2(UV.x*200-100,(1-UV.y)*360-20);
+float3 base = Texture2DSample(CourseMap, CourseMapSampler, UV).rgb;
+float2 bend = .065*sin(yard*float2(7,4))+.09*sin(yard.yx*float2(3,8));
+float3 blades = Texture2DSampleBias(GrassMap, GrassMapSampler, yard*.427+bend*.27,-.95).rgb;
+float3 nap = Texture2DSampleBias(GrassMap, GrassMapSampler,
+             float2(.88*yard.x+.475*yard.y,.88*yard.y-.475*yard.x)*1.17+bend*.49,-.65).rgb;
+float nearWeight = 1-smoothstep(200,6000,Depth);
+float sand = smoothstep(-.01,.04,base.r-base.g);
+base *= 1+nearWeight*lerp(2.85,.72,sand)*clamp(.55*blades.g+.45*nap.g-.211,-.4,.42);
+float comb = cos(39*yard.y+11*sin(.84*yard.x+.2*yard.y)+.3*sin(yard.x*5));
+base *= 1+.064*comb*sand*(1-smoothstep(800,1800,Depth));
+float2 mark = float2(abs(yard.x)-1.60,yard.y-.12);
+base *= 1-.65*exp(-70*dot(mark,mark));
+return max(.001,base);

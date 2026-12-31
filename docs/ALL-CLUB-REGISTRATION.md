@@ -4,7 +4,7 @@ The experiment tests whether a fixed burst contains a strike or a practice pass.
 
 ## Scope
 
-The picker has 39 labels. Eleven are explicit wedge lofts and four are generic wedges. The remaining 24 cover irons and hybrids numbered 2–9, woods numbered 3–9 and Driver. Several labels represent similar equipment. Nominal dimensions, ball and impact inputs are assumptions. See [the training catalog](../course/engine/trainingBag.js), [visual equipment](../vision/omni_equipment.py) and [scene notes](SCENE-FIDELITY.md). Generic dimensions fill the gaps in the 13-profile equipment library.
+The picker has 39 labels. Eleven are explicit wedge lofts and four are generic wedges. The remaining 24 cover irons and hybrids numbered 2–9, woods numbered 3–9 and Driver. Several labels represent similar equipment. Nominal dimensions, ball and impact inputs are assumptions. See [the training catalog](../course/engine/trainingBag.js), [visual equipment](../rust/lead/src/venue/omni_stage/equipment.rs) and [scene notes](SCENE-FIDELITY.md). Generic dimensions fill the gaps in the 13-profile equipment library.
 
 - Trail and Lead remember the measured setup for each selected club. Behind also stores setup heights. A first driver setup suggests 35 mm and other clubs begin on the ground. Changing the height requires a fresh calibration or lock.
 - Behind uses geometric launch measurements for regulation clubs its learned club model cannot handle. These attempts have no inferred spin, carry or score. Existing support checks still govern foam scoring and shared flight refinements.
@@ -26,32 +26,23 @@ The USD scene shows the impact zone, club, tee and ball on turf. The 192 × 192 
 
 ## Reproduce
 
-Use the repository Python setup, Node and an empty private directory. Keep the keys, raw capture bundles, physical plans and inventories out of the trainer. The new study draws independent random seeds each time. Preserve the plans and allocations from a specific run to reproduce its assignment.
+The [original capture protocol](https://github.com/ichen27/physics-informed-ml-golf-sim/blob/cec19469e8f970729d14cfdd648ba89f1b41f364/docs/ALL-CLUB-REGISTRATION.md#reproduce) records the dated Isaac Sim configuration. Use the Rust archive checks and the same Node course engine for the historical replay. The commands below need no GPU. Keep physical plans, keys, capture bundles and inventories outside the trainer.
 
 ```sh
-python -m vision.tee_study "$EDITION"
-python -m unittest discover -s tests -p 'test_tee_study.py'
 node --test course/bag_events.test.mjs
+cargo test --locked --manifest-path rust/lead/Cargo.toml --lib venue::temporal::plan
+cargo test --locked --manifest-path rust/lead/Cargo.toml --lib venue::omni_stage
 ```
 
-For NVIDIA Isaac Sim, stage only plans/club*.json and the following files in a private capture package. Include the authorized texture maps from the scene setup. Use a fresh output directory and launch the script from Isaac Sim Python on an RTX machine.
+With an existing private edition, set `EDITION` to its root. The first check compares both saved and refitted classifiers on 1,404 development and test decisions. The second verifies the support heights, poses and camera assignments in the 39 original capture plans.
 
 ```sh
-mkdir -p "$PACKAGE" "$CAPTURE"
-cp "$EDITION"/plans/club*.json "$PACKAGE/"
-cp vision/{tee_capture,tee_registration,omni_stage,omni_venue,omni_contact,omni_equipment}.py "$PACKAGE/"
-cp -R examples/omniverse/fidelity/maps "$PACKAGE/"
-"$ISAAC_SIM/python.sh" "$PACKAGE/tee_capture.py" "$PACKAGE" "$CAPTURE" --spp 4
+LEAD_TEE="$EDITION" cargo test --release --locked --manifest-path rust/lead/Cargo.toml \
+  --lib archived_registration_and_design original_club_panels_preserve_all_visible_clearances -- --nocapture
 ```
 
-Transfer each clubNN.npz to captures/ and its clubNN-features.npz to measurements/clubNN.npz under the edition root. Compare source and destination hashes. To regenerate fixed features use `python -m vision.tee_registration INPUT.npz OUTPUT.npz` with a fresh output path. The measurements contain image features and raw RGB sequence hashes. The classifier receives no club, height, camera label, reference centroids, shot identifiers or simulation parameters.
+The [planner](../rust/lead/src/venue/temporal/plan.rs) draws independent seeds for each new study. Preserve the plans and allocations to reproduce an assignment. The [archived capture API](../rust/lead/src/venue/omni_stage/capture.rs) prepares OpenUSD layers and requests frames through an explicitly supplied local Kit render service. The capture host needs a compatible NVIDIA runtime and the authorized [texture maps](../examples/omniverse/fidelity/maps/SOURCES.md). Only render geometry and camera settings enter the render request. These offline tests check composition and how camera products are handled. They cannot establish pixel equivalence between Kit and the original Isaac renderer.
 
-```sh
-python -m vision.tee_score "$EDITION" prepare
-python -m vision.tee_score "$EDITION" freeze
-python -m vision.tee_score "$EDITION" dev
-# After verifying the model and protocol, evaluate once.
-python -m vision.tee_score "$EDITION" test
-```
+Keep each `clubNN.npz` under `captures/` and each `clubNN-features.npz` under `measurements/clubNN.npz`. Compare source and destination hashes. The [feature extractor](../rust/lead/src/zones.rs) records measurements and raw RGB sequence hashes. The classifier receives no club, height, camera label, reference centroids, shot identifiers or simulation parameters. The [scorer](../rust/lead/src/venue/temporal/plan/tee.rs) prepares the measurements and freezes the candidate before evaluation.
 
 The learner is logistic regression on localized color and motion measurements. Each independent prediction uses a fixed zero logit threshold. The scoring step verifies the model and feature digests, saves decisions before grouping and refuses to overwrite predictions. Report both misses among strikes and false triggers among practice passes. Use development data to choose changes and reserve a different edition for later confirmation. Never interpret a positive registration as an accurate estimate of spin or distance.

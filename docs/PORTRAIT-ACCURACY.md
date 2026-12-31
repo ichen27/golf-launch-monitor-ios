@@ -88,7 +88,7 @@ All four views use the same 240 new 3D strikes, their sensor noise and exposure 
 
 All four rejected every whiff. Relative to the original setup, the level camera places the ball and feet lower while preserving similar club-trace coverage. A higher mount reduced mean landing error but increased club-speed and attack errors from 2.01 mph and 0.82° to 2.99 mph and 1.97°. The steep upward view lost 43 passing strikes and gained 25. It places the feet lower at a measurable cost to tracking.
 
-Repeat these panels with `python -m vision.portrait_stations "$D" test 240 --framing level`, replacing `level` with `normal`, `high` and `lower` for the other views. Use the corresponding subdirectory and the original base weights for native inference. Each uses test event indices 2000–2239. Exclude training, development and the original test panel when scoring each view. The four framing views share families by design.
+Repeat these panels with [the archived station renderer](../rust/lead/src/portrait/stations.rs), passing the test split, 240 cases and a framing of `level`. Replace `level` with `normal`, `high` and `lower` for the other views. Use the corresponding subdirectory and the original base weights for native inference. Each uses test event indices 2000–2239. Exclude training, development and the original test panel when scoring each view. The four framing views share families by design.
 
 ### Inward-facing camera
 
@@ -105,39 +105,13 @@ Repeat this comparison with the same rendering command and `--framing inward-lev
 
 ## Reproduce privately
 
-Use the vision environment and existing v3 private bundle described in [portrait training](PORTRAIT-TRAINING.md). Use an empty experiment folder on a machine with the renderer and Xcode. Keep the original bundle free of residual weights. Do not pass answer directories to native inference.
+Use the [archived v3 bundle](PORTRAIT-TRAINING.md) on macOS with Xcode. Keep the original split IDs and make a new output directory for each comparison. The [station renderer](../rust/lead/src/portrait/stations.rs) keeps the swing fixed across framing changes. Run the [native detector](../vision/portrait_native/README.md) on the unlabeled inputs, then pair predictions with answers by ID. Fit [residuals](../rust/lead/src/portrait/residual.rs) on training and development only. Use a frozen correction file and untouched test IDs with `portrait-benchmark`.
 
 ```sh
-set -eu
-D=private/upright-study
-BASE=private/trail-arm/app
-bash vision/portrait_native/build.sh
-python -m vision.portrait_stations "$D" train 3000
-python -m vision.portrait_stations "$D" dev 500
-for split in train dev; do
-  python -m vision.portrait_native.run "$D/$split/inputs" "$BASE" "$D/$split.jsonl"
-done
-python -m vision.portrait_residual "$D" "$D/train.jsonl" "$D/dev.jsonl" "$D/frozen"
-cp -R "$BASE" "$D/offline"
-cp "$D/frozen/PortraitResidual.bin" "$D/offline/"
-python -m vision.portrait_stations "$D" test 800
-python -m vision.portrait_native.run "$D/test/inputs" "$D/offline" "$D/test.jsonl"
-python -m vision.portrait_benchmark --prediction "$D/test.jsonl" \
-  --answers "$D/test/answers" --flight "$BASE/Flight.json" \
-  --exclude-answers "$D/train/answers" --exclude-answers "$D/dev/answers" \
-  --output "$D/scores.json"
-python -m vision.club_approach "$D"
+cargo test --locked --release --manifest-path rust/lead/Cargo.toml --lib portrait:: flight_calibration::portrait::
 ```
 
-For the optional comparison, provide an earlier range CSV, one later session with timestamped strokes, and the frozen v3 zone training folder. The development date is Eastern time. Exclude suspect sessions. Missing targets are masked independently. The phone stages only the optional comparison file alongside its zone model.
-
-```sh
-python -m vision.portrait_history private/range.csv private/development.json \
-  private/training/zone "$D/history" --day 2026-12-14 \
-  --exclude 2026-07-11 --exclude 2026-07-12
-cp -R "$BASE" "$D/review"
-cp "$D/history/PortraitShadow.bin" "$D/review/"
-```
+The [history study](../rust/lead/src/portrait/history.rs) additionally uses earlier range CSV observations, one later session of timestamped strokes and the zone training folder. For the dated reproduction use December 14, 2026 in Eastern time and exclude July 11 and 12. Follow the [original input inventory](https://github.com/ichen27/physics-informed-ml-golf-sim/blob/cec19469e8f970729d14cfdd648ba89f1b41f364/docs/PORTRAIT-ACCURACY.md#reproduce-privately). Keep the fitted shadow model in the separate review bundle.
 
 Set `PORTRAIT_MODEL_DIR` to the absolute path of the review bundle. Keep all original footage, session exports, model weights and shot-level output private.
 

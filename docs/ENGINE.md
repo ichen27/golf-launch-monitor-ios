@@ -38,8 +38,8 @@ npm --prefix course run range
 npm --prefix course run build
 node course/unity.js
 npm --prefix course test
-python examples/kit/pack.py --update
-python examples/kit/pack.py --check
+cargo run --locked --manifest-path rust/course/Cargo.toml --bin kit -- --update
+cargo run --locked --manifest-path rust/course/Cargo.toml --bin kit -- --check
 node course/engine/generate.js 13 > /tmp/engine-events.jsonl
 ~~~
 

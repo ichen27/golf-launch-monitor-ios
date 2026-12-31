@@ -10,13 +10,13 @@ set and generated layer out of Git, training, evaluation and app builds.
 ## Compare the same deliveries
 
 Use a trusted checkout matching the material engine fingerprint and the
-verified source scene. Run from the repository root with the project's
-Python environment and Node. Choose two new output paths.
+verified source scene. Run from the repository root with the [Rust CLI](RUST-IMPACT.md)
+and Node. Choose two new output paths.
 
 ```sh
-python -m vision.trackman_replay "$SCENES" "$ARC" "$BASE" "$EXPORT" \
+lead trackman-replay "$SCENES" "$ARC" "$BASE" "$EXPORT" \
   --golf-study "$STUDY"
-python -m vision.trackman_replay "$SCENES" "$ARC" "$TEST" "$EXPORT" \
+lead trackman-replay "$SCENES" "$ARC" "$TEST" "$EXPORT" \
   --golf-study "$STUDY" --impact-response "$RESPONSE"
 ```
 
@@ -62,6 +62,6 @@ swing radius selects the response.
 
 ## Test
 
-`python -m unittest tests.test_impact_response` exercises a synthetic file
+`cargo test --locked --manifest-path rust/lead/Cargo.toml --lib -- response_profile` exercises a synthetic file
 and malformed inputs. Set `ARC_MATERIAL_CHECKOUT` for the engine checks.
 Set `COUPLED_SCENES` too and install OpenUSD for the review receipt test.

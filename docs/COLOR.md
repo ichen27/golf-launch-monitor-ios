@@ -33,19 +33,19 @@ BallNet receives the original RGB crops. The detector keeps compact white region
 
 ## Reproduce
 
-Use the [vision dependencies](VISION.md) and [placement training and confirmation folders](PLACEMENT.md). The archived run started from the private mixed-data placement checkpoint. Using an all-synthetic baseline or different hardware can change the numbers. The following commands use Apple GPU training. Omit the device option to use CPU. Use a fresh output directory with at least 10 GB available beyond the placement data.
+Use the [Rust vision dependencies](../rust/vision/README.md), the [placement training and confirmation folders](PLACEMENT.md) and the full coverage panels. Reserve at least 10 GB beyond the placement data. The [original comparison](https://github.com/ichen27/physics-informed-ml-golf-sim/blob/176896f90815bb9222203a8adfaeb4d6b4e931ce/docs/COLOR.md) started from a private mixed-data placement checkpoint on Apple GPU hardware. An all-synthetic baseline or a different device can produce different results.
+
+1. On macOS, call [`lead::spin_evidence::simulation::images::library::colors`](../rust/lead/src/spin_evidence/simulation/images/library.rs) with a fresh data directory and two workers for each of `train`, `test`, `foam`, `practice` and `confirm`.
+2. In [`dimple_vision::ball::training::ColorTraining`](../rust/vision/src/ball/training.rs), supply the placement training folder, coverage directory, color training folder and initial detector. Call `reproduce_archived` with a fresh `color.pt` output and two workers for the initial 14 epochs. Repeat for eight epochs starting from `color.pt`, adding the practice folder and saving to `foam.pt`.
+3. Use [`dimple_vision::ball::score::Study::color`](../rust/vision/src/ball/score.rs) with the same data directory, coverage panel, three splits `test`, `foam` and `confirm`, and the original confirmation folder. Score the placement weights with the legacy mask enabled and then disabled. Leave it disabled for `foam.pt`. Save each result to its own JSON file.
+
+Run these checks from the repository root. The final command uses the saved score for the adapted model.
 
 ```sh
-root=private/colors
-rig=private/rig
-python -m vision.color_scenes "$root/data"
-python -m vision.color_train "$root/data/train" "$rig/train" "$rig/ball.pt" "$root/color.pt" --device mps --coverage private/panels
-python -m vision.color_train "$root/data/train" "$rig/train" "$root/color.pt" "$root/foam.pt" --practice "$root/data/practice" --epochs 8 --device mps --coverage private/panels
-python -m vision.color_score "$root/data" "$rig/ball.pt" "$root/baseline.json" --legacy-mask --original "$rig/confirm" --coverage private/panels
-python -m vision.color_score "$root/data" "$rig/ball.pt" "$root/filter.json" --original "$rig/confirm" --coverage private/panels
-python -m vision.color_score "$root/data" "$root/foam.pt" "$root/score.json" --original "$rig/confirm" --coverage private/panels
-python -m vision.color_report "$root/data" "$root/score.json" "$root/foam.png"
-python -m unittest discover -s tests -p test_color.py -v
+cargo test --locked --manifest-path rust/lead/Cargo.toml --lib -- disjoint_color_trials_and_held_out_controls
+cargo test --locked --manifest-path rust/vision/Cargo.toml --lib -- ball::score::tests::
+cargo run --release --locked --manifest-path rust/vision/Cargo.toml --bin camera-report -- \
+  color private/colors/data private/colors/score.json private/colors/foam.png
 ```
 
 Continue with the [shot library](SHOTS.md#reproduce) for the current detector. The filename foam.pt identifies the color-stage ball detector for all colors and both ball types. The independent foam-to-regulation model is unchanged. Private checkpoints and training caches stay outside Git. The two new synthetic clips, camera metadata and previews live under [OrangeFoam](../iOS/Fixtures/OrangeFoam) and [YellowFoam](../iOS/Fixtures/YellowFoam).

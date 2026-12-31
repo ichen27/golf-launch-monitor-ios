@@ -68,19 +68,14 @@ Start at 58° for the joint club and ball trial. The lower angle returned more m
 
 ## Reproduce the synthetic trial
 
-Use a Mac with Swift, Python 3.13, the project's development requirements and OpenCV from the vision environment. Invoke these commands at the repository root. The executable reads only frames, frame rate, exposure, tilt, field of view and a noisy tap. It never reads club, shot ID, spin, impact time or reference launch. The renderer supplies labels for scoring in a separate process. Run and score only fresh output paths.
+The [Rust benchmark](../rust/vision/src/strike/benchmark.rs) preserves this archived study as a library. Its Swift audit receives luma frames, frame rate, field of view, tilt, exposure and a noisy tap. Only the separate scorer has access to shot identity, club, spin, impact time and reference launch. Use the [native vision setup](../rust/vision/README.md#build-and-test), then run these checks at the repository root.
 
 ```sh
-D=private/strike-v1
-mkdir -p "$D"
-bash iOS/Tools/strike-audit.sh "$D/audit"
-python -m vision.strike_benchmark run "$D/audit" "$D/train45.jsonl" --split train --core 400 --tilt 45
-python -m vision.strike_benchmark run "$D/audit" "$D/train58.jsonl" --split train --core 800 --tilt 58
-python -m vision.strike_benchmark fit "$D/train45.jsonl" "$D/train58.jsonl" > "$D/StrikeFit.json"
-python -m vision.strike_benchmark run "$D/audit" "$D/dev.jsonl" --split dev --core 120 --fit "$D/StrikeFit.json"
-python -m vision.strike_benchmark score "$D/dev.jsonl"
+cargo test --locked --manifest-path rust/vision/Cargo.toml --lib strike:: -- --test-threads=1
 ```
+
+The [original recipe and dependency versions](https://github.com/ichen27/physics-informed-ml-golf-sim/blob/cec19469e8f970729d14cfdd648ba89f1b41f364/docs/STRIKE.md#reproduce-the-synthetic-trial) are preserved for historical comparisons. Native rasterization and filtering can change individual pixels. The original published results remain the baseline.
 
 Set `STRIKE_FIT` to the absolute path of the version 1 JSON and optionally set `STRIKE_NETWORK_DIR` for the [neural refinements](STRIKE-NEURAL.md). See the [required companions](HORIZONTAL-DELIVERY.md#horizontal-capture-exports). Without those exports the geometric trackers still run. Supported optical spin takes priority. For unmarked shots the app prefers calibrated club estimates when available, then a supported impact fit, with launch-only models as a fallback. Keep private exports and real swings outside Git.
 
-The [renderer](../vision/strike_scene.py) varies club motion, impact offset, lighting, material, mark layout, camera position, rolling scan, exposure and subframe timing. It streams 60 frames per trial. The 400 shots at 45° repeat the first 400 of the 800 training shots at 58°. The split boundaries use disjoint shot seeds. The main trial uses `--split test --core 480`. The paired checks change one setting on the same first 120 core shots and 30 per other panel with `--tilt 45` or `--shutter 1500`. The default is 58° and 1/6000 s. The optical check is enabled on every simulated clip, including plain controls. This is a separate camera experiment from the [rear-camera benchmark](LAUNCH-BENCHMARK.md). Its synthetic results cannot establish device accuracy.
+The [renderer](../rust/vision/src/strike/scene.rs) varies club motion, impact offset, lighting, material, mark layout, camera position, rolling scan, exposure and subframe timing. It streams 60 frames per trial. The 400 shots at 45° repeat the first 400 of the 800 training shots at 58°. The split boundaries use disjoint shot seeds. The main trial uses 480 core shots on the reserved test split. The paired checks change one setting on the same first 120 core shots and 30 per other panel at 45° or 1/1500 s. The default is 58° and 1/6000 s. The optical check is enabled on every simulated clip, including plain controls. This is a separate camera experiment from the [rear-camera benchmark](LAUNCH-BENCHMARK.md). Its synthetic results cannot establish device accuracy.

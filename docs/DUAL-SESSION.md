@@ -30,11 +30,7 @@ Create a private `ledger.json`. Paths are relative to this file. The sample show
 
 Use seconds relative to the first frame and mark contact within one frame. Set `impact` to `null` if no impact can be identified. Keep shot outcomes and reference measurements out of the ledger. Set `simultaneous` to true only when two cameras observed the same physical swings. In that case, give each camera its own attempt ID and link both to the same reference measurement.
 
-From the repository root, use the vision environment and Node. The model root must contain `portrait/models` and `horizontal/models` with intact frozen manifests. Use new output filenames for each run.
-
-```sh
-python -m vision.dual_session infer private/dual private/ledger.json private/predictions.json
-```
+The archived workflow is available through the Rust [session library](../rust/lead/src/spin_evidence/dual/session.rs). The model root must contain `portrait/models` and `horizontal/models` with intact frozen manifests. Call `dual::session::infer` with the model root, ledger path and a detector function that accepts the station mode and grayscale burst. Decoding requires FFmpeg and ffprobe. Landing prediction requires Node. Save the returned JSON as a new private file before opening the reference data.
 
 Retain the predictions unchanged. The file includes a hash for each model manifest. The statuses distinguish no movie, no identifiable contact, rejected setup or timing, model abstention and a complete read.
 
@@ -46,13 +42,9 @@ Create `links.json` with exactly one entry per ledger ID. Use the recorded `meas
 {"A1":"measurement-1","B1":"measurement-2","B2":"measurement-3"}
 ```
 
-```sh
-python -m vision.dual_session score private/predictions.json private/links.json \
-  private/Trackman-Shots.csv private/field-results.json
-python -m unittest discover -s tests -p 'test_dual_session.py'
-```
+Load predictions and links using `dual::session::read` to reject duplicate JSON keys. Pass these two objects and the primary CSV path to `dual::session::score`. To run the public fixtures, use `cargo test --manifest-path rust/lead/Cargo.toml --locked --lib spin_evidence::dual::session`.
 
-The scorer requires every selected `session_id` row with activity `Virtual range` exactly once per applicable camera and rejects unexplained extra measurements. It reads the primary columns listed in [the field mapping](../vision/dual_session.py), excluding normalized variants. Missing and flagged references stay in attempt counts. Report these alongside results.
+The scorer requires every selected `session_id` row with activity `Virtual range` exactly once per applicable camera and rejects unexplained extra measurements. It reads the primary columns listed in [the field mapping](../rust/lead/src/spin_evidence/dual/session.rs), excluding normalized variants. Missing and flagged references stay in attempt counts. Report these alongside results.
 
 - `attempts`, `statuses` and `noReads` include all scheduled attempts. Coverage equals the number of reads divided by all attempts.
 - `launchPassed` counts readings within 3 mph of speed and 1.5° of each angle. Its denominator is `launchEligible`, all unflagged right-handed attempts with the three reference launch fields, including phone misses.

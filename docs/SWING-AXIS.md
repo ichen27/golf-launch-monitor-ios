@@ -21,34 +21,37 @@ The wrist is shared between the body and each hand. Each thumb has a carpometaca
 
 ## Reproduce privately
 
-Use Python 3.13 with the project requirements, Pillow, usd-core 26.11 and scikit-image 0.26.0. The numerical tests run without recordings. Tests that require OpenUSD should be run with the optional dependencies installed.
+Use a stable Rust toolchain and the native OpenUSD tools on PATH. The axis and hand tests run without private recordings. To compare all 593 exported samples against the private study, set DIMPLE_BODY to the input track, DIMPLE_SWING to the axis study, DIMPLE_IRON to the fitted iron study, DIMPLE_NEUTRAL to the earlier neutral golfer comparison and DIMPLE_TOOL to the original iron template. Keep the existing studies read-only.
 
 ```sh
-python -m pip install -r requirements.txt Pillow usd-core==26.11 scikit-image==0.26.0
-python -m unittest discover -s tests -p 'test_swing*.py'
+cargo build --locked --release --manifest-path rust/lead/Cargo.toml --bin lead
+export PATH="$PWD/rust/lead/target/release:$PATH"
+cargo test --locked --manifest-path rust/lead/Cargo.toml --lib -- venue::variants::axis venue::variants::fingers venue::variants::grip
 ```
 
-For the fitted study, start from a private development trajectory exported by vision.omni_library with time_s and joints_m. The numerical controls are tuned to one normalized recording. Supply the [iron template](VIDEO-CLUBS.md) in ASSETS. The procedural golfer needs no photographs or body textures. The asset slot is named blue_R.usdc for compatibility with the existing paired export. Use a new working directory and output names. The following commands assume the repository root is on the Python import path.
+For the fitted study, start from a private development trajectory exported by `lead omni-library` with time_s and joints_m. The numerical controls are tuned to one normalized recording. Supply the [iron template](VIDEO-CLUBS.md) in ASSETS. The procedural golfer needs no photographs or body textures. The asset slot is named blue_R.usdc for compatibility with the existing paired export. Use a new working directory and output names. Build the [Rust study commands](RUST-IMPACT.md) and put `lead` and the native OpenUSD `usdcat` utility on your path.
 
 ```sh
 mkdir -p Study/assets
-python -m vision.swing_mannequin Study/assets/blue_R.usdc
-python -m vision.swing_source "$TRACK" normalized.npz
-python -m vision.swing_fingers Study/hand_frame.json
-python -m vision.swing_grip "$ASSETS/7i_R.usdc" Study/assets/7i_R.usdc --gloves
-python -m vision.swing_axis normalized.npz Study
-python -m vision.swing_skeleton Study > Study/skeleton-check.json
-python -m vision.swing_bind Study > Study/binding-check.json
-python -m vision.swing_audit Study
-npm install --prefix .venv/orbit --ignore-scripts --no-save three@0.160.0 playwright-core@1.56.1
-python -m vision.swing_orbit Study/animated/Iron.usdc Study/events.json .venv/orbit/node_modules/three Iron.html --shot Study/shot.json
+lead swing-mannequin Study/assets/blue_R.usdc
+lead swing-source "$TRACK" normalized.npz
+lead swing-fingers Study/hand_frame.json
+lead swing-grip "$ASSETS/7i_R.usdc" Study/assets/7i_R.usdc --gloves
+lead swing-axis normalized.npz Study
+lead swing-skeleton Study > Study/skeleton-check.json
+lead swing-bind Study > Study/binding-check.json
+lead swing-audit Study
+npm install --prefix private/orbit-deps --ignore-scripts --no-save three@0.160.0 playwright-core@1.56.1
+lead swing-orbit Study/animated/Iron.usdc Study/events.json private/orbit-deps/node_modules/three Iron.html --shot Study/shot.json
 ```
+
+The default grip follows the archived placement. One glove-tab ray at ring 16, sample 57 (zero-based) hits the rear surface, about 55 mm from its four neighbours. For a separate visual inspection, pass `--outer-tab-v2` to `lead swing-grip` with a fresh output path. This selects the front intersection at that point and marks `/Equipment/Hands` with `dimple:gloveTabPlacement = "outer-v2"`. The two hand meshes, nail and other tab samples stay fixed. Keep the revised asset separate from the historical control.
 
 For a two-angle slow-motion film, set CHROME_PATH to an installed Chromium executable, install FFmpeg with libx264 and run the following commands. Use only your own trusted offline HTML. The capture script relies on this viewer's controls and should be used with the matching version. Playback holds the key positions and samples more densely near contact. The signed time readout keeps the animation clock.
 
 ```sh
-NODE_PATH="$PWD/.venv/orbit/node_modules" node vision/swing_studio.cjs Iron.html film
-python -m vision.swing_film Review.mp4 film
+NODE_PATH="$PWD/private/orbit-deps/node_modules" node vision/swing_studio.cjs Iron.html film
+lead swing-film Review.mp4 film
 ```
 
 The recording starts with a camera move around the closed hands. The swing appears in synchronized front and down-the-line views. The recorder also produces film/Positions.jpg, a six-pose sheet at one scale. Add `--test` to the Node command for a short camera check. Use `vision/swing_film.cjs` in a separate output directory for the bare skeleton and the finger opening exercise.
@@ -58,19 +61,19 @@ The recording starts with a camera move around the closed hands. The swing appea
 Export the motion CSV from both viewers. Use the same normalized take, strike key and sample rate. The comparison uses the two models’ actual joint positions. It checks turn and bend angles, wrist positions relative to the shoulders in units of arm length and modeled speed at and around the strike. Results measure the fit to the motion used during development. The reported speed of 28.3 m/s was a fitting target. A centered difference of the viewer’s clubface tracker can differ slightly from one evaluated at the ideal strike point.
 
 ```sh
-python -m vision.swing_fidelity normalized.npz previous.csv revised.csv fidelity.json
+lead swing-fidelity normalized.npz previous.csv revised.csv fidelity.json
 mkdir -p comparison
-NODE_PATH="$PWD/.venv/orbit/node_modules" node vision/swing_compare.cjs Previous.html Iron.html paired
-python -m vision.swing_film comparison/Review.mp4 paired
+NODE_PATH="$PWD/private/orbit-deps/node_modules" node vision/swing_compare.cjs Previous.html Iron.html paired
+lead swing-film comparison/Review.mp4 paired
 ```
 
 The recorder uses one camera and a shared clock. Both exports must be trusted neutral golfer viewers. Add `--line` for a down-the-line comparison or `--test` to inspect only the phase markers. Use fresh output directories.
 
 The shaft angles use the front view to guide the early hinge and wrap. The finish allows the pelvis and shoulders to follow the recorded turn. The forearms, shoulder tilt and handle roll adapt to the fixed two-hand grip. The lead elbow folds farther than the source at the finish. Ball speed, elevation and horizontal direction replay the launch values for this take. The animation does not solve impact dynamics.
 
-For the earlier [textured golfer](VIDEO-GOLFER.md), copy the original blue_R.usdc, blue.png and eyes.png into the assets folder instead of running swing_mannequin. Omit `--gloves` to keep a skin tone on the trail hand. Regenerate the club, hand landmarks and motion together. Old wrist anchors do not fit the revised hands.
+For the earlier [textured golfer](VIDEO-GOLFER.md), copy the original blue_R.usdc, blue.png and eyes.png into the assets folder instead of running `lead swing-mannequin`. Omit `--gloves` to keep a skin tone on the trail hand. Regenerate the club, hand landmarks and motion together. Old wrist anchors do not fit the revised hands.
 
-For separate studio inspection, put vision/swing_stage.py beside vision/video_club_render.py on an Isaac Sim machine. With the Isaac Sim Python interpreter, run `swing_stage.py Study plates --probe --size 800 --spp 20` to sample four positions per camera. Inspect an actual key using `python -m vision.swing_review Study plates Inspection.png --still 324 --views angle line`. The full studio compositor needs the entire capture schedule. The WebGL capture runs without a GPU service.
+For separate studio inspection, `lead swing-review Study plates Inspection.png --still 324 --views angle line` composites existing plates at a captured key. To make an MP4, supply the entire capture schedule from address to finish, including full-rate frames around impact. The retired studio renderer remains in `lead::video_club::render::stage::Studio` for archive checks. Passing `None` as the port prepares static USD layers without contacting Kit. A local Kit service is needed to render them. WebGL capture runs without a GPU service.
 
 ## Geometry checks
 

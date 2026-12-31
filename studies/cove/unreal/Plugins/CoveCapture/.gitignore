@@ -1,0 +1,7 @@
+# This editor plugin uses Unreal's source layout, including the Private directory.
+!Source/CoveCapture/Private/
+!Source/CoveCapture/Private/CoveCapture.cpp
+!Source/CoveCapture/Private/CoveGeometry.h
+!Source/CoveCapture/Private/CoveMaterials.h
+/Binaries/
+/Intermediate/

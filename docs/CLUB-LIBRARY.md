@@ -4,11 +4,11 @@ Use this offline check to find clips where a waggle, a passing clubhead or a sha
 
 ## Run privately
 
-Use Python 3.13 with the [vision requirements](../requirements-vision.txt), including OpenCV with FFmpeg. Supply the local gallery containing `Clips.csv` and its MP4 paths, and the companion starter annotations. Use a fresh output path. Keep the JSON with the private footage.
+Install Rust, FFmpeg and ffprobe. Supply the local gallery containing `Clips.csv` and its MP4 paths, and the companion starter annotations. Use a fresh output path. Keep the JSON with the private footage.
 
 ```sh
-python -m vision.club_library /path/to/Swings-by-Club /path/to/Range-Swings/starter.csv /path/to/audit.json
-python -m unittest discover -s tests -p test_club_library.py
+cargo run --locked --release --manifest-path rust/lead/Cargo.toml -- club-library /path/to/Swings-by-Club /path/to/Range-Swings/starter.csv /path/to/audit.json
+cargo test --locked --manifest-path rust/lead/Cargo.toml --lib video_club::library
 ```
 
 The input join uses `shot_id`. Both CSVs must supply `shot_id,event_id,starter_set,view`. The gallery supplies `golfer,club,file`. The starter table supplies `source,group_id,portrait_width,portrait_height,ball_x_px,ball_y_px,clip_impact_frame,clip_frames`. Coordinates refer to the decoded upright portrait frame, with a zero-based approximate impact index. Each starter event may appear once. Keep alternate views of the same event together in any later training split. Reserve entire source videos for future confirmation.

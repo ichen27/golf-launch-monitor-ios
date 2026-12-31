@@ -667,7 +667,7 @@ enum PortraitSolver {
   }
 }
 
-/// Read the numeric arrays written by vision.portrait_export. All training and
+/// Read the numeric arrays written by lead::portrait::export. All training and
 /// Apple inference targets use little-endian scalars. No model objects are decoded.
 private struct PortraitForest {
   enum Failure: Error { case invalidModel }

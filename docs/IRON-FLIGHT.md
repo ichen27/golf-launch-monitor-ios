@@ -14,17 +14,18 @@ The shared network and spin correction weights are unchanged. The finite-contact
 
 ## Build and replay
 
-Follow the [native app build guide](../iOS/README.md). Supply the v2 `DIMPLE_SHARED_IMPACT` export and camera packs. Generate the separate, private calibration after checking the [replay inventory](IRON-REPLAY.md).
+This describes the archived seven-iron build. Check the [replay inventory](IRON-REPLAY.md) before generating the private calibration. Use a new output file outside the source tree.
 
 ```sh
-python -m vision.iron_calibration "$REPLAY" "$MODEL_DIR/IronCalibration.json"
+cargo run --locked --manifest-path rust/lead/Cargo.toml -- \
+  iron-calibration "$REPLAY" "$MODEL_DIR/IronCalibration.json"
 npm ci --prefix course
 node course/engine/build-native.js
 node --test tests/compliant_strike.test.mjs
 bash iOS/Tools/check-horizontal.sh
 ```
 
-Set `DIMPLE_IRON_CALIBRATION` to the absolute path of this JSON in the Xcode build. This enables selection in the three primary views. Omit it to restore comparison-only behavior in the next build. Staging validates both private files and removes stale exports. Keep the profile private. Its rows summarize historical delivery and launch, without spin, identifiers or videos.
+The historical app used `DIMPLE_SHARED_IMPACT` and `DIMPLE_IRON_CALIBRATION` to select this model. [Current builds](ENVIRONMENTS.md) reject both settings. The archived Rust parser tests check integrity and cleanup outside Xcode. Keep the profile private. Its rows summarize historical delivery and launch, without spin, identifiers or videos.
 
 For a private simulator reproduction, place a JSON array at `private/iron-flight/streams.json`. Each entry needs a unique `id`, `view` of `trail` or `behind`, absolute movie path in `file`, and saved `capture` metadata. Trail also needs the original `calibration`. Behind reads the adjacent `capture.json` and copies the movie to a disposable simulator directory. Use automatic regulation seven-iron clips at 240 fps. Keep the independent reference file separate. Run `SwingScopeTests/IronMovieReplayTests` with both model settings. Archive `results.json` before repeating. The test refuses to overwrite a result and skips when no manifest is present.
 

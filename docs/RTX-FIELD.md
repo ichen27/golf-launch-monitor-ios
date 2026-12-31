@@ -15,50 +15,55 @@ The question is whether adding new NVIDIA RTX exposures improves the airborne ba
 
 ## Build and check the assets
 
-Use Python 3.13, the repository dependencies, OpenCV, OpenUSD, Node 24, FFmpeg and the [Arc Lab checkout](FAIRWAY-DIVOT.md) matching the three source hashes in level.json. Use a private working directory. Place an unmodified copy of the coupled release under PACKAGE/Release. Omit the monitor input reference.json. Retain original notices. Set PROFILES to the three original recording profiles on the Mac, built as in [camera capture](DIMPLE-CAPTURE.md). They validate the local app path and must stay off the renderer.
+Use stable Rust, OpenUSD, Node 24, FFmpeg and the [Arc Lab checkout](FAIRWAY-DIVOT.md) matching the three source hashes in level.json. Use a private working directory. Place an unmodified copy of the coupled release under PACKAGE/Release. Omit the monitor input reference.json. Retain original notices. Set PROFILES to the three original recording profiles on the Mac, built as in [camera capture](DIMPLE-CAPTURE.md). They validate the local app path and must stay off the renderer.
 
 ```sh
-python -m vision.omni_eval "$PACKAGE/Release"
+lead omni-eval "$PACKAGE/Release"
 for venue in Fairway Range Home Bay; do
   for view in behind trail lead; do
-    python -m vision.app_rtx "$PACKAGE/Release" "$PROFILES" probe --venue "$venue" --views "$view" --check-only
+    lead app-rtx "$PACKAGE/Release" "$PROFILES" probe --venue "$venue" --views "$view" --check-only
   done
 done
-python -m vision.expansion_plan "$PACKAGE/Release" "$ARC_LAB" "$PACKAGE/Variants"
-EXPANSION_PACKAGE="$PACKAGE" python -m unittest discover -s tests -p 'test_expansion*.py'
+lead expansion-plan "$PACKAGE/Release" "$ARC_LAB" "$PACKAGE/Variants"
+cargo test --locked --manifest-path rust/lead/Cargo.toml --lib venue::flight_study::expansion::
+cargo test --locked --manifest-path rust/lead/Cargo.toml --lib venue::variants::tests::
 ```
 
-Send only the private synthetic package and the render code to an authorized Isaac Sim 6.0.1 RTX host. For standalone execution copy expansion_rtx.py plus the eight modules named in [camera capture](DIMPLE-CAPTURE.md). Use the host's Isaac Sim Python. This path uses the verified release cameras and synthetic timing. The local recording checks do not supply its poses or timing.
+Send only the private synthetic package and the Rust tool to an authorized RTX host. Follow [camera capture](DIMPLE-CAPTURE.md) to run the local Kit render service. The expansion uses the verified release cameras and synthetic timing. The local recording checks do not supply its poses or timing. The commands below reproduce the historical three-view study at 960 × 540. Use [Lead Main](LEAD-MAIN.md) for new 1× Lead recordings and renders.
 
 ```sh
-./python.sh expansion_rtx.py "$PACKAGE" "$OUT/probe" --probe
+lead expansion-rtx "$PACKAGE" "$OUT/probe" --check-only --probe
+lead expansion-rtx "$PACKAGE" "$OUT/probe" --kit-port "$PORT" --probe
 ```
 
 Inspect the sparse colour probe for orientation, ball and club motion, shading, timing and barriers in each venue. Stop on an unexpected rig or viewpoint. Then run the following and preserve each DONE line's manifest hash separately from the returned directories.
 
 ```sh
-./python.sh expansion_rtx.py "$PACKAGE" "$OUT/batch"
+lead expansion-rtx "$PACKAGE" "$OUT/batch" --kit-port "$PORT"
 ```
 
-## Fit and replay locally
+Use `--prepare` in place of `--kit-port "$PORT"` to stage the composed layers and requests. After rendering every request, supply a new output directory and `--from BATCH` to validate and integrate those frames. Automated tests check the local protocol with a test server, OpenUSD composition against the four original venues, and the archived captures and metrics. The Rust acquisition path still needs a live Kit comparison on RTX hardware.
 
-Copy the checked batch into STUDY/batch. Use the [Swift bridge and baseline](LOW-LIGHT-3D.md) built from the specified source. Set MARKERS to the unlabelled video roster and VISIT to its archived recording root. Set FAIRWAY, RANGE, HOME_SHA and BAY to the four independently recorded manifest digests. Only load model weights you trust. Use fresh output directories.
+## Check the archived field panels locally
+
+Build the [Rust CLI](RUST-IMPACT.md). Set MARKERS to the unlabelled video roster, VISIT to the archived recording root and STUDY to the experiment containing both frozen panels. Use a fresh WORK directory. The scorer checks the digest of each prediction file before opening the monitor reference. Detector fitting and prediction remain retired.
 
 ```sh
-python -m vision.flight_field inventory "$MARKERS" 2026-12-20 "$STUDY/Field/inventory.jsonl"
-python -m vision.expansion_fit "$PACKAGE/Release" "$BRIDGE" "$STUDY/Field/inventory.jsonl" "$STUDY/Model" \
-  --plan "$PACKAGE/Variants/plan.json" --replay \
-  --render "$STUDY/batch/Fairway" "$FAIRWAY" --render "$STUDY/batch/Range" "$RANGE" \
-  --render "$STUDY/batch/Home" "$HOME_SHA" --render "$STUDY/batch/Bay" "$BAY"
+lead flight-field inventory "$MARKERS" 2026-12-20 "$WORK/inventory.jsonl"
 for arm in v2-paired expanded; do
-  weights="$BASELINE"
-  if [ "$arm" = expanded ]; then weights="$STUDY/Model"; fi
-  output="$STUDY/Field/$arm"
-  python -m vision.flight_field predict "$VISIT" "$MARKERS" "$weights" "$BRIDGE" "$output"
-  python -m vision.flight_field score "$VISIT/Shot-matches.csv" "$output" --centers "$VISIT/Analysis/centers.csv"
+  lead flight-field score "$VISIT/Shot-matches.csv" "$STUDY/Field/$arm" \
+    --centers "$VISIT/Analysis/centers.csv" --out "$WORK/$arm"
 done
-python -m vision.flight_bearings "$STUDY/Field/v2-paired" "$VISIT/Analysis/centers.csv" "$BRIDGE" "$VISIT/Shot-matches.csv" "$STUDY/Field/bearings"
-python -m vision.expansion_report "$STUDY" "$BASELINE" "$STUDY/Report"
+lead expansion-report "$STUDY" "$STUDY/Baseline" "$WORK/report"
 ```
 
-Open Report/index.html alongside its frames directory. The separate bearings diagnostic replaces camera detections with reviewed pixel centres, omits diameters and supplies uniform weight. It tests the geometry conditional on those inputs. It is excluded from both model results. Keep private images, reports, weights, per-shot references and identifiers outside source control.
+Open the private `report/index.html` next to its `frames` directory. This export requires the original `Scene/Variants`, `Scene/Release`, `batch`, `Field` and `Model` directories. It checks the plan and every capture receipt against the archived experiment before writing 1,296 stills. The common panel contains only attempts resolved in both arms. Totals retain the failed and tentative reads. The 20 attempts without usable recordings remain separate.
+
+The separate bearings diagnostic requires the **exact Swift executable** recorded in the original panel's freeze.json. A new build of the same source can have a different digest. Preserve the original receipt. If the binary is unavailable, inspect the saved diagnostic instead.
+
+```sh
+lead flight-bearings "$STUDY/Field/v2-paired" "$VISIT/Analysis/centers.csv" \
+  "$BRIDGE" "$VISIT/Shot-matches.csv" "$WORK/bearings"
+```
+
+This diagnostic replaces detections with reviewed pixel centres, omits diameters and supplies uniform weight. It tests the geometry conditional on those inputs. It is excluded from both model results. Keep private images, reports, weights, per-shot references and identifiers outside source control.

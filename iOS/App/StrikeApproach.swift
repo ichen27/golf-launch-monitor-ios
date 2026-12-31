@@ -2,7 +2,7 @@ import Foundation
 
 /// Image-plane cues for the 58° rightward Strike model. The trajectory mixes
 /// height, perspective and path. No single feature measures angle of attack,
-/// face rotation or vertical contact. Keep aligned with vision/strike_approach.py.
+/// face rotation or vertical contact. Keep aligned with rust/vision/src/strike/approach.rs.
 enum StrikeApproach {
   private static func line(_ x: [Double], _ y: [Double]) -> (slope: Double, intercept: Double) {
     let a = x.reduce(0, +) / Double(x.count)

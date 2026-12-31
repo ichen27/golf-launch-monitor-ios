@@ -57,8 +57,8 @@ pub(super) fn reference(file: &Path) -> Result<Vec<V>, String> {
 
 #[derive(Clone, Copy)]
 pub(super) struct Bounds {
-    lo: V,
-    hi: V,
+    pub(super) lo: V,
+    pub(super) hi: V,
 }
 impl Bounds {
     fn of(points: &[V]) -> Self {
@@ -70,8 +70,8 @@ impl Bounds {
         }
         Self { lo, hi }
     }
-    fn near(self, center: V) -> bool {
-        center.cmpge(self.lo - R).all() && center.cmple(self.hi + R).all()
+    fn near(self, center: V, radius: f64) -> bool {
+        center.cmpge(self.lo - radius).all() && center.cmple(self.hi + radius).all()
     }
     pub(super) fn swept(self, a: V, b: V) -> bool {
         (a.max(b) + R).cmpgt(self.lo).all() && (a.min(b) - R).cmplt(self.hi).all()
@@ -180,13 +180,13 @@ impl Mesh {
         })
     }
 
-    fn neighbors(&self, center: V) -> Result<Vec<&Triangle>, String> {
+    fn neighbors(&self, center: V, radius: f64) -> Result<Vec<&Triangle>, String> {
         Ok(self
             .triangles
             .as_ref()
             .ok_or_else(|| format!("unsupported contact topology for {}", self.name))?
             .iter()
-            .filter(|tri| tri.bounds.near(center))
+            .filter(|tri| tri.bounds.near(center, radius))
             .collect())
     }
 }
@@ -264,22 +264,25 @@ impl Room {
     // The reviewed shots move less than one radius in 1/16 of a frame.
     // Refine inside that bracket against nearby mesh faces only.
     pub(super) fn first_hit<'a>(&'a self, path: &[V]) -> Result<(f64, &'a Mesh), String> {
-        if path.len() != 49 || path.windows(2).any(|p| p[0].distance(p[1]) >= 16. * R) {
+        self.hit_radius(path, R)
+    }
+    fn hit_radius<'a>(&'a self, path: &[V], radius: f64) -> Result<(f64, &'a Mesh), String> {
+        if path.len() != 49 || path.windows(2).any(|p| p[0].distance(p[1]) >= 16. * radius) {
             return Err("missing or undersampled indoor flight".into());
         }
         for k in 1..=48 * 16 {
             let t = IMPACT as f64 + k as f64 / 16.;
             let pos = at(path, t);
             let mut earliest: Option<(f64, &Mesh)> = None;
-            for m in self.objects.iter().filter(|m| m.bounds.near(pos)) {
-                let near = m.neighbors(pos)?;
-                if distance(pos, &near) > R {
+            for m in self.objects.iter().filter(|m| m.bounds.near(pos, radius)) {
+                let near = m.neighbors(pos, radius)?;
+                if distance(pos, &near) > radius {
                     continue;
                 }
                 let (mut a, mut b) = (t - 1. / 16., t);
                 for _ in 0..16 {
                     let mid = (a + b) * 0.5;
-                    if distance(at(path, mid), &near) <= R {
+                    if distance(at(path, mid), &near) <= radius {
                         b = mid;
                     } else {
                         a = mid;
@@ -298,11 +301,14 @@ impl Room {
     }
 
     pub(super) fn wall(&self, path: &[V]) -> Result<(f64, V), String> {
-        let (tick, mesh) = self.first_hit(path)?;
+        self.wall_radius(path, R)
+    }
+    pub(super) fn wall_radius(&self, path: &[V], radius: f64) -> Result<(f64, V), String> {
+        let (tick, mesh) = self.hit_radius(path, radius)?;
         if self.surface.barrier == "Padded_practice_wall" {
             let center = V::from_array(HOME_WALL_CENTER);
             let half = V::from_array(HOME_WALL_SIZE) * 0.5;
-            let front = center.x - half.x - R;
+            let front = center.x - half.x - radius;
             if path[0].x >= front || at(path, tick).x <= front {
                 return Err("practice wall must intercept the ball before furniture".into());
             }
@@ -316,7 +322,7 @@ impl Room {
                 }
             }
             let offset = (at(path, b) - center).abs();
-            if offset.y > half.y - R || offset.z > half.z - R {
+            if offset.y > half.y - radius || offset.z > half.z - radius {
                 return Err("shot misses the padded panel".into());
             }
             Ok((b, -V::X))
@@ -327,7 +333,7 @@ impl Room {
             // The screen bows. Evaluate the outward local distance gradient
             // at the sphere centre using the same faces for both probes.
             let center = at(path, tick);
-            let near = mesh.neighbors(center)?;
+            let near = mesh.neighbors(center, radius)?;
             let normal = V::from_array([V::X, V::Y, V::Z].map(|axis| {
                 distance(center + axis * 1e-6, &near) - distance(center - axis * 1e-6, &near)
             }));

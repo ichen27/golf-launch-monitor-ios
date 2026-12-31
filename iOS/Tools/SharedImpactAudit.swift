@@ -4,7 +4,7 @@ enum Assets {
   static func file(_ name: String) -> URL { URL(fileURLWithPath: "/dev/null") }
 }
 
-/// Receives measurements only. Labels, scores, and scene metadata stay in Python.
+/// Receives measurements only. The Rust caller keeps labels, scores and scene metadata.
 @main enum SharedImpactAudit {
   struct Input: Decodable {
     let view: SharedImpact.View

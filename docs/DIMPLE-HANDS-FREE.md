@@ -30,7 +30,7 @@ The private Matilda pack has 39 club names, 12 status prompts including `state.l
 
 ## Developer checks
 
-Run `python iOS/Tools/voice_pack.py` to print the filename stems and scripts. To check an existing private voice directory with FFmpeg installed, run `python iOS/Tools/voice_pack.py "$DIMPLE_VOICE_DIR"`. Pass `DIMPLE_VOICE_DIR="/absolute/path/to/clips"` to the regular SwingScope Xcode build. The staging phase copies MP3s only and removes stale audio on builds without the option. Keep private audio and synthesis credentials outside source control.
+Run `cargo run --locked --manifest-path rust/ios-tools/Cargo.toml -- voice-pack` to print the filename stems and scripts. To check an existing private voice directory with FFmpeg installed, run `cargo run --locked --manifest-path rust/ios-tools/Cargo.toml -- voice-pack "$DIMPLE_VOICE_DIR"`. Pass `DIMPLE_VOICE_DIR="/absolute/path/to/clips"` to the regular SwingScope Xcode build. The staging phase copies MP3s only and removes stale audio on builds without the option. Keep private audio and synthesis credentials outside source control.
 
 Run the SwingScope unit suites `HandsFreeTests`, `ClubScannerTests`, `ClubCommandsTests`, `StrikeCaptureTests` and `StrikeGameTests`. Run `RecorderTests/testHandsFreeOptionsFollowCameraChanges` on an iPhone simulator. For game event routing, run `node --test course/session.test.js`.
 

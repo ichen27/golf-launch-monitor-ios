@@ -32,16 +32,16 @@ The gallery shows the kit under the [game lighting](../../Unity/README.md#shared
 
 1. Search the gallery before adding another variant. Keep editable sources, Unity `.meta` files and notices together. Save hand-edited variants outside `Generated` before rebuilding the kit.
 2. Edit [catalog.json](catalog.json). For a prefab, use the exact prefab name and the filename of its editor builder without the extension. Assign the prefab in the Coastal Library and add [two isolated captures](../../docs/TOUR-RANGE.md#coastal-kit) in `views`. Keep earlier comparison frames under `views/previous`. For a project component, list its source and related files relative to `Unity/Assets`, plus two in-game views relative to `examples`. Add an optional `previous` pair in matching order for a comparison. Explain how to reuse the piece and any constraints.
-3. From the repository or extracted project root, run these commands with Python 3.13.
+3. From the repository or extracted project root, run these commands with stable Rust and Cargo.
 
 ```sh
-python3 examples/kit/pack.py --update
-python3 examples/kit/pack.py --check
-python3 -m unittest discover -s tests -p 'test_kit_catalog.py'
-python3 examples/kit/pack.py --json > SwingScope-assets.json
-python3 examples/kit/pack.py > Coastal-Kit.html
+cargo run --locked --manifest-path rust/course/Cargo.toml --bin kit -- --update
+cargo run --locked --manifest-path rust/course/Cargo.toml --bin kit -- --check
+cargo test --locked --manifest-path rust/course/Cargo.toml --bin kit
+cargo run --locked --manifest-path rust/course/Cargo.toml --bin kit -- --json > SwingScope-assets.json
+cargo run --locked --manifest-path rust/course/Cargo.toml --bin kit -- > Coastal-Kit.html
 ```
 
-4. Open `examples/kit/index.html` locally or use the packed HTML. Inspect changed views and test search. Commit [catalog.js](catalog.js) with the edited records, captures and sources. To distribute a gallery tied to a particular version, start from its clean, pushed checkout and run `python3 examples/kit/pack.py --source-ref "$(git rev-parse HEAD)" > Coastal-Kit.html`. Before a prefab release, update the download version in the gallery and documentation. Validate the exported Unity package in an empty project and publish matching downloads.
+4. Open `examples/kit/index.html` locally or use the packed HTML. Inspect changed views and test search. Commit [catalog.js](catalog.js) with the edited records, captures and sources. To distribute a gallery tied to a particular version, start from its clean, pushed checkout and run `cargo run --locked --manifest-path rust/course/Cargo.toml --bin kit -- --source-ref "$(git rev-parse HEAD)" > Coastal-Kit.html`. Before a prefab release, update the download version in the gallery and documentation. Validate the exported Unity package in an empty project and publish matching downloads.
 
 The index records the primary Unity GUID and a revision derived from the listed sources, metadata and serialized kit dependencies. The test suite checks registered files, previews, prefab coverage, shared Links renderer coverage and stale indexes. New systems outside those paths need explicit registration. Review visual accuracy whenever the artwork changes.

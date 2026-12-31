@@ -51,7 +51,7 @@ node course/engine/evaluate.js private/later-session.json
 node course/engine/calibrate.js private/history.csv 2026-12-14 private/later-session.json
 ~~~
 
-The first command reads a TrackMan `VIRTUAL_RANGE` JSON export containing `strokes` with measurement IDs. The second also needs Python 3 for standard-library CSV parsing. Both print aggregates to standard output. Keep exports, reports and fitted values private. No fitting or file writes occur in the evaluation command.
+The first command reads a TrackMan `VIRTUAL_RANGE` JSON export containing `strokes` with measurement IDs. The second invokes the Rust `lead calibration-csv` reader and uses Cargo when a prebuilt binary is unavailable. Both print aggregates to standard output. Keep exports, reports and fitted values private. No fitting or file writes occur in the evaluation command.
 
 The [evaluation adapter](../course/engine/evaluate.js) reads right-handed unflagged measurements. It converts speeds from m/s to mph and strike coordinates from metres to mm. See [the strike convention](PHYSICS-BUILD-PLAN.md#score-a-private-development-session). TrackMan supplies local face orientation. `centerFromLocal` undoes curvature before the engine applies it at impact. Verify offset signs with marked contacts on each setup.
 

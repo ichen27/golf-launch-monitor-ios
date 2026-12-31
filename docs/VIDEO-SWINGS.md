@@ -14,26 +14,25 @@ A single ordinary video cannot establish the true 3D path. Each angle is a separ
 
 ### Apply the motion to a compatible mesh
 
-From the repository root, in a Python 3.13 environment with the project requirements, install the optional OpenUSD bindings. Supply new output paths.
+From the repository root, install stable Rust, FFmpeg with ffprobe, and the OpenUSD `usdcat` command. Supply new output paths.
 
 ```sh
-python -m pip install -r requirements.txt usd-core==26.11
-python -m vision.video_swing_bind character.usdc motions/G0995.usdc address.usdc
-python -m unittest discover -s tests -p 'test_video_swing*.py'
+cargo install --locked --path rust/lead
+lead video-swing-bind character.usdc motions/G0995.usdc address.usdc
+cargo test --locked --manifest-path rust/lead/Cargo.toml --lib video_club::
 ```
 
 The target must be skinned with one skeleton under a SkelRoot, in Y-up metres. Match the export's hierarchy, joint paths, order, unrotated T-pose axes and bone directions. Bind and rest transforms must agree. The overlay references the model by relative path, copies the local rotations and uses target offsets. It scales pelvis translation by the ratio of leg lengths. Keep the character file and its dependencies in place. Arbitrary characters, including rigs with extra bones or a different rest pose, need a separate retargeting pass. Recheck foot plants and wrist separation after changing proportions. The exports contain no articulated fingers, club, ball or collision event.
 
 ## Rebuild from an authorised archive
 
-Keep the source, labels, observations and exports outside Git. Python 3.12 was used for local tracking with MediaPipe 1.4.0, OpenCV 5.1 and NumPy 2.5.5 in a separate environment. The two Pose Landmarker task files are [Full](https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/1/pose_landmarker_full.task) and [Heavy](https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_heavy/float16/1/pose_landmarker_heavy.task). The library fit uses the Python 3.13 setup above.
+Keep the source, labels, observations and exports outside Git. Tracking uses the native MediaPipe Tasks 1.4.0 C library. Set `LEAD_MEDIAPIPE_LIB` to the shared library and `LEAD_SWSCALE_LIB` to the matching FFmpeg libswscale 10.1.102 for the original YUV conversion. The two Pose Landmarker task files are [Full](https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/1/pose_landmarker_full.task) and [Heavy](https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_heavy/float16/1/pose_landmarker_heavy.task). On four archived takes the native tracker preserved presence at all 253 sampled keys. One take had late tracking drift with a maximum world landmark difference of 0.1885 m. Keep the archived observations for exact historical comparisons.
 
 ```sh
-# Point POSE at the tracking environment's Python interpreter.
-"$POSE" -m vision.video_swing_pose "$SOURCE" "$OBS" full.task golfdb --annotations "$LABELS/golfdb.csv" --heavy heavy.task
-"$POSE" -m vision.video_swing_pose "$SOURCE" "$OBS" full.task hd --annotations "$LABELS/hd.csv"
-"$POSE" -m vision.video_swing_pose "$SOURCE" "$OBS" full.task comparison --annotations "$LABELS/comparisons.csv"
-python -m vision.video_swing_library "$SOURCE" "$LABELS" "$OBS" "$EXPORT"
+lead video-swing-pose "$SOURCE" "$OBS" full.task golfdb --annotations "$LABELS/golfdb.csv" --heavy heavy.task
+lead video-swing-pose "$SOURCE" "$OBS" full.task hd --annotations "$LABELS/hd.csv"
+lead video-swing-pose "$SOURCE" "$OBS" full.task comparison --annotations "$LABELS/comparisons.csv"
+lead video-swing-library "$SOURCE" "$LABELS" "$OBS" "$EXPORT"
 ```
 
 - `SOURCE` contains `Golf-Swings-HD/Index.csv` and `GolfDB-Swings-160px/Index.csv`, each with paths relative to its own folder. Keep the original index and annotation row order. The HD comparison films are split into annotated player windows. The chapter compilation is excluded.

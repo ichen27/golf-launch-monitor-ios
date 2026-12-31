@@ -1,42 +1,21 @@
 # Standard Trail launch refit
 
-The [fixed-track candidate](../vision/trail_geometry.py) estimates initial ball velocity from the same timestamped detections as a successful native Trail launch. It runs offline on regulation-ball recordings with two-marker calibration and no radial distortion. The app, optical spin, club estimates and gameplay remain unchanged.
+The [fixed-track candidate](../rust/lead/src/venue/camera_study/geometry.rs) estimates initial ball velocity from the same timestamped detections as a successful native Trail launch. It runs offline on regulation-ball recordings with two-marker calibration and no radial distortion. The app, optical spin, club estimates and gameplay remain unchanged.
 
 ## Why refit
 
 The primary [native solver](../iOS/Core/Launch.swift) models gravity and drag along the initial velocity. Its alternative fit for blurred driver tracks already approximates lift. During the first few metres of flight, lift can make the ball rise above a gravity-only model. A trajectory fit can explain that rise with excess launch angle and a change in inferred depth.
 
-This candidate evaluates [aerodynamic acceleration](../flight.py) once at the native velocity, using the speed-dependent lift and drag coefficients from the native centers-only fit. It assumes zero axis tilt and no wind. It never consumes a spin estimate. With acceleration held fixed over the short flight, it fits three velocity components and impact time by robust least squares against center positions and apparent diameters. Each native timestamp already includes its sensor row correction.
+This candidate evaluates [aerodynamic acceleration](../rust/lead/src/launch.rs) once at the native velocity, using the speed-dependent lift and drag coefficients from the native centers-only fit. It assumes zero axis tilt and no wind. It never consumes a spin estimate. With acceleration held fixed over the short flight, it fits three velocity components and impact time by robust least squares against center positions and apparent diameters. Each native timestamp already includes its sensor row correction.
 
 The candidate requires at least five points spanning 15–90 ms. It keeps the original result for unsupported setups, timing gaps, invalid diameters, solver failure, excessive reprojection residual or a change above 6 mph or 3° per angle. It cannot create a new reading on a missed strike or whiff.
 
 ## Reproduce
 
-Use the Python development environment after running the [paired native replay](PAIRED-CAMERAS.md). Pass the saved Trail result and the same eight setup fields supplied to the native runner. The example writes to a fresh directory and links unchanged views to preserve the complete scoring roster.
+The signed launch check uses the two-marker pose, saved row timestamps and fixed-track residuals. Render pose, spin and club estimates are excluded. See the [combined camera check](CAMERA-ACCURACY.md#reproduce-privately) for the original private panels.
 
 ```sh
-python - "$OUT" <<'PY'
-import json
-import sys
-from pathlib import Path
-from vision.trail_geometry import apply
-
-root = Path(sys.argv[1]).resolve()
-dest = root / "trail-refit"
-dest.mkdir()
-for i in range(550):
-    trial = f"{i:03d}"
-    for view in ("Behind", "Lead"):
-        name = f"{trial}-{view}.json"
-        (dest / name).symlink_to(root / "results" / name)
-    name = trial + "-Trail.json"
-    raw = json.loads((root / "results" / name).read_bytes())
-    meta = json.loads((root / "render" / "data" / trial / "Trail.json").read_bytes())
-    setup = {k: meta[k] for k in ("up", "focal", "height", "tee", "k1", "readout", "ball", "target")}
-    (dest / name).write_text(json.dumps(apply(raw, setup), allow_nan=False))
-PY
-python -m vision.measurement_replay "$OUT/render" "$OUT/trail-refit" "$OUT/trail-score" --run trail-refit
-python -m unittest tests.test_trail_geometry
+cargo test --locked --manifest-path rust/lead/Cargo.toml --lib venue::camera_study::geometry
 ```
 
 ## Paired development results

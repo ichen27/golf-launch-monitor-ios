@@ -65,7 +65,7 @@ fn request(port: u16, route: &str, data: Option<&Value>) -> Result<Value> {
         .map_err(|e| format!("invalid Kit response to {route}: {e}"))
 }
 
-pub(super) struct Service {
+pub(crate) struct Service {
     port: u16,
     route: String,
 }

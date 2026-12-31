@@ -2,47 +2,14 @@
 
 > **Deprecated for model use.** The historical environments, model exports and commands below are archived. Use the [current model sources and build instructions](ENVIRONMENTS.md).
 
-[vision/omni_phone.py](../vision/omni_phone.py) combines separately rendered poses into one RGB frame. It approximates a phone camera. The optical response, scan timing and noise still need independent measurements. This module does no fitting or training.
+[The Rust camera](../rust/lead/src/venue/omni_stage/phone.rs) combines separately rendered poses into one RGB frame. It approximates a phone camera. The optical response, scan timing and noise still need independent measurements. This module does no fitting or training.
 
 ## Quickstart
 
-Install the repository vision requirements. The optional codec pass requires ffmpeg with libx264. Run from the repository root.
+Use the Rust study camera with FFmpeg and FFprobe on `PATH`. The tests exercise an opaque PNG input, rolling shutter along either sensor axis, inverse distortion, image response and a blind H.264 movie. No source videos are needed.
 
-```python
-from dataclasses import asdict
-
-import numpy as np
-
-from vision.omni_phone import PhoneCamera, PhoneProfile, h264_roundtrip
-
-profile = PhoneProfile(
-    width=960, height=540, focal_px=677.2727, exposure_s=0.000999, iso=3432, samples=8
-)
-camera = PhoneCamera(profile, seed=17012)
-manifest = dict(
-    parameters=asdict(profile),
-    sources=profile.sources(),
-    seed=17012,
-    offsets_s=camera.offsets.tolist(),
-)
-
-
-def render(t):
-    # Stand-in for a fresh, sharp scene render at time t in seconds.
-    rgb = np.full((540, 960, 3), 50, dtype=np.uint8)
-    x = round(240 + 15000 * t)
-    rgb[210:310, x : x + 20] = 240
-    return rgb
-
-
-frames = np.stack(
-    [
-        camera.frame(render(i / profile.fps + dt) for dt in camera.offsets)
-        for i in range(4)
-    ]
-)
-decoded = h264_roundtrip(frames, fps=profile.fps, crf=18)
-assert decoded.shape == (4, 540, 960, 3)
+```sh
+cargo test --manifest-path rust/lead/Cargo.toml --locked --release --lib venue::omni_stage::phone::
 ```
 
 Use a sharp pinhole camera, matching field of view and centered principal point. Disable renderer blur, lens distortion and rolling shutter to avoid applying them twice. Inputs are top-down, gamma-encoded RGB uint8. Supply actual simulation times in seconds. Process in frame order with a single seeded camera. Supply an existing clip's frame timestamps instead of nominal cadence when emulating its gaps. The codec helper handles short clips in memory at constant frame rate and returns pixels only. Keep the original timestamps separately.
@@ -67,19 +34,19 @@ For an empirical profile, pass only development metadata to `PhoneProfile.from_o
 
 Use `camera.map_points(xy)` on ideal pixel centers at each sharp timestamp. It applies the same normalized radial model as the image warp. Coordinates are zero based, with the top-left pixel center at (0, 0). Pixels beyond the sharp raster use replicated edges. Exclude unsupported edges from scoring. Transform contour points before computing boxes.
 
-The [shutter schedule](../vision/omni_exposure.py) gives the offset of each time bin from frame center. The camera applies lens remapping and optical blur in approximate linear light before accumulating each sensor row or column over its own exposure. For moving labels, keep per-offset geometry and the corresponding `camera.weights` along the scan axis. A single remapped point cannot encode a streak, occlusion or rolling-shutter displacement. Eight samples are a preview setting. Compare against 16 or 32 samples to check integration error near impact.
+The [shutter schedule](../rust/lead/src/local.rs) gives the offset of each time bin from frame center. The camera applies lens remapping and optical blur in approximate linear light before accumulating each sensor row or column over its own exposure. For moving labels, keep per-offset geometry and the corresponding row or column weights along the scan axis. A single remapped point cannot encode a streak, occlusion or rolling-shutter displacement. Eight samples are a preview setting. Compare against 16 or 32 samples to check integration error near impact.
 
-Run `python -m unittest discover -s tests -p test_omni_phone.py -v` for projection, rolling-shutter direction, optical response, seeded noise, profile provenance and codec checks.
+The `phone` tests also check deterministic noise and rejection of incomplete image groups.
 
 ## Process a folder of sharp PNGs
 
-Use the vision environment with OpenCV, ffmpeg and ffprobe. Run the following from the repository root with a fresh output folder.
+Install Rust, FFmpeg and FFprobe. Run the following from the repository root with a fresh output folder.
 
 ```sh
-python -m vision.omni_phone private/sharp private/phone --frames 16 --crf 18
+cargo run --locked --manifest-path rust/lead/Cargo.toml -- omni-phone private/sharp private/phone --frames 16 --crf 18
 ```
 
-The input folder contains `plan.json` with a `phone` object from `asdict(profile)`, `camera.width`, `camera.height` and an integer `scene.seed`. Match the pinhole focal length to `phone.focal_px`. The pilot requires 960 × 540 at 240 fps. Render exactly one 8-bit opaque PNG per combination of output frame and sample, in the order specified by `camera.offsets`. For the default 16 frames and eight samples, filenames run from `sharp-000-00.png` through `sharp-015-07.png`. Missing or extra sharp PNGs fail validation.
+The input folder contains `plan.json` with a `phone` object serialized from `phone::Profile`, `camera.width`, `camera.height` and an integer `scene.seed`. Match the pinhole focal length to `phone.focal_px`. The pilot requires 960 × 540 at 240 fps. Render exactly one 8-bit opaque PNG per combination of output frame and sample, in the order specified by the camera’s shutter offsets. For the default 16 frames and eight samples, filenames run from `sharp-000-00.png` through `sharp-015-07.png`. Missing or extra sharp PNGs fail validation.
 
 - `blind.mp4` contains one H.264 High stream at 240 fps, 4:2:0 with no B frames or audio.
 - `decoded.npy` contains the MP4's decoded RGB uint8 pixels with shape (16, 540, 960, 3) by default.

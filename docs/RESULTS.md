@@ -44,7 +44,7 @@ The [marker experiment](../examples/motion/markers.json) uses a separate seven-f
 | 34 dots, 4–5 mm | 20 | 18 |
 | 34 dots, 1–2 mm | 0 | 0 |
 
-Only aggregate counts survived the earlier exploratory comparison. The rerun reconstructs the layouts with [a saved generator](../vision/markers.py). The exact source of the difference is unresolved. The ranking of 24 versus 34 large dots reversed. The runs share deliveries, so pooling them would inflate sample size. Treat both patterns as candidates for testing on real balls.
+Only aggregate counts survived the earlier exploratory comparison. The rerun reconstructs the layouts with [a saved generator](../rust/vision/src/motion/study.rs). The exact source of the difference is unresolved. The ranking of 24 versus 34 large dots reversed. The runs share deliveries, so pooling them would inflate sample size. Treat both patterns as candidates for testing on real balls.
 
 **Automatic spin.** In the separate [fallback analysis](../examples/analytics/fallback.json), 68 of 70 optical readings met both limits. None of the remaining 20 estimated readings met both. Their mean absolute errors were 845 rpm and 7.44°. The fallback receives harder cases and used historical launch data. This exploratory analysis predates the app's range checks. Ten stationary controls produced no readings. Keep estimates labeled and avoid relying on estimated curvature.
 
@@ -54,8 +54,7 @@ Re-score the saved full-frame trials without the detector. The reference labels 
 mkdir -p private
 for split in confirm stress
 do
-  base="examples/analytics/trials/motion-$split"
-  python -m vision.motion_score "$base-labels.json" "$base-predictions.json" "private/$split.json"
+  cargo run --locked --manifest-path rust/lead/Cargo.toml -- motion-score --published "$split" "private/$split.json"
 done
 ```
 
@@ -83,7 +82,7 @@ The paired model estimates a regulation shot from a foam launch. Doubling the ty
 | [Native tests](../iOS/Tests/FlightTests.swift) | Launch, motion, storage, spin routing, video replays and flight parity. Model-dependent assertions run when local weights are present. |
 | [UI tests](../iOS/UITests/RecorderTests.swift) | Align, replay, inspect frames, switch balls, view flight, save and reopen shots. |
 
-Run these commands from the repository root in the [project environment](../README.md). For full coverage install the [vision dependencies](../requirements-vision.txt), use a working OpenGL context and install Node.js. Run the native suites separately with the [Xcode instructions](../iOS/README.md).
+Run these commands from the repository root in the [project environment](../README.md). Install Rust and Node.js. Additional rendering and model checks require macOS OpenGL and native LibTorch. Run the native suites separately with the [Xcode instructions](../iOS/README.md).
 
 ```sh
 bash ci/run.sh

@@ -15,12 +15,14 @@ Controls appear in the regulation ball settings for a live camera when private a
 
 ## Local build and replay
 
-Use macOS, Xcode, Python 3.13, the [iOS setup](../iOS/README.md) and the vision environment. The source tree excludes model files, calibrated coefficients and camera data. Supply authorized frozen checkpoints for both stations, the private club model, the standard detector and spin assets and a separately calibrated control profile. For the Core ML conversion, the tested exporter used coremltools 9.0 and protobuf 5.29.5. Build the spin forest using only dates earlier than the evaluation and any predefined exclusions. For example, from the repository root with a fresh output directory:
+Use macOS, Xcode, stable Rust, LibTorch 2.10, the [iOS setup](../iOS/README.md) and the vision environment. The source tree excludes model files, calibrated coefficients and camera data. Supply authorized frozen checkpoints for both stations, the private club model, the standard detector and spin assets and a separately calibrated control profile. The [archival exporter](../rust/vision/src/coreml/camera.rs) verifies both frozen pairs and uses native Core ML. To reproduce the dated study, stage the four verified files in a fresh private study directory. Build the spin forest using only dates earlier than the evaluation and any predefined exclusions. For example, from the repository root with a fresh output directory:
 
 ```sh
-python -m vision.ios_dual private/paired private/study
-python -m vision.export_study_spin private/history.csv 2026-12-14 private/study/StudySpin.json
-python iOS/Tools/export_study_flight.py private/air-study/summary.json private/study/StudyFlight.json
+cargo test --locked --manifest-path rust/vision/Cargo.toml --lib camera_station_and_immutable_pair
+cargo run --locked --release --manifest-path rust/lead/Cargo.toml -- \
+  export-study-spin private/history.csv 2026-12-14 private/study/StudySpin.json
+cargo run --locked --manifest-path rust/ios-tools/Cargo.toml -- \
+  export-study-flight private/air-study/summary.json private/study/StudyFlight.json
 bash iOS/Tools/build-study-replay.sh
 R=private/study-replay
 mkdir -p "$R/Fixtures" "$R/Experimental"

@@ -4,9 +4,9 @@
 
 **A shared network by itself enables comparisons.** The [seven-iron build](IRON-FLIGHT.md) also uses a private calibration profile to enable guarded flight selection. This section describes the base network. This version learns from numerical simulations. It reproduces nine predictions in Swift, but it has yet to demonstrate reliable spin across the cameras. In the simulated Close Trail replay, the camera calibration met both spin tolerances on 164 of 288 strikes. The confidence-aware model passed 116 and the previous model passed 52.
 
-## Try it on a new shot
+## Historical app behavior
 
-Use the regular [Dimple build](../iOS/README.md#unity-graphics-in-swingscope) with the appropriate camera models. Set the user-defined Xcode build setting `DIMPLE_SHARED_IMPACT` to the absolute path of the trained `SharedImpact.json`. Use a private export folder outside Fixtures. The build checks the shapes, weights and network fingerprint, stages that one file, and removes it on the next build without the setting.
+The archived app used the Xcode setting `DIMPLE_SHARED_IMPACT` to load a private `SharedImpact.json`. Current builds reject that setting. The [offline Rust checks](../rust/ios-tools/README.md) validate shapes, weights and the model fingerprint in an isolated test folder.
 
 Capture a regulation shot with a supported club. Open the saved shot's **Impact** or **Data** tab and expand **Compare impact estimates**. The first value is the saved camera reading. The second is the model's estimate. The seven-iron build labels selected results **Used for flight**. Inferred club fields and the optical check remain available for review but cannot influence the independent estimate. An unscored launch can have an estimate for comparison. It stays unscored.
 
@@ -35,13 +35,13 @@ A **confidence weight** describes how much to preserve one camera measurement on
 * Standard Trail retains the predicted absolute errors for speed, path and attack separately. A pre/post-impact mismatch lowers confidence in the affected contact axis.
 * Lead and Close Trail use the spread of plausible launch fits. Lead also uses edge fit, normal consistency and image support. Close Trail checks the club silhouette before and after impact. Its initial face and loft weights exceed its speed weight.
 
-The [camera profiles](../vision/shared_confidence.py) match the Swift defaults. Where the detector predicts an absolute error `e`, its weight starts at `1 / (1 + (e / h)²)`. The half-weight scale `h` uses the same units as that field. The track quality multiplies this weight. Unknown quality leaves the initial weight unchanged. Projected edges get a further factor of 0.65. Missing readings and estimates derived from other values supply no independent evidence. Optical spin never enters the network.
+The [camera profiles](../rust/ios-tools/src/shared/measurements.rs) match the Swift defaults. Where the detector predicts an absolute error `e`, its weight starts at `1 / (1 + (e / h)²)`. The half-weight scale `h` uses the same units as that field. The track quality multiplies this weight. Unknown quality leaves the initial weight unchanged. Projected edges get a further factor of 0.65. Missing readings and estimates derived from other values supply no independent evidence. Optical spin never enters the network.
 
 The model sees ten weights in the same order as the ten measurements. Unknown weights use −1. The model also receives the original availability flags. A club field with weight 0.9 takes 10% of the network’s proposed change. A weight of 1 preserves the reading exactly. Missing fields use the full prediction. The same rule operates during training, before contact physics and spin correction. Launch weights inform these estimates while the measured ball launch remains fixed. Version 1 exports still run with their original behavior and ignore confidence.
 
 ## Model and safety checks
 
-1. The [Swift predictor](../iOS/Core/SharedImpact.swift) and [Python predictor](../vision/shared_impact.py) encode ten values, ten presence bits, ten error scales, ten projection flags, four camera flags and thirteen club flags. Version 2 appends ten confidence weights. Inputs outside the supported ranges are masked. Missing launch or an unsupported camera and club combination prevents prediction.
+1. The [Swift predictor](../iOS/Core/SharedImpact.swift) and [Rust predictor](../rust/ios-tools/src/shared.rs) encode ten values, ten presence bits, ten error scales, ten projection flags, four camera flags and thirteen club flags. Version 2 appends ten confidence weights. Inputs outside the supported ranges are masked. Missing launch or an unsupported camera and club combination prevents prediction.
 2. A 67 → 64 → 48 → 7 neural network (57 inputs in v1) estimates corrections to observed or initial delivery coordinates. In order, these recover club speed, path, attack, face, dynamic loft, horizontal contact and vertical contact. Both hidden layers use ReLU. This model consumes outputs of existing camera trackers. It does not locate a club in pixels.
 3. [HorizontalDelivery.forward](../iOS/Core/HorizontalDelivery.swift) applies the same dry contact law on the phone and during training. It rejects out-of-profile head motion and contact outside the supported ellipse. A difference above 18 mph or 8° on either angle between simulated and observed launch rejects the estimate. These are consistency screens, not accuracy targets.
 4. A 79 → 64 → 48 → 2 network (69 inputs in v1) uses the original measurement vector, reconstructed delivery, three launch differences and two signed spin components. It corrects backspin and lateral spin in units of 1,000 rpm. The final magnitude must be 250–16,000 rpm with absolute axis at most 65°. The observed ball launch never changes.
@@ -49,37 +49,23 @@ The model sees ten weights in the same order as the ten measurements. Unknown we
 
 ## Reproduce
 
-Use the repository's Python 3.13 environment with `requirements-vision.txt`, Node and Swift. This run used PyTorch 2.15.0 on CPU, Node 24.22.3 and Swift 6.1.2 on Linux. Keep exports and reports private. Fit into new directories.
+The [Rust study](../rust/ios-tools/src/shared/study.rs) retains the original synthetic recipes, split assignments and confidence rules. The [CPU trainer](../rust/vision/src/shared.rs) uses LibTorch and exposes the archived experiments as library functions. The portable checks require Rust, Node and Swift. For training checks, configure LibTorch as described in the [Vision crate](../rust/vision/README.md).
 
 ```sh
-python -m vision.shared_train fit private/confidence --recipe confidence
-python -m vision.shared_train fit private/unweighted --recipe unweighted
-python -m vision.shared_train score private/confidence/SharedImpact.json --split dev3 > private/confidence/dev3.json
-python iOS/Tools/check-shared.py private/confidence/SharedImpact.json
-# Reproduce the two earlier v1 models.
-python -m vision.shared_train fit private/paired --recipe paired
-python -m vision.shared_train fit private/varied --recipe varied
-for run in private/paired private/varied
-do
-  python -m vision.shared_train score "$run/SharedImpact.json" --split dev2 > "$run/dev2.json"
-done
-# Run on the independent test panel only after freezing both candidates.
-for run in private/paired private/varied
-do
-  python -m vision.shared_train score "$run/SharedImpact.json" --split test2 > "$run/test2.json"
-  python -m vision.shared_replay "$run/SharedImpact.json" > "$run/archive.json"
-done
-for run in private/varied private/unweighted private/confidence
-do
-  python -m vision.shared_train score "$run/SharedImpact.json" --split test3 > "$run/test3.json"
-  python -m vision.shared_replay "$run/SharedImpact.json" > "$run/archive.json"
-done
-python iOS/Tools/check-shared.py private/varied/SharedImpact.json
+cargo test --locked --manifest-path rust/ios-tools/Cargo.toml --all-features --lib shared::
+cargo test --locked --manifest-path rust/vision/Cargo.toml --lib shared:: -- --test-threads=1
+
+# To compare an existing private model with Swift
+cargo run --locked --manifest-path rust/ios-tools/Cargo.toml -- check-shared "$MODEL"
+cargo run --locked --manifest-path rust/ios-tools/Cargo.toml --features archived-fixtures -- archived-shared-replay "$MODEL"
 bash iOS/Tools/check-horizontal.sh
-bash ci/run.sh
 ```
 
-The portable app uses the JSON networks natively in Swift. For optional Core ML exports, install `coremltools==9.0` separately and run `python -m vision.shared_coreml private/confidence/SharedImpact.json private/confidence/coreml`. These two model files use the encoded vectors. The app still needs the Swift contact solver between them. On macOS the exporter also tests Apple's CPU runtime. For v2, 358 serialized probes passed on Linux. Swift and Python agreed on all 3,515 inputs including invalid, missing, full and zero confidence probes. Maximum absolute prediction difference was below 0.000000001. The full iOS UI and Apple runtime still need verification.
+Set `LEAD_RTX_METRICS` to the complete private RGB study root for the optional SharedImpact v1 replay. It checks the saved predictions and paired scores, then reproduces the stage memberships from out-of-family camera estimates. The historical model stays unchanged.
+
+The portable app reads the JSON networks in Swift. The [archived Core ML exporter](../rust/vision/src/coreml/shared.rs) validates a matched pair of vector models. The app still needs the Swift contact solver between them. With the vision crate’s native LibTorch dependency configured, run `cargo test --locked --manifest-path rust/vision/Cargo.toml --lib coreml::shared`. It exercises 318 serialized v1 probes and 358 v2 probes. On macOS the test also checks Apple’s CPU runtime. These synthetic network checks do not establish device performance or camera accuracy.
+
+The original v2 study checked 358 serialized probes on Linux. Swift and Python agreed on all 3,515 inputs including invalid, missing, full and zero confidence probes. Maximum absolute prediction difference was below 0.000000001.
 
 ## Version 2 evaluation
 
@@ -105,7 +91,7 @@ The archived Close Trail replay has 255 common reads. Mean spin error fell from 
 
 ### Simulation design
 
-The [generator](../vision/shared_data.py) creates multiple observations of one physical delivery. A draw varies calibration error, lighting, blur, visibility, occlusion and evidence quality. These are assumed perturbations of measurements. There is no pixel rendering, detection benchmark or real reference data in this training run. Whiffs have no launch by construction.
+The [generator](../rust/ios-tools/src/shared/study.rs) creates multiple observations of one physical delivery. A draw varies calibration error, lighting, blur, visibility, occlusion and evidence quality. These are assumed perturbations of measurements. There is no pixel rendering, detection benchmark or real reference data in this training run. Whiffs have no launch by construction.
 
 Every 44-event block includes all thirteen profiles. Driver and 7 iron make up half the events and include closer Trail. The remaining profiles use three views. The four views stay together throughout splitting. The two-stage fit assigns two blocks out of three to delivery learning. The remaining blocks supply unseen reconstructed deliveries for spin correction. The loss is smooth L1 on scaled residuals, trained for 32 epochs with AdamW.
 

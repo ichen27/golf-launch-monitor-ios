@@ -10,34 +10,21 @@ Dimple’s trail-arm camera looks downrange from beside the golfer’s hands. Th
 | DenseBall, fine-tuned for 2 epochs | 38,500 paired patches | `PortraitDense.bin` | Candidate locations on a 58 × 24 grid |
 | PrecisionNet, fine-tuned for 2 epochs | 27,500 paired patches | `PortraitPrecision.bin` | Center, diameter and three uncertainty scales |
 
-Each training schedule covers the same 5,000 strikes and 500 whiffs. The whiffs are stationary controls generated for every tenth training family. A whiff retains the ball. [Setup training](../vision/portrait_detector.py) uses two jittered positive patches per first frame and two negatives that exclude the entire disk. One negative is nearby and one targets a bright contrast peak. This teaches the network to reject off-target marks even when the image contains a ball elsewhere.
+Each training schedule covers the same 5,000 strikes and 500 whiffs. The whiffs are stationary controls generated for every tenth training family. A whiff retains the ball. [Setup training](../rust/vision/src/setup.rs) uses two jittered positive patches per first frame and two negatives that exclude the entire disk. One negative is nearby and one targets a bright contrast peak. This teaches the network to reject off-target marks even when the image contains a ball elsewhere.
 
 [PortraitDetector.swift](../iOS/App/PortraitDetector.swift) accepts 16 upright 464 × 192 grayscale frames. Both burst networks pair each frame with the first one. The dense input averages 2 × 2 pixels, and refinement uses full-resolution 32 × 32 patches centered on half pixels. Coordinates and diameter are in crop pixels. A candidate row contains `[x, y, diameter, probability, scaleX, scaleY, scaleDiameter]`. Setup uses one such crop near the initial mark and returns `[x, y, diameter, probability]` or no reading. Confidence below 0.65, an offset exceeding 8 pixels on either axis, or a diameter outside the open interval (3, 24) rejects a setup reading.
 
 ## Reproduce
 
-Use the [vision dependencies](../requirements-vision.txt), Node 24 and OpenGL 3.3. Start in the repository root with fresh private directories. Supply authorized DenseBall and PrecisionNet checkpoints at `WEIGHTS`. These results use the bag-v2 starting pair recorded in the [baseline manifest](../examples/coverage/bag-v3/dev-baseline.json). The [public demo pair](TRAJECTORY.md#try-one-shot-without-any-training-data) can exercise the pipeline with different starting weights.
+Use the [Rust vision environment](../rust/vision/README.md) and private copies of the starting weights and pilot. These results use the bag-v2 starting pair recorded in the [baseline manifest](../examples/coverage/bag-v3/dev-baseline.json). Run the public controls from the repository root.
 
 ```sh
-P=private/pilot
-D=private/trail-arm
-WEIGHTS=private/trajectory-demo
-mkdir -p private
-node course/engine/spin-pilot.js "$P"
-python -m vision.dual_data "$P" "$D" portrait
-python -m vision.dual_ball "$P" "$D" portrait "$WEIGHTS" --count 5000 --device mps
-python -m vision.portrait_detector "$P" "$D/portrait" "$D/portrait/models/setup" --device mps
-python -m unittest discover -s tests -p 'test_portrait_detector.py'
+cargo test --locked --manifest-path rust/vision/Cargo.toml --lib -- detector:: setup:: coreml::tests:: --test-threads=1
 ```
 
-For CPU training, substitute `--device cpu`. Both training reports record the ordered schedule digest and model hashes. [Export](../vision/portrait_detector_export.py) verifies the checkpoints and matching portrait schedules before conversion. Run on macOS with Core ML available.
+For the historical comparison, materialize 16-frame windows with the [paired renderer](../rust/lead/src/spin_evidence/dual/data.rs). Use [training::reproduce_archived](../rust/vision/src/training.rs) in portrait mode and [setup::reproduce_archived](../rust/vision/src/setup.rs) with the identical 5,000 training families. Both training reports record the ordered schedule digest and model hashes. Use a fresh destination for each model set.
 
-```sh
-python -m pip install 'coremltools==9.0' 'protobuf==5.29.5'
-python -m vision.portrait_detector_export "$D/portrait/models" "$D/app"
-```
-
-The exporter compares each native model with PyTorch. Bundle the three resulting files in the app’s `Portrait/` resource directory with the matching solver. Keep model files, labels and recordings private.
+On macOS with Xcode, [coreml::export_archived](../rust/vision/src/coreml.rs) checks the provenance and matching schedules before writing and testing the three detectors with Apple’s CPU runtime. Supply the portrait models folder and an unused app export destination. Preserve the resulting binaries alongside the matching solver for offline comparisons. Keep all weights, labels and recordings private. The [original recipe](https://github.com/ichen27/physics-informed-ml-golf-sim/blob/cec19469e8f970729d14cfdd648ba89f1b41f364/docs/PortraitDetector.md) records the historical command names.
 
 ## Synthetic development checks
 

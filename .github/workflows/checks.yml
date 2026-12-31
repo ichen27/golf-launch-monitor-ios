@@ -13,14 +13,27 @@ jobs:
   test:
     name: test
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 30
+    # The CPU tensor bindings and five Rust crates share one build directory.
+    # Hosted runs do not retain debug symbols or incremental artifacts.
+    env:
+      CARGO_INCREMENTAL: '0'
+      CARGO_PROFILE_DEV_DEBUG: '0'
+      CARGO_PROFILE_TEST_DEBUG: '0'
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
-      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
-        with:
-          python-version-file: .python-version
+      - name: Install the native CPU tensor runtime for Rust
+        shell: bash
+        working-directory: ${{ runner.temp }}
+        run: |
+          set -euo pipefail
+          curl --fail --location --retry 3 --output libtorch.zip \
+            'https://download.pytorch.org/libtorch/cpu/libtorch-shared-with-deps-2.10.0%2Bcpu.zip'
+          echo 'c5bf8efda9224a2d971b19d1ef6cf3ba6fee8ab53e69c49427db003d1d300496  libtorch.zip' | sha256sum --check -
+          unzip -q libtorch.zip
+          echo "LIBTORCH=$PWD/libtorch" >> "$GITHUB_ENV"
       - name: Validate project
         shell: bash
         run: bash ci/run.sh
@@ -38,6 +51,15 @@ jobs:
         with:
           persist-credentials: false
           sparse-checkout: ci
+      - name: Build the camera status reader
+        if: >-
+          github.repository == 'ichen27/physics-informed-ml-golf-sim' &&
+          (github.event_name == 'push' ||
+           (github.event_name == 'pull_request' &&
+            github.event.pull_request.head.repo.full_name == github.repository))
+        run: >-
+          cargo build --locked -j2 --manifest-path ci/camera/Cargo.toml
+          --bin dimple-camera-ci --target-dir "$RUNNER_TEMP/camera"
       # Remote submissions never instruct the Mini to execute a command.
       # Manual runs and forks always use the hosted macOS runner.
       - name: Verify a locally admitted result
@@ -50,7 +72,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           CAMERA_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
-        run: python3 -I ci/camera_status.py
+        run: '"$RUNNER_TEMP/camera/debug/dimple-camera-ci" status'
   mat-scan:
     name: Camera setup (hosted)
     needs: camera-route

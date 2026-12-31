@@ -1,7 +1,7 @@
 import Foundation
 
 /// One chronological 240 Hz camera stream. Use only from its capture queue.
-/// Features mirror temporal_features.py. No contact index or future image is required.
+/// Features mirror Rust venue::temporal::features. No contact index or future image is required.
 final class RTXTrigger {
   private struct Node {
     let feature: Int32
@@ -109,7 +109,7 @@ final class RTXTrigger {
 
   private static func locate(_ rgb: [UInt8], _ work: inout [Float]) -> Mark {
     // Accumulate down columns, then across rows, preserving Float precision
-    // and tie order in tee_registration.locate.
+    // and tie order in zones::locate.
     for y in 0..<192 {
       for x in 0..<192 {
         let k = (y * 192 + x) * 3
@@ -398,7 +398,7 @@ struct RTXRegistration {
     guard pass.count == 16, pass.allSatisfy({ $0.count == 192 * 192 * 3 }),
       let mark = RTXTrigger.locate(pass[2])
     else { return nil }
-    // Match the 41 features in tee_registration.extract. Compare the small
+    // Match the 41 features in zones::extract. Compare the small
     // disk with an outer ring to separate disappearance from a shadow.
     var disk = [Int]()
     var ring = [Int]()

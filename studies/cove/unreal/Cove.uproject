@@ -13,7 +13,7 @@
       "Enabled": true
     },
     {
-      "Name": "PythonScriptPlugin",
+      "Name": "CoveCapture",
       "Enabled": true
     },
     {

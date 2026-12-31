@@ -10,16 +10,16 @@ The two development visits contain 32 Behind and 61 Trail clips with prior optic
 
 The input unit is an entire recorded movie in presentation order. Reset the model between movies. Start at the first available frame. Do not pad either end, align a window to the strike, or stop at a known impact. Preserve any gaps in the original timestamps. A control means no struck departure was visible before the movie ended. A saved clip can start after setup or end early, and there is no independent record of idle hours or unsaved attempts.
 
-Use the project Python environment with FFmpeg and FFprobe. Put the following two files in a new private directory.
+Build the [Rust CLI](RUST-IMPACT.md) and install FFmpeg with ffprobe. Put the following two files in a new private directory.
 
 - `source.jsonl` follows the [split contract](MEASUREMENT-SPLITS.md). Supply one hashed, development-only phone movie per family. Reuse previous event, family, day and session identifiers. Include this inventory with the other sources in the combined split check before extraction or fitting.
 - `recipe.json` contains one object per movie in a JSON array. Each object supplies `family`, `view`, a private absolute movie `path`, an opaque output `file` of 24 random lowercase hexadecimal characters plus `.npz`, a saved `setup` pair of x and y in raw 960 × 540 coordinates and a `times` list of acquisition timestamps in seconds. Keep impact labels and annotations elsewhere. Match each setup to the movie at acquisition.
 
 ```sh
-python -m vision.temporal_real "$PRIVATE"
-python -m vision.measurement_splits "$PRIVATE/source.jsonl" "$PRIVATE/inventory.jsonl" \
+lead temporal-real "$PRIVATE"
+lead measurement-splits "$PRIVATE/source.jsonl" "$PRIVATE/inventory.jsonl" \
   --holdout-session --require-hashes
-python -m unittest discover -s tests -p 'test_temporal_real.py'
+cargo test --locked --manifest-path rust/lead/Cargo.toml --lib venue::flight_study::movie
 ```
 
 The decoder verifies the source hashes and compares the acquisition clock with movie presentation timestamps, allowing microsecond rounding. Behind uses a fixed 300 × 300 sensor crop and a clockwise turn. Trail uses 384 × 384 with no rotation. Both are area-resampled to 192 × 192 pixels. The saved position maps to roughly (96, 108) Behind or (90, 114) Trail. These nominal scales put a typical resting ball near 14 pixels in diameter. The crop applies to every frame, including any frames before the app acquired the ball. This makes the comparison conditional on the original setup. It cannot validate the initial ball search or automatic camera arming.
@@ -31,7 +31,7 @@ Only supply the files in `inputs/` to inference. Each contains `pixels` as an un
 Create an empty private reservation from the current club picker. Run from the repository root with Node available.
 
 ```sh
-python -m vision.temporal_real --reserve "$FIELD"
+lead temporal-real --reserve "$FIELD"
 ```
 
 The new directory contains a checksummed `slots.csv`, its `reservation.json`, and header-only `attempts.csv` and `sessions.csv` logs. Each of 39 labels has six planned situations in Behind, Trail and Lead. The 702 coverage slots represent **zero collected observations**. They describe desired coverage. Repeat situations across people, surfaces, lighting and separate visits before drawing conclusions. Report any missing or infeasible combinations.
@@ -44,7 +44,7 @@ The new directory contains a checksummed `slots.csv`, its `reservation.json`, an
 
 ## Score matched temporal events
 
-Call `vision.temporal_benchmark.summarize(rows, mode="rendered", split="test")` after freezing predictions and matching them to the independent roster. For the historical panel above use `mode="replay", split="dev"`. Use `mode="live"` only for a complete, prospectively logged session. This function evaluates the supplied matches. It cannot find an omitted attempt, infer a missing label or prove the independence of a data source.
+Call `lead::venue::temporal::summarize(&rows, "rendered", "test")` after freezing predictions and matching them to the independent roster. For the historical panel above use `mode="replay", split="dev"`. Use `mode="live"` only for a complete, prospectively logged session. This function evaluates the supplied matches. It cannot find an omitted attempt, infer a missing label or prove the independence of a data source.
 
 Supply one dictionary per attempt and camera, including every miss and control.
 

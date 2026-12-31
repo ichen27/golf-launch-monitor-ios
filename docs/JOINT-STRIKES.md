@@ -1,6 +1,6 @@
 # Sampling both strike coordinates
 
-The original nine-club numeric spin study chose a heel, toe, high or low miss one direction at a time. It never produced a large offset on both axes. The optional profiles in [the shot matrix](../vision/shot_matrix.py) explore that gap with the same impact solver. They change synthetic inputs only.
+The original nine-club numeric spin study chose a heel, toe, high or low miss one direction at a time. It never produced a large offset on both axes. The optional profiles in [the shot matrix](../rust/lead/src/portrait/matrix.rs) explore that gap with the same impact solver. They change synthetic inputs only.
 
 ## Coverage
 
@@ -12,40 +12,38 @@ Each row uses the same 100,000 seeds beginning at 89,301,200. A lateral miss exc
 | Centered proposals | 50,382 | 32,995 | 16,414 |
 | Challenge proposals | 84,551 | 54,565 | 45,946 |
 
-[Coverage report by club, zone and rejection reason](../examples/coverage/joint-strikes.json) · [Reproduction script](../vision/joint_strikes.py)
+[Coverage report by club, zone and rejection reason](../examples/coverage/joint-strikes.json) · [Rust schedule and aggregation](../rust/lead/src/spin_evidence/contact/panel.rs)
 
 These are controlled distributions. Neither estimates how often a golfer misses center. The study measures coverage. It cannot establish spin accuracy, generalization to a new day or the quality of a camera estimate.
 
 ## Reproduce
 
-Use the [Python 3.13 environment](../README.md#run-a-shot) with the default numerical dependencies. No camera, renderer or private data is required.
+Use stable Rust and Cargo at the repository root. The comparison uses `jq` to ignore key order. No camera, renderer or private data is required.
 
 ```sh
 mkdir -p private
-python -m vision.joint_strikes --count 100000 --seed 89301200 > private/joint-strikes.json
-diff -u examples/coverage/joint-strikes.json private/joint-strikes.json
+cargo run --release --locked --manifest-path rust/lead/Cargo.toml -- \
+  joint-strikes --count 100000 --seed 89301200 > private/joint-strikes.json
+jq -e -s '.[0] == .[1]' examples/coverage/joint-strikes.json private/joint-strikes.json
 ```
 
 Use the generator to read individual regulation strikes or save a separate synthetic dataset.
 
-```python
-from vision.joint_strikes import START, rows
-from vision.shot_matrix import sample
+```rust
+use lead::portrait::matrix::sample;
+use lead::spin_evidence::contact::{joint_rows, START};
 
-shot = next(rows(1000, START, "challenge"))
-foam = sample(
-    shot["club"],
-    shot["source_kind"],
-    shot["seed"],
-    True,
-    foam_grams=7,
-    strike_profile="challenge",
-)
-assert (shot["side"], shot["height"], shot["tee"]) == (
-    foam["side"],
-    foam["height"],
-    foam["tee"],
-)
+fn main() -> Result<(), String> {
+    joint_rows(1000, START, "challenge", |i, shot| {
+        let club = shot["club"].as_str().ok_or("missing club")?;
+        let slot = shot["source_kind"].as_str().ok_or("missing slot")?;
+        let foam = sample(club, slot, START + i as u64, true, Some(7.), Some("challenge"))?;
+        for key in ["side", "height", "tee"] {
+            assert_eq!(shot[key], foam[key]);
+        }
+        Ok(())
+    })
+}
 ```
 
 The study cycles 7i, PW, Driver, 4i, 6i, 9i, 3W, 5i and 8i, once each per slot. The slots repeat full, heel, toe, high-face, low-face, full and full. Omit `strike_profile` for the historical matrix. The two opt-in modes preserve the original random draws for club delivery and material response. They mark the resulting swing as full and save the original slot as `source_kind`. Read the location from `side` (positive toward toe) and `height` (positive up), both in millimeters. Tee clearance is in meters.

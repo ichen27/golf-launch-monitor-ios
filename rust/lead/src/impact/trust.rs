@@ -3,13 +3,13 @@ use super::kernel;
 fn dot(a: &[f64], b: &[f64]) -> f64 {
     a.iter().zip(b).map(|(x, y)| x * y).sum()
 }
-pub(super) fn norm(a: &[f64]) -> f64 {
+pub(crate) fn norm(a: &[f64]) -> f64 {
     dot(a, a).sqrt()
 }
 
-pub(super) struct Quadratic {
-    pub(super) h: Vec<Vec<f64>>,
-    pub(super) g: Vec<f64>,
+pub(crate) struct Quadratic {
+    pub(crate) h: Vec<Vec<f64>>,
+    pub(crate) g: Vec<f64>,
 }
 impl Quadratic {
     fn solve(&self, alpha: f64, rhs: &[f64]) -> Result<Vec<f64>, String> {
@@ -24,7 +24,7 @@ impl Quadratic {
 
     // Moré's trust-region step. A shifted solve gives both the step and
     // the derivative of its length, without storing the full Jacobian.
-    pub(super) fn step(&self, radius: f64, mut alpha: f64) -> Result<(Vec<f64>, f64), String> {
+    pub(crate) fn step(&self, radius: f64, mut alpha: f64) -> Result<(Vec<f64>, f64), String> {
         let rhs: Vec<_> = self.g.iter().map(|v| -v).collect();
         let mut step = self.solve(0., &rhs)?;
         let mut length = norm(&step);
@@ -60,7 +60,7 @@ impl Quadratic {
         Ok((step, alpha))
     }
 
-    pub(super) fn reduction(&self, step: &[f64]) -> f64 {
+    pub(crate) fn reduction(&self, step: &[f64]) -> f64 {
         let mut value = dot(&self.g, step);
         for (i, row) in self.h.iter().enumerate() {
             let cross = dot(&row[..i], step);
@@ -102,15 +102,15 @@ impl Quadratic {
     }
 }
 
-/// Bounded soft-L1 regression for the two flight calibration studies. The
+/// Bounded regression for flight, delivery and camera calibration. The
 /// archivable seven-parameter study has a fixed finite-difference step.
 /// The five-parameter control uses a bounded, relative two-point difference.
-pub(super) struct Bounded<const N: usize> {
-    pub(super) low: [f64; N],
-    pub(super) high: [f64; N],
-    pub(super) units: [f64; N],
-    pub(super) delta: Option<f64>,
-    pub(super) ftol: f64,
+pub(crate) struct Bounded<const N: usize> {
+    pub(crate) low: [f64; N],
+    pub(crate) high: [f64; N],
+    pub(crate) units: [f64; N],
+    pub(crate) delta: Option<f64>,
+    pub(crate) ftol: f64,
 }
 
 fn objective(r: &[f64]) -> f64 {
@@ -211,19 +211,76 @@ impl<const N: usize> Bounded<N> {
     // integrator, including its first-contact interpolation and peak search.
     pub(super) fn fit(
         &self,
-        mut p: [f64; N],
+        p: [f64; N],
         residual: impl Fn([f64; N]) -> Result<Vec<f64>, String>,
     ) -> Result<[f64; N], String> {
+        self.fit_with_limit(p, 45, residual)
+    }
+
+    pub(crate) fn fit_with_limit(
+        &self,
+        p: [f64; N],
+        max_evaluations: usize,
+        residual: impl Fn([f64; N]) -> Result<Vec<f64>, String>,
+    ) -> Result<[f64; N], String> {
+        let (result, converged) = self.fit_status(p, max_evaluations, residual)?;
+        if converged {
+            Ok(result)
+        } else {
+            Err("air coefficient fit exhausted its evaluation budget".into())
+        }
+    }
+
+    /// A low trajectory can still test a ground-contact hypothesis after
+    /// the initial airborne fit exhausts its budget.
+    pub(crate) fn fit_status(
+        &self,
+        p: [f64; N],
+        max_evaluations: usize,
+        residual: impl Fn([f64; N]) -> Result<Vec<f64>, String>,
+    ) -> Result<([f64; N], bool), String> {
+        self.fit_loss(p, max_evaluations, residual, false)
+    }
+
+    /// Ordinary least squares for the manually weighted portrait landmarks.
+    /// Keep the historic robust flight loss on its separate entry point.
+    pub(crate) fn fit_linear(
+        &self,
+        p: [f64; N],
+        max_evaluations: usize,
+        residual: impl Fn([f64; N]) -> Result<Vec<f64>, String>,
+    ) -> Result<[f64; N], String> {
+        let (answer, done) = self.fit_loss(p, max_evaluations, residual, true)?;
+        if done {
+            Ok(answer)
+        } else {
+            Err("least squares exhausted its evaluation budget".into())
+        }
+    }
+
+    fn fit_loss(
+        &self,
+        mut p: [f64; N],
+        max_evaluations: usize,
+        residual: impl Fn([f64; N]) -> Result<Vec<f64>, String>,
+        linear: bool,
+    ) -> Result<([f64; N], bool), String> {
+        let cost_of = |r: &[f64]| {
+            if linear {
+                0.5 * dot(r, r)
+            } else {
+                objective(r)
+            }
+        };
         let mut r = residual(p)?;
         if r.is_empty() || r.iter().any(|x| !x.is_finite()) {
             return Err("expected finite flight residuals".into());
         }
-        let mut cost = objective(&r);
+        let mut cost = cost_of(&r);
         let mut radius = 0.;
         let mut alpha = 0.;
         let mut evaluations = 1;
-        const MAX_EVALUATIONS: usize = 45;
-        while evaluations < MAX_EVALUATIONS {
+        while evaluations < max_evaluations {
             let mut jac = Vec::with_capacity(N);
             for i in 0..N {
                 let mut probe = p;
@@ -244,7 +301,7 @@ impl<const N: usize> Bounded<N> {
             let mut normal = [[0.; N]; N];
             let mut gradient = [0.; N];
             for (k, &e) in r.iter().enumerate() {
-                let w = e.hypot(1.).recip();
+                let w = if linear { 1. } else { e.hypot(1.).recip() };
                 let curvature = w.powi(3);
                 for i in 0..N {
                     gradient[i] += e * w * jac[i][k];
@@ -281,14 +338,14 @@ impl<const N: usize> Bounded<N> {
                 .map(|i| gradient[i].abs() * scale[i].powi(2) / self.units[i])
                 .fold(0., f64::max);
             if optimality < 1e-8 {
-                return Ok(p);
+                return Ok((p, true));
             }
             if evaluations == 1 {
                 radius = norm(&std::array::from_fn::<_, N, _>(|i| p[i] / scale[i]));
             }
             let theta = 0.995_f64.max(1. - optimality);
             let q = Quadratic { h, g: g.to_vec() };
-            while evaluations < MAX_EVALUATIONS {
+            while evaluations < max_evaluations {
                 let (proposed, damping) = q.step(radius, alpha)?;
                 let step = self.constrained_step(
                     &q,
@@ -307,7 +364,7 @@ impl<const N: usize> Bounded<N> {
                 let displacement: [f64; N] = std::array::from_fn(|i| candidate[i] - p[i]);
                 let next = residual(candidate)?;
                 evaluations += 1;
-                let updated = objective(&next);
+                let updated = cost_of(&next);
                 let gain = cost - updated;
                 let ratio = if reduction > 0. { gain / reduction } else { 0. };
                 let done = (gain < self.ftol * cost && ratio > 0.25)
@@ -325,13 +382,33 @@ impl<const N: usize> Bounded<N> {
                     r = next;
                 }
                 if done {
-                    return Ok(p);
+                    return Ok((p, true));
                 }
                 if gain > 0. {
                     break;
                 }
             }
         }
-        Err("air coefficient fit exhausted its evaluation budget".into())
+        Ok((p, false))
     }
+}
+
+#[test]
+fn linear_mean_and_robust_outlier_control() -> Result<(), String> {
+    let b = Bounded {
+        low: [-10.],
+        high: [20.],
+        units: [1.],
+        delta: None,
+        ftol: 1e-10,
+    };
+    let residual = |[x]: [f64; 1]| Ok(vec![x, x, x - 9.]);
+    let [mean] = b.fit_linear([2.], 50, residual)?;
+    let [robust] = b.fit_with_limit([2.], 50, residual)?;
+    assert!((mean - 3.).abs() < 1e-6);
+    // Soft-L1 stationarity: sum e/sqrt(1+e^2) = 0.
+    assert!(
+        (2. * robust / robust.hypot(1.) + (robust - 9.) / (robust - 9.).hypot(1.)).abs() < 1e-5
+    );
+    Ok(())
 }

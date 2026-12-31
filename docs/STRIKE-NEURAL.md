@@ -10,10 +10,10 @@ In the illustrated 6-iron trial (seed 30300000), the lens was 1.54 m above the r
 
 ## How the models were chosen
 
-- [Ball](../vision/strike_ball_ml.py) takes a 28 × 28 brightness patch and predicts presence, center and diameter. The larger of [two CNNs](../examples/strike/neural/ball-dev.json) won on localization error. It used 14,971 synthetic crops from 540 shots, a separate 64-shot calibration and a 280-clip development panel. Guarded corrections reduced mean center error from 0.239 to 0.131 pixels on eligible development patches. The launch solver keeps the original track when refinement makes the geometry unsolvable.
-- [Club](../vision/strike_club_ml.py) stacks three 32 × 32 crops around a tracked leading edge. The [smaller CNN](../examples/strike/neural/club-dev.json) won on the combined development score. It checks for a head, distinguishes two synthetic shape families and corrects speed, projected face and horizontal contact. Path stayed geometric. Shape confidence cannot identify club number. The training set contained 1,450 usable tracks from 1,600 attempts. No network fills in an unseen face.
-- [Optical spin](../vision/strike_optical_ml.py) checks the best rotation of observed marks against competing explanations. A linear confidence model and an eight-unit network tied on [development](../examples/strike/neural/optical-dev.json). Both returned 54 readings, 51 within 250 rpm and 6°. New geometry rules alone gave 55 and 52. The simpler learned check acts as an extra filter on new matches. There is no evidence it beats the new rules alone.
-- [Speed and calculated spin](../vision/strike_delivery.py) use a separate block of 2,000 training swings after freezing the image models. A linear model and three neural sizes each ran with three initializations. The [speed comparison](../examples/strike/neural/stack-dev.json) selected 48 and 24 hidden units. For spin, each architecture predicted either rpm and angle or two spin components. A 16-unit network predicting components narrowly won on mean vector error plus 15 rpm per degree of axis error. A missing estimate costs 2,500 in that score. The representative weights use the middle-scoring seed. The 19 inputs include speed, launch angles, club speed, path, projected face, face-to-path, horizontal offset, availability flags and image evidence. The original ridge models handle unsupported outputs.
+- [Ball](../rust/vision/src/strike/ball.rs) takes a 28 × 28 brightness patch and predicts presence, center and diameter. The larger of [two CNNs](../examples/strike/neural/ball-dev.json) won on localization error. It used 14,971 synthetic crops from 540 shots, a separate 64-shot calibration and a 280-clip development panel. Guarded corrections reduced mean center error from 0.239 to 0.131 pixels on eligible development patches. The launch solver keeps the original track when refinement makes the geometry unsolvable.
+- [Club](../rust/vision/src/strike/club.rs) stacks three 32 × 32 crops around a tracked leading edge. The [smaller CNN](../examples/strike/neural/club-dev.json) won on the combined development score. It checks for a head, distinguishes two synthetic shape families and corrects speed, projected face and horizontal contact. Path stayed geometric. Shape confidence cannot identify club number. The training set contained 1,450 usable tracks from 1,600 attempts. No network fills in an unseen face.
+- [Optical spin](../rust/vision/src/strike/optical.rs) checks the best rotation of observed marks against competing explanations. A linear confidence model and an eight-unit network tied on [development](../examples/strike/neural/optical-dev.json). Both returned 54 readings, 51 within 250 rpm and 6°. New geometry rules alone gave 55 and 52. The simpler learned check acts as an extra filter on new matches. There is no evidence it beats the new rules alone.
+- [Speed and calculated spin](../rust/vision/src/strike/delivery.rs) use a separate block of 2,000 training swings after freezing the image models. A linear model and three neural sizes each ran with three initializations. The [speed comparison](../examples/strike/neural/stack-dev.json) selected 48 and 24 hidden units. For spin, each architecture predicted either rpm and angle or two spin components. A 16-unit network predicting components narrowly won on mean vector error plus 15 rpm per degree of axis error. A missing estimate costs 2,500 in that score. The representative weights use the middle-scoring seed. The 19 inputs include speed, launch angles, club speed, path, projected face, face-to-path, horizontal offset, availability flags and image evidence. The original ridge models handle unsupported outputs.
 - The [Swift evaluator](../iOS/App/StrikeNetwork.swift) uses Accelerate after collecting the burst. It loads optional local weights. Missing assets, long exposures, camera placement outside the supported region or inadequate evidence can leave the earlier estimates in place. Club and delivery networks require rightward image motion at 55°–61° down. The ball refiner accepts either direction and 45°–61°. The complete system was evaluated at 58° with zero roll.
 
 ## Frozen synthetic comparison
@@ -50,7 +50,7 @@ This second trial changes **calculated spin only**. The ball and club CNNs, laun
 
 The [new inputs](../iOS/App/StrikeApproach.swift) use three to five tracked positions just before impact. The features describe the bend of the projected club path in two directions, change and extent of the leading edge, framing, speed, tangent and offset. A mask distinguishes a missing club track from centered contact. Only launch speed, elevation and direction are available to the launch-only branch. The saved club points now include edge width in pixels. A nominal 3 ms sensor scan and a nominal arc for the tangent are modeling assumptions.
 
-The [trial](../vision/strike_spin_trial.py) used 2,264 resolved launches out of 2,400 training shots and 455 of 480 separate development shots. It compared a static 16-unit network, linear regression with the approach features, two approach networks and two networks with auxiliary targets. Each ran from three initializations with two acceptance policies. The [selection report](../examples/strike/neural/approach-dev.json) scores mean absolute carry and lateral errors in yards plus rpm error divided by 350 and wrapped axis error divided by six. A missing projection costs 60 points. These are design choices. Selection used the lowest mean across initializations, subject to a 2% improvement and additional coverage, paired carry and axis checks. We retained the middle-scoring initialization.
+The [trial](../rust/vision/src/strike/spin_trial.rs) used 2,264 resolved launches out of 2,400 training shots and 455 of 480 separate development shots. It compared a static 16-unit network, linear regression with the approach features, two approach networks and two networks with auxiliary targets. Each ran from three initializations with two acceptance policies. The [selection report](../examples/strike/neural/approach-dev.json) scores mean absolute carry and lateral errors in yards plus rpm error divided by 350 and wrapped axis error divided by six. A missing projection costs 60 points. These are design choices. Selection used the lowest mean across initializations, subject to a 2% improvement and additional coverage, paired carry and axis checks. We retained the middle-scoring initialization.
 
 The selected model has 28 inputs, 24 tanh units and six outputs. It predicts signed backspin and sidespin per unit of observed ball speed. The other four outputs trained the network to also explain simulated attack angle, dynamic loft and two impact coordinates. They are never presented as camera measurements. The selected policy accepts 250–13,000 rpm and up to 75° of tilt, compared with the earlier 500 rpm floor and 50° limit. This trial therefore evaluates the network and acceptance policy together. On the 455 development reads, the selected combination reduced carry error from 4.61 to 3.62 yd. The same architecture with the tighter policy and its own middle initialization gave 3.95 yd.
 
@@ -78,61 +78,23 @@ The intervals resample simulated swings with the trained weights fixed. The 90th
 
 ## Reproduce
 
-Use Python 3.13 with the project development dependencies, OpenCV and PyTorch on a Mac with Swift. First generate `private/strike-v1/StrikeFit.json` following [the original recipe](STRIKE.md#reproduce-the-synthetic-trial). Keep optional private fallback assets identical across runs. The original experiment used a Mac mini M4, CPU training, Swift optimization and the same Dimple spin fallback for both systems. Timing is desktop processing under variable load. Checkpoint digests are in [SHA256SUMS](../examples/strike/neural/SHA256SUMS). Private weights, real video and signed builds stay outside Git.
+The [Rust archive](../rust/vision/src/strike.rs) includes training, calibration, model export, proposal checks, paired comparisons and the marking controls. These are historical library functions. The application continues to use its existing capture path. Follow the [native LibTorch setup](../rust/vision/README.md#build-and-test), then run the checks from the repository root.
 
-Run from the repository root with a fresh output directory. Seed offsets 3000–4999 reserve separate downstream supervision. The inference process receives pixels, timing, camera settings and a noisy starting tap. Reference delivery and shot identity stay with the scorer.
-
-```bash
-set -e
-D=private/strike-neural-run
-F=private/strike-v1/StrikeFit.json
-mkdir -p "$D/selected"
-STRIKE_TRAINING=1 bash iOS/Tools/strike-audit.sh "$D/extract"
-bash iOS/Tools/strike-audit.sh "$D/audit"
-python -m vision.strike_benchmark run "$D/extract" "$D/train.jsonl" --split train --core 1600 --fit "$F" --downstream
-python -m vision.strike_benchmark run "$D/extract" "$D/dev.jsonl" --split dev --core 160 --fit "$F"
-python -m vision.strike_ball_ml "$D/dev.jsonl" "$D/ball"
-python -m vision.strike_club_ml --train "$D/train.jsonl" --dev "$D/dev.jsonl" --out "$D/club"
-python -m vision.strike_optical_ml "$D/train.jsonl" "$D/dev.jsonl" "$D/optical"
-for k in ball club optical; do cp "$D/$k/$k.json" "$D/selected/"; done
-python -m vision.strike_benchmark run "$D/audit" "$D/features.jsonl" --split train --offset 3000 --core 2000 --fit "$F" --networks "$D/selected" --downstream
-python -m vision.strike_benchmark run "$D/audit" "$D/features-dev.jsonl" --split dev --core 160 --fit "$F" --networks "$D/selected"
-python -m vision.strike_delivery "$D/features.jsonl" "$D/features-dev.jsonl" "$D/delivery"
-for k in launch spin; do
-  if test -f "$D/delivery/$k.json"; then cp "$D/delivery/$k.json" "$D/selected/"; fi
-done
-for mode in optical calculated; do
-  flags=()
-  if [[ "$mode" == calculated ]]; then flags+=(--no-optical); fi
-  python -m vision.strike_benchmark run "$D/audit" "$D/$mode-prior.jsonl" --split confirm --core 480 --fit "$F" "${flags[@]}"
-  python -m vision.strike_benchmark run "$D/audit" "$D/$mode-new.jsonl" --split confirm --core 480 --fit "$F" --networks "$D/selected" "${flags[@]}"
-  python -m vision.strike_comparison "$D/$mode-prior.jsonl" "$D/$mode-new.jsonl" > "$D/$mode.json"
-done
+```sh
+cargo test --locked --manifest-path rust/vision/Cargo.toml --lib strike:: -- --test-threads=1
 ```
 
-To include these refinements in the existing Dimple target, set `STRIKE_FIT` to the absolute path of the original fit and `STRIKE_NETWORK_DIR` to the absolute path of the selected directory at build time. The staging script removes stale exports. The original optical-on baseline used commit `2a52316`. Running the current evaluator without network exports reproduces that policy in the level simulated scenes. The secondary optical-off comparison uses the same evaluator in both arms.
+The [historical recipe](https://github.com/ichen27/physics-informed-ml-golf-sim/blob/cec19469e8f970729d14cfdd648ba89f1b41f364/docs/STRIKE-NEURAL.md#reproduce) records the original Swift audit builds, export layout and command sequence. It used a Mac mini M4 with CPU training and the same spin fallback for both systems. Timing reflects variable desktop load. The recorded comparisons and [checkpoint digests](../examples/strike/neural/SHA256SUMS) remain the historical evidence. Native image rasterization can change individual pixels and retraining can yield different weights. Private weights, real recordings and signed builds stay outside Git.
+
+Use the [paired scorer](../rust/vision/src/strike/comparison.rs) with the same audit binary in both arms. The optical-on baseline used revision `2a52316`. Seed offsets 3000–4999 reserve downstream supervision. The inference process receives pixels, timing, camera settings and a noisy starting tap. Reference delivery and shot identity stay with the scorer.
+
+With the [Rust tensor runtime](../rust/vision/README.md) available, score two frozen panels from the same split and save the paired report.
+
+```sh
+cargo run --locked --manifest-path rust/vision/Cargo.toml --bin camera-report -- \
+  strike-comparison "$D/selected.jsonl" "$D/candidate.jsonl" > "$D/replication.json"
+```
 
 ### Reproduce the club approach comparison
 
-Continue from the previous commands, keeping the first five exports in `$D/selected`. Train on offsets 5000–7399 and choose the model on development offsets 1000–1479. A trial with no qualifying candidate writes a selection report without a new model. The fresh replication disables optical matching to isolate calculated spin. The paired marking test uses one set of pixels per marking for both systems.
-
-```bash
-python -m vision.strike_benchmark run "$D/audit" "$D/approach-train.jsonl" --split train --offset 5000 --core 2400 --fit "$F" --networks "$D/selected" --downstream --no-optical
-python -m vision.strike_benchmark run "$D/audit" "$D/approach-dev.jsonl" --split dev --offset 1000 --core 480 --fit "$F" --networks "$D/selected" --no-optical
-python -m vision.strike_spin_trial "$D/approach-train.jsonl" "$D/approach-dev.jsonl" "$D/trial"
-mkdir "$D/candidate"
-cp "$D/selected/"*.json "$D/trial/approach.json" "$D/candidate/"
-for system in selected candidate; do
-  python -m vision.strike_benchmark run "$D/audit" "$D/$system.jsonl" --split replication --core 480 --fit "$F" --networks "$D/$system" --no-optical
-done
-python -m vision.strike_comparison "$D/selected.jsonl" "$D/candidate.jsonl" > "$D/replication.json"
-```
-
-The original approach and markings reports use the same exports with the earlier acceptance policy. For an exact historical replay, use the audit binary built at commit `1bdf768`, substitute `--split approach` in the loop, then run the following with that binary.
-
-```bash
-python -m vision.strike_twins run "$D/audit" "$D/twins" --fit "$F" --v2 "$D/selected" --candidate "$D/candidate" --split heldout --count 240
-python -m vision.strike_twins score "$D/twins" > "$D/twins.json"
-```
-
-Set `STRIKE_NETWORK_DIR` to the absolute path of `$D/candidate` for the six-export build. Direct invocations of the audit executable also need `STRIKE_EXPOSURE_SECONDS` to supply the exposure for the approach model. The benchmark sets this automatically.
+The [approach trial](../rust/vision/src/strike/spin_trial.rs) uses training offsets 5000–7399 and development offsets 1000–1479. It retains the incumbent when no candidate qualifies. The replication disables optical matching to isolate calculated spin. The marking comparison supplies identical pixels to both systems for each marking. For an exact historical comparison use the original audit at revision `1bdf768` and the archived recipe above. Direct invocations of the historical audit require `STRIKE_EXPOSURE_SECONDS` for the approach model. The benchmark sets it automatically.

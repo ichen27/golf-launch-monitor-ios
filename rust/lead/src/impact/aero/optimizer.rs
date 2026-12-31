@@ -89,17 +89,27 @@ pub(super) fn minimize(
     initial: &[f64],
     objective: impl Fn(&[f64]) -> Result<(f64, Vec<f64>)>,
 ) -> Result<Vec<f64>> {
+    minimize_with_limits(initial, 25, 1e-5, 1e7 * f64::EPSILON, objective)
+}
+
+pub(crate) fn minimize_with_limits(
+    initial: &[f64],
+    updates: usize,
+    gradient_tolerance: f64,
+    loss_tolerance: f64,
+    objective: impl Fn(&[f64]) -> Result<(f64, Vec<f64>)>,
+) -> Result<Vec<f64>> {
     let mut x = initial.to_vec();
     let (mut value, mut g) = objective(&x)?;
     let mut history = VecDeque::new();
-    for i in 0..25 {
-        if g.iter().all(|v| v.abs() <= 1e-5) {
+    for i in 0..updates {
+        if g.iter().all(|v| v.abs() <= gradient_tolerance) {
             break;
         }
         let d = direction(&g, &history);
         let slope = dot(&d, &g);
         if !slope.is_finite() || slope >= 0. {
-            return Err("air optimizer lost its descent direction".into());
+            return Err("optimizer lost its descent direction".into());
         }
         let mut t = if i == 0 {
             dot(&d, &d).sqrt().recip()
@@ -139,9 +149,9 @@ pub(super) fn minimize(
             }
         }
         let Some((next, loss, gradient)) = accepted else {
-            return Err("air network line search did not converge".into());
+            return Err("optimizer line search did not converge".into());
         };
-        if value - loss <= 1e7 * f64::EPSILON * value.abs().max(loss.abs()).max(1.) {
+        if value - loss <= loss_tolerance * value.abs().max(loss.abs()).max(1.) {
             return Ok(next);
         }
         let step: Vec<_> = next.iter().zip(&x).map(|(a, b)| a - b).collect();

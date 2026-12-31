@@ -186,6 +186,26 @@ fn foam_response_and_swift_reference() {
 }
 
 #[test]
+fn command_reproduces_foam_flight_and_rejects_ambiguous_profiles() {
+    let argv = "90 23 5 4500 15 --foam-grams 7 --diameter-mm 42.6 --hz 960";
+    let args = |s: &str| s.split_whitespace().map(str::to_owned).collect::<Vec<_>>();
+    let shot = [90., 23., 5., 4500., 15.];
+    let expected = simulate(shot, Air::Foam(FoamAir::new(7., 42.6)), 1. / 960., 0., None).unwrap();
+    let output = cli::calculate(&args(argv)).unwrap();
+    assert!((output["carry_yd"].as_f64().unwrap() - expected.landing[0]).abs() < 0.000051);
+    for suffix in [
+        "--foam-grams 7",
+        "--diameter-mm 42.6",
+        "--foam-grams 7 --diameter-mm 42.6 --model air.json",
+        "--hz 0",
+        "--hz NaN",
+        "--hz 240 --hz 960",
+    ] {
+        assert!(cli::calculate(&args(&format!("90 23 5 4500 15 {suffix}"))).is_err());
+    }
+}
+
+#[test]
 fn command_loads_the_named_model_and_preserves_existing_traces() {
     let root = std::env::temp_dir().join(format!("lead-flight-{}", std::process::id()));
     std::fs::create_dir(&root).unwrap();

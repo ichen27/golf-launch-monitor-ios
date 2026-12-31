@@ -5,7 +5,7 @@ enum Assets {
   static func file(_ name: String) -> URL { URL(fileURLWithPath: "/dev/null") }
 }
 
-/// Batched interface for vision/shared_contact.py. Arguments are club names.
+/// Batched interface for rust/ios-tools/src/shared/swift.rs. Arguments are club names.
 /// Stdin contains rows of eight native float64 values, starting with a zero-based
 /// index into those names. Stdout contains five float64s per row, in launch order.
 @main enum SharedContact {

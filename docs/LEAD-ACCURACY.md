@@ -4,17 +4,11 @@ This offline fallback operates on the [paired camera replay](PAIRED-CAMERAS.md).
 
 ## Run
 
-Use the [vision environment](VISION.md) and the paired replay's `OUT` directory with its original results. Write to fresh private directories. Keep both versions for scoring. The middle copy simply carries over the two other cameras to complete the paired roster.
+The historical jig used a 960 × 540 image. The recovery check opens burst pixels only for an entirely missing native launch with a supported rest observation. Partial native readings remain unchanged. See the [combined camera check](CAMERA-ACCURACY.md#reproduce-privately) for the original private panels.
 
 ```sh
-python -m vision.lead_recovery "$OUT/render/data" "$OUT/results" "$OUT/recovered"
-cp "$OUT"/results/*-Behind.json "$OUT"/results/*-Trail.json "$OUT/recovered/"
-python -m vision.measurement_replay "$OUT/render" "$OUT/recovered" "$OUT/recovered-score" --run lead-recovery
-python -m vision.measurement_score "$OUT/recovered-score/roster.json" "$OUT/recovered-score/predictions.json" --baseline "$OUT/measurements/predictions.json"
-python -m unittest tests.test_lead_recovery
+cargo test --locked --manifest-path rust/lead/Cargo.toml --lib venue::camera_study::geometry
 ```
-
-Create the original `measurements` folder with the [native scorecard](MEASUREMENT-SCORE.md#use-existing-runs) first. The fallback reads only each Lead camera packet, calibration and native result. The scoring step alone joins reference labels.
 
 ## What changes
 

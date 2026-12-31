@@ -30,38 +30,27 @@ The three camera pipelines share event IDs. Never treat the angles as independen
 
 ## Reproducing a private run
 
-Use Python 3.13 with the repository requirements, OpenCV with FFmpeg, PyTorch, Node, Swift and the FFmpeg binary. The source requires the prior continuous archive, phone pilot, newly authored plans, rendered panels and previous exposure inventories. Personal videos, answer keys, private weights and prior exposures stay outside Git. See [the split protocol](MEASUREMENT-SPLITS.md) and [measurement standard](MEASUREMENT-STANDARD.md). A reviewer without the archives can run the fixture suite.
+To audit a private edition, set `RUN` to the working copy and `EXPOSED` to the same ordered Bash array of prior exposure files used for authoring. The first command checks the fit inputs. After fitting and completing the replacement captures, set `PRIOR_BAG_STREAMS` to the matching camera history and run the full check before freezing the submission. These checks write verification receipts in `protocol/` and the full check also writes the asset inventory. Preserve the frozen archive separately.
+
+```bash
+cargo run --locked --manifest-path rust/lead/Cargo.toml -- rtx-audit "$RUN" --exposed "${EXPOSED[@]}"
+# At the full verification step
+cargo run --locked --manifest-path rust/lead/Cargo.toml -- rtx-audit "$RUN" \
+  --full --camera-assets "$PRIOR_BAG_STREAMS" --exposed "${EXPOSED[@]}"
+```
+
+The [dated run card and source inventory](https://github.com/ichen27/physics-informed-ml-golf-sim/blob/cec19469e8f970729d14cfdd648ba89f1b41f364/docs/RTX-REFIT.md#reproducing-a-private-run) preserve the original archive dependencies, exposures, roles and execution order. Use the original frozen three-view dataset, distinct output directories, FFmpeg, Node and the [Rust tensor runtime](../rust/vision/README.md). A development window or known trigger time is privileged information. Keep it out of continuous detector comparisons.
+
+1. Use the [archived clip reader](../rust/lead/src/venue/flight_study/movie/rtx.rs) to check source hashes, roster, timing and split. It exposes RGB and labels separately.
+2. Use [registration](../rust/lead/src/zones/register.rs), [RGB detector fitting](../rust/vision/src/zones/fit.rs) and [setup fitting](../rust/vision/src/setup/zones.rs) on the authorized training inputs. Freeze the checkpoints and development threshold before predicting. The registration arm preserves its separate earlier model.
+3. Save the predictions and their hashes before opening test labels. For each arm call its scorer on the verified archive. Include every no-read, false response and excluded pose.
 
 ```sh
-python -m unittest discover -s tests -p 'test_rtx*.py'
+cargo test --release --locked --manifest-path rust/lead/Cargo.toml --lib zones::
+cargo test --locked --manifest-path rust/vision/Cargo.toml --lib zones:: -- --test-threads=1
 ```
 
-Use a new output directory and a predeclared run card. PRIOR is the original continuous experiment. FRESH is an independent temporal plan. PHONE is the three-view indoor pilot. Supply the same complete list of earlier exposure manifests in the same order to authoring and both audits.
-
-```bash
-set -eu
-python -m vision.rtx_edition "$RUN" --author "$PRIOR" "$FRESH" "$PHONE" --exposed "${EXPOSED[@]}"
-cp "$CARD" "$RUN/RUN.md"
-python -m vision.rtx_edition "$RUN"
-python -m vision.rtx_data "$RUN"
-python -m vision.rtx_audit "$RUN" --exposed "${EXPOSED[@]}"
-for arm in ball setup temporal metrics control shared; do
-  python -m "vision.rtx_$arm" "$RUN" train
-done
-python -m vision.rtx_register "$RUN" train --baseline "$REGISTER"
-```
-
-Render only the replacement plans from RUN/plans using the [continuous RTX capture pipeline](TEMPORAL-CAMERA.md). Verify each source transfer against the renderer SHA-256 and supply its original clubNN.npz filename. Supply the historical bag audit/streams.json as PRIOR_BAG_STREAMS for both variants of every previous camera event. Numeric-only exposure records have no video bytes. They remain part of the original event, family and seed checks. Execute the stages in order.
-
-```bash
-for panel in "$CAPTURE"/club??.npz; do
-  python -m vision.rtx_data "$RUN" --new "$panel"
-done
-python -m vision.rtx_audit "$RUN" --full --camera-assets "$PRIOR_BAG_STREAMS" --exposed "${EXPOSED[@]}"
-for stage in freeze predict score; do
-  python -m vision.rtx_run "$RUN" "$stage"
-done
-```
+The [Rust run coordinator](../rust/vision/src/rtx_run.rs) seals the seven sets of predictions before scoring. With the full private archive available, set `LEAD_RTX` and follow the [archived data checks](../rust/vision/README.md#reproduce-archived-comparisons).
 
 The run stores model artifacts and training manifests under each arm, the full video audit in protocol, and hash receipts in frozen.json and predictions.json. The predictors consume decoded pixels and declared settings. Scoring opens the held-out key only after all returns have been sealed. Treat newly scored families as exposed on the next run.
 
@@ -78,9 +67,8 @@ These are four runs on the same benchmark cameras. The row names identify which 
 | Trail | 113 | 47 | 25 | 17 | 2 |
 | Lead | 60 | 94 | 19 | 4 | 3 |
 
-None improved on the reference for core regulation strikes. Retain the previous app weights. To reproduce a transfer, unpack only the locked development clips under DEV with dev-inputs.json. Run this for each position name in lowercase.
+None improved on the reference for core regulation strikes. Retain the previous app weights. Use the existing frozen submissions for each position in lowercase. Launch-v1 inference remains retired.
 
 ```bash
-python -m vision.benchmark_run "$DEV" dev "$RUN/ball/$VIEW-DenseBall.pt" "$RUN/ball/$VIEW-PrecisionNet.pt" "$VIEW-dev.json" --device mps
-python -m vision.benchmark_score dev examples/benchmark/dev-answers.json "$VIEW-dev.json" --baseline examples/benchmark/dev-example.json
+cargo run --locked --release --manifest-path rust/lead/Cargo.toml -- benchmark-score dev examples/benchmark/dev-answers.json "$VIEW-dev.json" --baseline examples/benchmark/dev-example.json
 ```

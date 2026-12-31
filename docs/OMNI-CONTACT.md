@@ -2,7 +2,7 @@
 
 > **Deprecated for model use.** The historical environments, model exports and commands below are archived. Use the [current model sources and build instructions](ENVIRONMENTS.md).
 
-[The contact model](../vision/omni_contact.py) asks when the rendered club crosses the simulated surface. It leaves the ball flight, delivered club state, player movement and shot labels unchanged. An impact with the ground does not prove a strike. A practice swing can brush or cut turf beside a stationary ball.
+[The contact model](../rust/lead/src/venue/omni_stage/contact.rs) asks when the rendered club crosses the simulated surface. It leaves the ball flight, delivered club state, player movement and shot labels unchanged. An impact with the ground does not prove a strike. A practice swing can brush or cut turf beside a stationary ball.
 
 ## How the effect works
 
@@ -30,16 +30,13 @@ Across the [published roster](../examples/omniverse/scenes/schedule.jsonl), 111/
 
 ## Reproduce the ground audit
 
-Install the [vision dependencies](VISION.md) and prepare an [Arc Lab](https://github.com/ichen27/arc-lab) checkout with its Node dependencies installed. Set `ARC_LAB_ROOT` to the checkout. Run from this repository's root with a fresh output filename.
+Set `ARC_LAB_ROOT` to an [Arc Lab](https://github.com/ichen27/arc-lab) checkout with its Node dependencies installed. The Rust test replays all 252 synthetic assignments against the original and fitted support reports.
 
 ```sh
-mkdir -p private
-node vision/omni_events.mjs > private/ground-events.jsonl
-python -m vision.omni_ground_audit private/ground-events.jsonl private/ground-audit.json --arc "$ARC_LAB_ROOT"
-python -m unittest discover -s tests -p 'test_omni_ground_audit.py'
+LEAD_GROUND_AUDIT=1 cargo test --manifest-path rust/lead/Cargo.toml --locked --release --lib venue::omni_stage::scenes::ground:: -- --nocapture
 ```
 
-The [audit](../vision/omni_ground_audit.py) verifies that the ordered assignments match the published roster. It prepares each club and trajectory without rendering. The JSON summarizes passes, rejections, clipped crossings and responses by split and surface. Each row gives the synthetic scene index, ground response, onset in milliseconds relative to the scheduled impact, overlap in millimetres, clipping flag, `ground_ok` and exclusion reasons. A null onset means no crossing. A true `control` marks a whiff. Keep this diagnostic outside any blind inference inputs. It excludes event IDs, subject details and full paths.
+The [audit](../rust/lead/src/venue/omni_stage/scenes/ground.rs) verifies that the ordered assignments match the published roster. It prepares each club and trajectory without rendering. The JSON summarizes passes, rejections, clipped crossings and responses by split and surface. Each row gives the synthetic scene index, ground response, onset in milliseconds relative to the scheduled impact, overlap in millimetres, clipping flag, `ground_ok` and exclusion reasons. A null onset means no crossing. A true `control` marks a whiff. Keep this diagnostic outside any blind inference inputs. It excludes event IDs, subject details and full paths.
 
 ## Inspect individual cases
 
@@ -51,6 +48,6 @@ Rows use zero-based indices in the original roster. Onset is relative to the nom
 - Row 11, a 9-iron whiff, scrapes rough about 14 cm to the side at entry.
 - Row 25, sand wedge, enters sand 6.71 ms early. The exit is near 26 ms after impact, with a maximum sand overlap of 20.87 mm.
 
-Run `python -m unittest discover -s tests -p test_omni_contact.py` for controlled thin, grazing, late, heavy and whiff passes. OpenUSD enables the optional animation test. To review new attempts, pass the swing and matching roster row to `make_interaction(swing, row)` after fitting the club geometry. Keep the resulting plan separate from blind RGB inputs. Plans without the field retain the earlier effect.
+Run `cargo test --manifest-path rust/lead/Cargo.toml --locked --release --lib venue::omni_stage::tests::` for controlled thin, grazing, late, heavy and whiff passes. OpenUSD enables the optional animation test. To review new attempts, pass the swing and matching roster row to `make_interaction(swing, row)` after fitting the club geometry. Keep the resulting plan separate from blind RGB inputs. Plans without the field retain the earlier effect.
 
 Before revising the arc, collect synchronized high-speed side and down-the-line video with measured turf height and a marked sole. Compare first ground contact, ball departure, exit and debris direction on reserved shots. A correction to the head path must also preserve club speed, face, hand contact and the measured ball timing.

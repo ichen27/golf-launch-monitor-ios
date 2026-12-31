@@ -30,34 +30,27 @@ The training and evaluation generator uses `bag-v3`. Club review also retains an
 
 ## Try a foam flight
 
-Use the [Python environment](../README.md) from the repository root. A 90 mph launch at 23° elevation, 5° right, 4,500 rpm and 15° tilt gives about 33.66 yd of still-air foam carry under the midpoint surface assumptions.
+A 90 mph launch at 23° elevation, 5° right, 4,500 rpm and 15° tilt gives about 33.66 yd of still-air foam carry under the midpoint surface assumptions.
+
+The [native flight examples](../rust/lead/src/launch/tests.rs) demonstrate the foam air model and the Swift comparison. Run the camera and landing regressions from the repository root.
 
 ```sh
-python - <<'PY'
-from flight import FoamAir, OUTPUTS, simulate
-
-trace = []
-result = simulate([90, 23, 5, 4500, 15], FoamAir(7, 42.6), 1 / 960, trace)[0]
-print(dict(zip(OUTPUTS, result.round(2).tolist())))
-print(trace[96])  # 100 ms, forward/right/up in metres
-print(trace[-1])  # first landing
-PY
-python -m vision.coverage_report private/foam-schedule
-python -m unittest discover -s tests -p 'test_foam*.py'
+cargo run --release --locked --manifest-path rust/lead/Cargo.toml -- flight 90 23 5 4500 15 --foam-grams 7 --diameter-mm 42.6 --hz 960 --trace foam.csv
+cargo test --release --locked --manifest-path rust/lead/Cargo.toml --lib -- --include-ignored foam_response_and_swift_reference simulation::coverage:: simulation::curriculum::
 ```
 
 Compare the [training examples](../examples/coverage/bag-v3/foam-train.csv) and [evaluation examples](../examples/coverage/bag-v3/foam-eval.csv). Each contains the first 435 matched deliveries of its split. The two still-air carry columns use the same tee height, no net and the illustrative regulation coefficients. These are labels for inspection. The retired transfer model took noisy launch features. It never received landing distance, simulated material response or the hidden wind.
 
 ## How the simulator works
 
-- **Impact.** The [paired generator](../vision/paired_impact.py) resolves the same delivery against two balls. For normal closing speed v and reduced mass μ, compression x absorbs loading work ½μv² = ½kx²(1 + 8(x/D)²). Here D is ball diameter and k is effective stiffness in N/m. The fraction of energy returned is recovery × exp(−damping × x/D). Its square root sets normal restitution for the impulse calculation. The remaining normal energy is recorded in joules. Friction and grip limit spin. This is a lumped contact model. There is no time-resolved deformation or separate cell structure.
+- **Impact.** The [paired generator](../rust/lead/src/spin_evidence/simulation/curriculum/generate.rs) resolves the same delivery against two balls. For normal closing speed v and reduced mass μ, compression x absorbs loading work ½μv² = ½kx²(1 + 8(x/D)²). Here D is ball diameter and k is effective stiffness in N/m. The fraction of energy returned is recovery × exp(−damping × x/D). Its square root sets normal restitution for the impulse calculation. The remaining normal energy is recorded in joules. Friction and grip limit spin. This is a lumped contact model. There is no time-resolved deformation or separate cell structure.
 - **Uncertainty.** Nominal stiffness is 12, 22, 28 or 45 kN/m across the four scenarios with a 0.65–1.45 multiplier. Damping varies from 0.5 to 2.1. The recovery prior uses the earlier material response plus scatter and a 0.075 allowance before strain losses. These assumptions need compression and impact measurements. A polymer label or a [published foam design](https://patents.google.com/patent/US20040166961A1/en) cannot establish a particular ball's response.
-- **Air forces.** [Flight integration](../flight.py) uses relative air velocity, mass, diameter, speed-dependent drag, spin-dependent lift and lateral force, and exponential spin decay. A dimensionless surface parameter varies the drag transition and lift slope. Decay ranges from 0.10 to 0.45 per second. Outdoor foam scenarios sample horizontal wind components within ±4 m/s. Indoor air is still. The [sphere drag](https://www1.grc.nasa.gov/beginners-guide-to-aeronautics/drag-of-a-sphere/) and [spinning ball lift](https://www1.grc.nasa.gov/beginners-guide-to-aeronautics/ideal-lift-of-a-spinning-ball/) principles motivate the force model. The coefficient curves are unmeasured engineering assumptions.
+- **Air forces.** [Flight integration](../rust/lead/src/launch.rs) uses relative air velocity, mass, diameter, speed-dependent drag, spin-dependent lift and lateral force, and exponential spin decay. A dimensionless surface parameter varies the drag transition and lift slope. Decay ranges from 0.10 to 0.45 per second. Outdoor foam scenarios sample horizontal wind components within ±4 m/s. Indoor air is still. The [sphere drag](https://www1.grc.nasa.gov/beginners-guide-to-aeronautics/drag-of-a-sphere/) and [spinning ball lift](https://www1.grc.nasa.gov/beginners-guide-to-aeronautics/ideal-lift-of-a-spinning-ball/) principles motivate the force model. The coefficient curves are unmeasured engineering assumptions.
 - **Camera.** The renderer and full flight share the same midpoint equations. The renderer samples at 960 Hz for up to 112.5 ms and stops footage at the net or wall. The separate flight calculation runs until first landing and excludes bounce and roll. Published benchmark clips retain their original constant drag and zero foam lift.
 
 ## Reconstructing a launch
 
-The [Swift fit](../iOS/Core/Launch.swift) projects the evolving trajectory into the calibrated view at the actual observation times. It fits initial velocity and contact time against positions and apparent diameters. It assumes still air, surface 0.5 and decay 0.24 per second. A parity test checks the 100 ms position against Python.
+The [Swift fit](../iOS/Core/Launch.swift) projects the evolving trajectory into the calibrated view at the actual observation times. It fits initial velocity and contact time against positions and apparent diameters. It assumes still air, surface 0.5 and decay 0.24 per second. A parity test checks the 100 ms position against the Rust integrator and the archived reference.
 
 With valid optical spin the refit uses measured rpm and tilt. Otherwise it tries 0, 4,000 and 8,000 rpm backspin. It withholds the alternate reading if any fit fails or the spread exceeds 6 mph or 3° on either angle. These bounds are twice the benchmark tolerance. The middle scenario is an assumption. The three scenarios do not establish confidence intervals or cover all spin axes.
 
@@ -80,7 +73,7 @@ The Mac mini CPU run used three inference threads. Median and 95th percentile de
 
 ```sh
 D=examples/coverage/bag-v3
-python -m vision.benchmark_score dev examples/benchmark/dev-answers.json "$D/dev-refit.json" --baseline "$D/dev-baseline.json"
+cargo run --locked --release --manifest-path rust/lead/Cargo.toml -- benchmark-score dev examples/benchmark/dev-answers.json "$D/dev-refit.json" --baseline "$D/dev-baseline.json"
 ```
 
 A separate diagnostic projected the first field-test block's 435 foam strikes at 90 cm with viewing angles within ±15°, exact ball dimensions, 0.25 px centre noise and 0.30 px diameter noise. It bypassed image detection and used up to 24 flight frames. Original and alternate systems passed 219 and 258 strikes respectively with 36 no-reads each. This block informed the spin guard. Treat it as exploratory and reserve fresh data for confirmation. The simulator and refit share equations, so agreement cannot establish real accuracy.

@@ -8,10 +8,10 @@ See the [current model sources and approved motion packages](ENVIRONMENTS.md). F
 
 ## Check the source locally first
 
-Use Python 3.13 and the [repository setup](../README.md). The asset check needs only the standard library. Set SCENES to the extracted coupled release containing Rig, Motion.usda, venues.json, physics.json, level.json and the four venue folders. Keep all original notices. Private player assets, reference frames, recordings and calibrated profiles are outside this repository.
+Build the [Rust CLI](RUST-IMPACT.md) and put the lead executable on PATH. Set SCENES to the extracted coupled release containing Rig, Motion.usda, venues.json, physics.json, level.json and the four venue folders. Keep all original notices. Private player assets, reference frames, recordings and calibrated profiles are outside this repository.
 
 ```sh
-python -m vision.omni_eval "$SCENES"
+lead omni-eval "$SCENES"
 ```
 
 This checks the rig and SHA-256 fingerprints of the motion, physics, per-venue swing overrides, sets, cameras and textures. Stop on failure. An intentional new release needs its own reviewed fingerprints, frame checks and visual comparison. Changing a checksum just to pass the check defeats its purpose.
@@ -20,13 +20,18 @@ For a new camera capture, follow [Dimple camera capture](DIMPLE-CAPTURE.md). Che
 
 ## Rebuild the review
 
-This local path also needs OpenUSD (pxr), NumPy, Pillow, OpenCV and FFmpeg. Set FRAMES to the original directory containing divot, mats and flight. Choose a new destination. The review checks the render manifests, sample times and PNG contents against the reference passes.
+Build the Rust `lead` executable from the repository root. Put FFmpeg, ffprobe and the native OpenUSD `usdcat` executable on PATH. Labels use a locally installed Avenir Next, DejaVu Sans or Arial font. Set FRAMES to the original directory containing divot, mats and flight. Choose a new destination. The gallery checks the release, render manifests, sample times and PNG contents against the reference passes.
 
 ```sh
-python -m vision.physics_review "$SCENES" "$FRAMES" "$FRESH" --full-shot
+cargo build --locked --release --manifest-path rust/lead/Cargo.toml
+rust/lead/target/release/lead physics-review "$SCENES" "$FRAMES" "$FRESH" --full-shot
 ```
 
 Open index.html. Choose Behind, Trail or Lead in each row. **Original clip** plays the archived camera view. **Full shot** retains its framing, then continues the ball with the 3D path projected into the same camera. The player finishes 1.1 seconds after impact and the background then holds. The ball is 42.67 mm in diameter. The line and marker help locate it when its projection is tiny. Never use review movies, guides or held frames for detection, training or accuracy measurements. The separate Flight.mp4 follows the fairway shot.
+
+Use `--gallery` for just the original comparisons and follow camera. With neither option, the encoder produces the individual clips and an edited review. `--passes flight divot mats master` selects a subset of those passes. Standalone encodes check the requested clocks against the supplied rig. Only the gallery modes require exact release and capture hashes. Fonts, anti-aliasing and encoding can change display pixels. Preserve the original PNG buffers for analysis.
+
+Run `cargo test --locked --manifest-path rust/lead/Cargo.toml --lib venue::` for portable checks. To test against private originals, set `LEAD_PACKAGE` to the directory containing Release, `LEAD_FULL_SHOT` to the original full-shot archive and `LEAD_ROOM_FRAMES` to FRAMES. Run the same command with `-- --ignored venue::stage venue::check venue::reference venue::review` in place of the final `venue::`. The private checks compare the original paths, clock receipts and visibility endpoints and encode a short sample.
 
 | Scene | Physical model in the review | Limit |
 | --- | --- | --- |
@@ -48,10 +53,8 @@ See [the RTX field study](RTX-FIELD.md) for the checked motion variations, synch
 ## Validation
 
 ```sh
-python -m unittest discover -s tests -p 'test_venue*.py'
-python -m unittest discover -s tests -p 'test_omni_eval.py'
-COUPLED_SCENES="$SCENES" python -m unittest discover -s tests -p 'test_venue*.py'
-COUPLED_SCENES="$SCENES" python -m unittest discover -s tests -p 'test_omni_eval.py'
+cargo test --locked --manifest-path rust/lead/Cargo.toml --lib -- flight::indoor venue::
+lead omni-eval "$SCENES"
 ```
 
 Tests without the private release use small fixtures. The optional checks cover indoor contact, the 240 Hz camera handoff, outdoor landing, occlusion and rebound. The short native camera window is independent of the viewing replay. A position inferred from a recording's initial setup can be wrong at impact if the phone moved. A fresh render with checked poses and a separate set of measured shots would be needed to assess tracking accuracy.
@@ -63,21 +66,22 @@ Use the [controlled impact session](IMPACT-SESSION.md) to compare independently 
 Use the same verified source swing. For new material experiments the
 [Arc Lab engine](https://github.com/ichen27/arc-lab/tree/2364c853bb7b11046a0b7263b2f5a7f0667807ea/packages/physics)
 owns the club impulse, aerodynamic forces, barrier, ground contact, skid and roll.
-The earlier indoor return calculation in `venue_contact.py` is deprecated for new
+The earlier indoor return calculation in [the indoor solver](../rust/lead/src/flight/indoor.rs) is deprecated for new
 material experiments. It remains available to reproduce the approved release.
 These experimental overlays are **review only**. Never substitute them into
 the camera training, model evaluation or release directories.
 
-Use the Python setup above with OpenUSD Python bindings, NumPy and Node 24.
+Use the [Rust Lead CLI](../rust/lead/Cargo.toml), OpenUSD's `usdcat` and Node 24.
 Set ARC_LAB to a trusted local checkout of the linked revision. Use a new output
 folder outside SCENES. No Arc Lab npm packages are needed by this bridge.
 
 ```sh
-python -m vision.omni_eval "$SCENES"
-python -m vision.material_review "$SCENES" "$ARC_LAB" "$OUT/golf"
-python -m vision.material_review "$SCENES" "$ARC_LAB" "$OUT/foam" --ball foam
+lead omni-eval "$SCENES"
+lead material-review "$SCENES" "$ARC_LAB" "$OUT/golf"
+lead material-review "$SCENES" "$ARC_LAB" "$OUT/foam" --ball foam
 ARC_MATERIAL_CHECKOUT="$ARC_LAB" node --test tests/material_replay.test.mjs
-COUPLED_SCENES="$SCENES" ARC_LAB="$ARC_LAB" python -m unittest discover -s tests -p test_material_review.py
+LEAD_PACKAGE="$(dirname "$SCENES")" ARC_MATERIAL_CHECKOUT="$ARC_LAB" \
+  cargo test --locked --manifest-path rust/lead/Cargo.toml --lib -- flight::indoor::material:: --include-ignored
 ```
 
 Optionally supply `--golf-aero /path/to/coefficients.json` for a separate golf
@@ -90,7 +94,7 @@ source file hash and the layer includes the actual settings. With this option, t
 For a golf-only outdoor comparison, use a separate study file.
 
 ```sh
-python -m vision.material_review "$SCENES" "$ARC_LAB" "$OUT/study" --golf-study "$PROFILE"
+lead material-review "$SCENES" "$ARC_LAB" "$OUT/study" --golf-study "$PROFILE"
 ```
 
 The study exports **Fairway and Range only**. Choose this option or the older
@@ -150,13 +154,13 @@ accuracy from agreement between the engine and its exported positions.
 
 Keep the source selections as a control. For separate studies, [apply documented club corrections](TRACKMAN-CLUB-CORRECTIONS.md) or [compare a normalized range air calibration](RANGE-AIR.md). Neither option changes the approved motion packages.
 
-Install the same OpenUSD bindings, Python 3.13 environment and pinned Arc Lab
+Use the same Rust CLI, OpenUSD tools and pinned Arc Lab
 checkout used for the material review. Supply private TrackMan virtual range
 activity JSON files or a Trackman-Shots.csv containing raw and normalized
 columns. Use a fresh directory outside the release.
 
 ```sh
-python -m vision.trackman_replay "$SCENES" "$ARC_LAB" "$OUT/flights" "$EXPORT"
+lead trackman-replay "$SCENES" "$ARC_LAB" "$OUT/flights" "$EXPORT"
 ```
 
 Additional export paths can follow the first. Add `--golf-study "$PROFILE"` for
@@ -214,7 +218,7 @@ unpadded shot numbers from Replay.csv to the Club event's `contactStudy`
 values. Check `counts.ClubContact` in Review.json for coverage. These are
 simulated diagnostics for the selected head. Only the enabled effects appear.
 A replay with no such events omits both the file and the count.
-For example, the synthetic 80 mph iron test in `tests/test_trackman_replay.py`
+For example, the synthetic 80 mph iron test in `rust/lead/src/flight/indoor/material/trackman/tests.rs`
 uses a 4 mm high strike and a 0.98 face restitution multiplier. Its
 `sole.lossJ` is about 1.13 J before ball contact. The separate `shaft.dampingJ`
 is about 0.005 J during contact. Neither value is a TrackMan reading.
@@ -259,19 +263,26 @@ outside the approved model inputs.
 
 ### Optional RTX verification
 
-Run with the Python launcher bundled with Isaac Sim 6.0.1 on an RTX system.
+Start a local Kit render service on an RTX system. Select real-time ray tracing
+with denoising, disable motion blur, and set `KIT_PORT` to its local HTTP port.
+The machine needs read access to the source layers and the capture workspace.
 Use a new output folder. Choose one stage per unique filename in a batch.
 The capture selects Follow for individual tracks and Overview for Compare.
 In the latter case the position receipt follows the white marker and holds
 it at landing while the other simulations finish.
 
 ```sh
-"$ISAAC_SIM/python.sh" vision/trackman_kit.py "$OUT/probe" "$STAGE" --probe
-"$ISAAC_SIM/python.sh" vision/trackman_kit.py "$OUT/frames" "$STAGE"
+lead trackman-kit "$OUT/probe" "$STAGE" --probe --check-only
+lead trackman-kit "$OUT/probe" "$STAGE" --probe --kit-port "$KIT_PORT"
+lead trackman-kit "$OUT/frames" "$STAGE" --kit-port "$KIT_PORT"
 ```
 
-The probe samples distinct start, peak, touchdown and final times. Full
-capture steps the Kit timeline by eight time codes at a time. The exact
+To run the jobs separately, use `--prepare` with a new batch directory.
+Render each `request.json` with Kit and keep its `sharp.0001.png` beside
+the request. Repeat the command with a fresh output and `--from BATCH`.
+The importer checks the request, source digest and frame dimensions.
+The probe samples distinct start, peak, touchdown and final times. Each
+sample has its own offset layer. Full capture advances by eight time codes. The exact
 end key is included even if the last interval is shorter. A constant 30 fps
 movie rounds this partial interval up to the next display frame. Compare
 frames.json with the source positions, check the frame hashes and inspect

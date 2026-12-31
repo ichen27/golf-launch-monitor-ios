@@ -53,7 +53,7 @@ struct ContrastFrame {
     return result
   }
 
-  // Fixed-point coefficients of the 5x5, sigma 1 Gaussian used in vision/contrast.py.
+  // The contrast study uses the same 5×5 fixed-point Gaussian with sigma 1.
   private static let kernel: [Int16] = {
     let taps: [Int16] = [14, 62, 104, 62, 14]
     return taps.flatMap { a in taps.map { a * $0 } }

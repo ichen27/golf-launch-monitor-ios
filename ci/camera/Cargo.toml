@@ -1,0 +1,23 @@
+[package]
+name = "dimple-camera-ci"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.89"
+publish = false
+default-run = "dimple-camera-ci"
+
+[features]
+# The staging tools preserve the field order of their signed receipts.
+# Consumers of the read-only model checks can keep their own JSON order.
+default = ["ordered-receipts"]
+ordered-receipts = ["serde_json/preserve_order"]
+
+[dependencies]
+libc = "0.2"
+serde = "1"
+serde_json = "1"
+sha2 = "0.10"
+
+[[bin]]
+name = "dimple-camera-tools"
+path = "src/bin/tools.rs"

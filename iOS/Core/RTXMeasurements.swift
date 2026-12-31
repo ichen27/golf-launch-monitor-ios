@@ -368,7 +368,7 @@ extension RTXMeasurements {
     return hypot(center.x - observed.point.x, center.y - observed.point.y) <= 5
   }
 
-  /// Same 108 observations and missing-value encoding as vision.rtx_metrics.
+  /// Same 108 observations and missing-value encoding as lead::venue::rtx_metrics.
   /// An absent empty frame requires a separate measured address disk.
   static func features(
     seated: [UInt8], empty: [UInt8]?, pass: [[UInt8]], address: SIMD3<Double>? = nil,

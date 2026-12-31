@@ -23,7 +23,7 @@ final class ContrastCandidateTests: XCTestCase {
   }
 
   func testContrastMatchesPythonAtBothResolutionsAndPolarities() throws {
-    // Expected moments from vision/contrast.py on this 12 by 8 patch over a gray background.
+    // Archived contrast moments for this 12 by 8 patch over a gray background.
     for scale in [1, 2] {
       let back = try frame(scale: scale)
       let mark = try frame(scale: scale) { base, row in

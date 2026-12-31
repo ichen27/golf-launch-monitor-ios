@@ -1,6 +1,6 @@
 // node vision/swing_compare.cjs Previous.html Revised.html frames [--line] [--test]
 // Two trusted offline swing_orbit exports, rendered at a common camera and clock.
-// Encode into a fresh folder with python -m vision.swing_film output/Review.mp4 frames
+// Encode into a fresh folder with lead swing-film output/Review.mp4 frames
 const { chromium } = require("playwright-core");
 const { readFileSync, mkdirSync, writeFileSync, copyFileSync } = require("node:fs");
 const { join } = require("node:path");

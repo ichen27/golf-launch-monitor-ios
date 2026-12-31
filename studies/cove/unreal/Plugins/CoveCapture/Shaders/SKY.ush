@@ -1,0 +1,4 @@
+float3 d = -normalize(Eye.xyz);
+float2 uv = float2(.5+atan2(d.y,d.x)*.159154943,.5-asin(clamp(d.z,-1,1))*.31830989);
+float3 cloud = Texture2DSampleLevel(Clouds,CloudsSampler,uv,0).rgb;
+return lerp(float3(1.42,.96,.55),cloud*1.25,smoothstep(-.03,.17,d.z)*.99);

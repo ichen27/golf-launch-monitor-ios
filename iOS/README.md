@@ -4,6 +4,8 @@
 
 The app appears on the iPhone as **Dimple**. See [Brand](#brand) for the mark, colors and type.
 
+**Building from source.** Install stable Rust with Cargo on the Mac. The [Xcode staging step](Tools/stage-models.sh) builds a host utility to validate model files and copy offline prompts. It checks for rustup and Homebrew installations. For a custom toolchain or a prebuilt helper, see [camera build settings](../docs/CAMERA-CI.md). The simulator checks below also use Cargo. A full game build requires the [Unity player](#unity-graphics-in-swingscope).
+
 **Deprecated.** The older [three-camera RTX pack](../docs/RTX-LIVE.md) and its fallback exports cannot be included in current builds.
 
 On **Play**, choose **Range**, **Play a Course**, **Closest to the Pin** or **Shot Lab**. For a course, preview holes and set the round options before tapping **Choose position**. Under **Position**, choose where the phone will be mounted. For the upright **Behind** view use the [guided camera setup](#remember-camera-settings). The [horizontal instructions](#play-a-swing) cover Trail and Lead.
@@ -335,10 +337,16 @@ The app is named Dimple. Its mark is an orange ball with seven dimples, and the 
 - **Type** — Headlines and large numbers use Fraunces Soft. Controls and body text use the iPhone system font, so they follow the text size chosen in Settings.
 - **Controls** — Controls over the camera or the course are frosted pills that let the scene show through. One orange button on a screen marks the next thing to do.
 
-To regenerate the bundled fonts, wordmark and mark, download the Fraunces, Fraunces Italic and Bricolage Grotesque variable fonts and install `fonttools`, `brotli` and `uharfbuzz`. Then run the generator and redraw the icon.
+To regenerate the bundled fonts, wordmark and mark, download the [Fraunces regular and italic](https://github.com/google/fonts/tree/main/ofl/fraunces) and [Bricolage Grotesque](https://github.com/google/fonts/tree/main/ofl/bricolagegrotesque) variable TTFs. Run the Rust generator from the repository root with a new output directory. Review the files under `brand-output/iOS` and `brand-output/course` before copying the approved assets into the corresponding source folders. Preserve the bundled license files.
 
 ```sh
-python iOS/Tools/brand.py Fraunces.ttf Fraunces-Italic.ttf BricolageGrotesque.ttf
+cargo run --locked --manifest-path rust/ios-tools/Cargo.toml --features brand -- \
+  brand Fraunces.ttf Fraunces-Italic.ttf BricolageGrotesque.ttf brand-output
+```
+
+After updating the source folders, regenerate the icon and course pages.
+
+```sh
 (cd iOS && swift Tools/Icon.swift)
 (cd course && npm ci && npm run build && npm run range)
 ```

@@ -349,6 +349,73 @@ struct Placement {
     estimate: Option<[f64; 4]>,
 }
 
+/// Reconstruct the development grid's pre-confirmation choices. Keep the
+/// original tie-break order and insert each control at most once.
+fn shortlist(rows: &[Value]) -> Result<Vec<(i64, i64)>> {
+    use std::cmp::Reverse;
+    let mut ranks = Vec::new();
+    for row in rows {
+        let metric = |k: &str| row["all"][k].as_u64().ok_or("missing placement count");
+        ranks.push((
+            Reverse(metric("within_all")?),
+            metric("false_triggers")?,
+            Reverse(metric("scaled_pass")?),
+            row["angle"].as_i64().ok_or("missing placement angle")?,
+            row["cm"].as_i64().ok_or("missing placement height")?,
+        ));
+    }
+    ranks.sort_unstable();
+    let poses = ranks
+        .into_iter()
+        .map(|(_, _, _, a, h)| (h, a))
+        .collect::<Vec<_>>();
+    let controls = [
+        *poses
+            .iter()
+            .find(|&&(h, _)| h <= 20)
+            .ok_or("no low control")?,
+        *poses
+            .iter()
+            .find(|&&(_, a)| a == 90)
+            .ok_or("no rear control")?,
+        *poses
+            .iter()
+            .find(|&&(_, a)| a == 0)
+            .ok_or("no side-on control")?,
+        (10, 0),
+        (90, 0),
+    ];
+    let mut seen = BTreeSet::new();
+    Ok(poses
+        .into_iter()
+        .take(3)
+        .chain(controls)
+        .filter(|p| seen.insert(*p))
+        .collect())
+}
+#[test]
+fn frozen_grid_reconstructs_every_confirmation_pose() -> Result<()> {
+    let grid: Vec<Value> = load(root().join("examples/placement/grid.summary.json"))?;
+    let chosen = shortlist(&grid)?;
+    assert_eq!(
+        chosen,
+        [
+            (90, 45),
+            (30, 45),
+            (90, 60),
+            (10, 45),
+            (20, 90),
+            (90, 0),
+            (10, 0)
+        ]
+    );
+    let mut reversed = grid;
+    reversed.reverse();
+    assert_eq!(shortlist(&reversed)?, chosen);
+    reversed.retain(|r| r["angle"] != 90);
+    assert!(shortlist(&reversed).is_err());
+    Ok(())
+}
 #[test]
 fn camera_counts_include_missed_strikes() -> Result<()> {
     for (split, poses, swings) in [("grid", 36, 60), ("confirm", 7, 140)] {

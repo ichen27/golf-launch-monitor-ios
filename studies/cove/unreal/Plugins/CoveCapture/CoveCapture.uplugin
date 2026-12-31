@@ -1,0 +1,14 @@
+{
+  "FileVersion": 3,
+  "Version": 1,
+  "VersionName": "1.0",
+  "FriendlyName": "Cypress Cove capture",
+  "Description": "Editor-only range construction and matched offscreen camera plates",
+  "CanContainContent": false,
+  "Modules": [
+    { "Name": "CoveCapture", "Type": "Editor", "LoadingPhase": "PostEngineInit" }
+  ],
+  "Plugins": [
+    { "Name": "ProceduralMeshComponent", "Enabled": true }
+  ]
+}

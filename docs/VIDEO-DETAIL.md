@@ -6,7 +6,7 @@ For the separate one-swing skeleton, detailed finger chains and optional skin bi
 
 ## Prepare a swing
 
-Use the Python 3.13 environment, body tracks and equipment from [the paired-club export](VIDEO-CLUBS.md). Preserve an unchanged earlier copy. Replace the six body files and add the four PNGs from [the golfer build](VIDEO-GOLFER.md). Read [the fitting guide](VIDEO-REFINE.md) for motion and arm controls. The shared skeleton is metrically identical across the three appearances. A different body shape needs its own reach, clothing and socket checks.
+Use the Rust and OpenUSD tools, body tracks and equipment from [the paired-club export](VIDEO-CLUBS.md). Preserve an unchanged earlier copy. Replace the six body files and add the four PNGs from [the golfer build](VIDEO-GOLFER.md). Read [the fitting guide](VIDEO-REFINE.md) for motion and arm controls. The shared skeleton is metrically identical across the three appearances. A different body shape needs its own reach, clothing and socket checks.
 
 1. Run the paired export and geometry review with the new clothes. Put the sorted union of the flagged handle and exposed shaft keys into an optional space-separated CSV column named `detail_keys`. Check the strike separately. The corrective pass rejects strike keys.
 2. Export into a new folder. The local search ranks changes to wrist position, club orientation and elbow swivel. It tests up to 256 candidates per marked key against skinned upper-body triangles. It retains the previous pose if no candidate passes. Re-run the independent validator after every swap. A clear centreline can still leave clipping between the shaft surface and skin or during interpolation.
@@ -21,36 +21,22 @@ The sky uses [Limpopo Golf Course](https://polyhaven.com/a/limpopo_golf_course) 
 
 Starting from the original comparison camera dictionaries, write the new views locally. All distances are metres. The velocities are illustrative initial speeds in m/s. The 42.67 mm ball is tangent to a fitted face plane at the indexed strike. This construction can miss actual head geometry. Check the mesh and never substitute these launches for shot measurements.
 
-```python
-import json
-from pathlib import Path
+Call [`render::course_view`](../rust/lead/src/video_club/render.rs) with the path to `animated/<ID>.usdc`, the original camera JSON and the corresponding options object below. Save the three returned views keyed by ID in `views.json`. Set `sky_pitch` to −6 for H005 after fitting.
 
-from pxr import Usd
-
-from vision.video_detail_course import course_view
-
-settings = {
-    "H069": ("green", 11, 12.5, 84, 1.04, [1.22, 1.07, 0.71], 48, 18),
-    "H064": ("practice", 21, 11, 24, 0.92, [1.07, 1.26, 0.91], 51, 16),
-    "H005": ("tee", 26, 9, -146, 1.08, [1.21, 1.36, 0.82], 66, 11),
+```json
+{
+  "H069": {"setting":"green","seed":11,"distance":12.5,"azimuth":84,"light":1.04,"tint":[1.22,1.07,0.71],"speed":48,"launch":18},
+  "H064": {"setting":"practice","seed":21,"distance":11,"azimuth":24,"light":0.92,"tint":[1.07,1.26,0.91],"speed":51,"launch":16},
+  "H005": {"setting":"tee","seed":26,"distance":9,"azimuth":-146,"light":1.08,"tint":[1.21,1.36,0.82],"speed":66,"launch":11}
 }
-pack = Path("selection")
-old = json.loads(Path("Before/views.json").read_text())
-views = {}
-names = "setting seed distance azimuth light tint speed launch".split()
-for key, options in settings.items():
-    stage = Usd.Stage.Open(str(pack / "animated" / f"{key}.usdc"))
-    views[key] = course_view(stage, old[key], **dict(zip(names, options, strict=True)))
-views["H005"]["sky_pitch"] = -6.0
-(pack / "views.json").write_text(json.dumps(views, indent=2, allow_nan=False))
 ```
 
-Place `vision/video_club_render.py` and `vision/video_detail_course.py` together inside the private staging folder. The [indoor study](VIDEO-PHONE.md) adds the phone module and a room package. Run inside the approved Isaac Sim 6.0.1 environment with distinct output folders.
+The [indoor study](VIDEO-PHONE.md) also requires a room package. Run beside an approved local Kit `render.run` service with distinct output folders. To prepare stages offline, replace `--kit-port "$PORT"` with `--prepare`.
 
 ```sh
-./python.sh /in/video_club_render.py /in /out/test --venue course --probe --spp 10
-./python.sh /in/video_club_render.py /in /out/outdoor --venue course --spp 20 --size 800
-./python.sh /in/video_club_render.py /in /out/detail --venue course --probe --grip --spp 28 --size 800
+lead video-club-render /in /out/test --kit-port "$PORT" --venue course --probe --spp 10
+lead video-club-render /in /out/outdoor --kit-port "$PORT" --venue course --spp 20 --size 800
+lead video-club-render /in /out/detail --kit-port "$PORT" --venue course --probe --grip --spp 28 --size 800
 ```
 
 Inspect the probe before the full capture. The optional grip inspection centres a 48 cm window at the animated grip. Changing the viewpoint can expose wrist seams and occlusions. It provides a geometric inspection only. The fixed hands move with the club throughout.
@@ -59,4 +45,4 @@ Copy the frames and capture manifests back before ending the rental. Follow the 
 
 ## Validation
 
-Run the project checks with `bash ci/run.sh`. In the separate OpenUSD environment also run `python -m unittest discover -s tests -p 'test_video_*.py'`. The private run uses the projection audit with 30 development marks across three swings and 13 marked head locations. Head checks heavily favour one driver clip. Weak perspective isolates motion changes. Pinhole scores include the selected camera distances. Neither score establishes 3D accuracy. Use fresh, synchronised views and independent club measurements for that test.
+Run the project checks with `bash ci/run.sh`. With OpenUSD installed also run `cargo test --locked --manifest-path rust/lead/Cargo.toml --lib video_club::`. The private run uses the projection audit with 30 development marks across three swings and 13 marked head locations. Head checks heavily favour one driver clip. Weak perspective isolates motion changes. Pinhole scores include the selected camera distances. Neither score establishes 3D accuracy. Use fresh, synchronised views and independent club measurements for that test.

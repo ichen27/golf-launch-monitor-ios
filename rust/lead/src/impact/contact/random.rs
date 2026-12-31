@@ -2,8 +2,11 @@
 //! This is a statistical sampler for repeatable fits and date resampling.
 
 use std::sync::OnceLock;
+#[path = "random/mt.rs"]
+mod mt;
+pub use mt::Mt19937;
 
-pub(crate) struct Rng {
+pub struct Rng {
     state: u128,
     increment: u128,
     spare: Option<u32>,
@@ -11,7 +14,7 @@ pub(crate) struct Rng {
 
 // SeedSequence mixes the low-order seed words with padding before producing
 // four little-endian u64 words. The first word in each pair is PCG's high word.
-fn seed_words(seed: [u32; 4]) -> [u128; 2] {
+fn seed_words(seed: &[u32]) -> [u128; 2] {
     let mut key = 0x43b0d7e5_u32;
     let mut hash = |x: u32| {
         let word = x ^ key;
@@ -19,7 +22,8 @@ fn seed_words(seed: [u32; 4]) -> [u128; 2] {
         let product = word.wrapping_mul(key);
         product ^ (product >> 16)
     };
-    let mut pool = seed.map(&mut hash);
+    let mut pool: [u32; 4] =
+        std::array::from_fn(|i| hash(seed.get(i).copied().unwrap_or_default()));
     for i in 0..4 {
         for j in 0..4 {
             if i != j {
@@ -28,6 +32,14 @@ fn seed_words(seed: [u32; 4]) -> [u128; 2] {
                     .wrapping_sub(hash(pool[i]).wrapping_mul(0x4973f715));
                 pool[j] = word ^ (word >> 16);
             }
+        }
+    }
+    for &extra in seed.iter().skip(4) {
+        for slot in &mut pool {
+            let word = slot
+                .wrapping_mul(0xca01f9dd)
+                .wrapping_sub(hash(extra).wrapping_mul(0x4973f715));
+            *slot = word ^ (word >> 16);
         }
     }
     let mut key = 0x8b51f9dd_u32;
@@ -89,11 +101,16 @@ impl Strips {
 }
 
 impl Rng {
-    pub(crate) fn new(seed: u64) -> Self {
+    pub fn new(seed: u64) -> Self {
         Self::from_words([seed as u32, (seed >> 32) as u32, 0, 0])
     }
 
-    pub(crate) fn from_words(seed: [u32; 4]) -> Self {
+    pub fn from_words(seed: [u32; 4]) -> Self {
+        Self::from_entropy(&seed)
+    }
+
+    /// Wider study seeds are supplied least-significant word first.
+    pub(crate) fn from_entropy(seed: &[u32]) -> Self {
         let [initial, stream] = seed_words(seed);
         let increment = (stream << 1) | 1;
         let mut rng = Self {
@@ -113,7 +130,7 @@ impl Rng {
         ((self.state >> 64) as u64 ^ self.state as u64).rotate_right((self.state >> 122) as u32)
     }
 
-    pub(crate) fn draw(&mut self) -> u32 {
+    pub fn draw(&mut self) -> u32 {
         if let Some(high) = self.spare.take() {
             return high;
         }
@@ -122,11 +139,11 @@ impl Rng {
         bits as u32
     }
 
-    pub(crate) fn uniform(&mut self) -> f64 {
+    pub fn uniform(&mut self) -> f64 {
         (self.bits() >> 11) as f64 / (1u64 << 53) as f64
     }
 
-    pub(crate) fn normal(&mut self) -> f64 {
+    pub fn normal(&mut self) -> f64 {
         static TABLE: OnceLock<Strips> = OnceLock::new();
         let strips = TABLE.get_or_init(Strips::new);
         loop {
@@ -157,7 +174,7 @@ impl Rng {
 
     // Sensor noise uses a separate 23-bit Ziggurat, consuming one 32-bit
     // draw per fast-path sample. Casting doubles would shift the whole frame.
-    pub(crate) fn normal_f32(&mut self) -> f32 {
+    pub fn normal_f32(&mut self) -> f32 {
         static TABLE: OnceLock<Strips> = OnceLock::new();
         let strips = TABLE.get_or_init(Strips::new);
         let unit = |rng: &mut Self| (rng.draw() >> 8) as f32 / (1u32 << 24) as f32;
@@ -190,7 +207,7 @@ impl Rng {
         }
     }
 
-    pub(crate) fn index(&mut self, high: usize) -> usize {
+    pub fn index(&mut self, high: usize) -> usize {
         assert!((1..=u32::MAX as usize).contains(&high));
         let n = high as u32;
         if n == 1 {
@@ -207,7 +224,7 @@ impl Rng {
 
     // The permutation routine uses bit-mask rejection. Sampling without
     // replacement below uses multiply-high instead, even for its final shuffle.
-    pub(crate) fn permutation(&mut self, n: usize) -> Vec<usize> {
+    pub fn permutation(&mut self, n: usize) -> Vec<usize> {
         assert!(n <= u32::MAX as usize);
         let mut indices: Vec<_> = (0..n).collect();
         for i in (1..n).rev() {
@@ -223,7 +240,7 @@ impl Rng {
         indices
     }
 
-    pub(crate) fn sample(&mut self, n: usize, count: usize) -> Result<Vec<usize>, String> {
+    pub fn sample(&mut self, n: usize, count: usize) -> Result<Vec<usize>, String> {
         if count > n || n > u32::MAX as usize {
             return Err("unsupported sample size".into());
         }

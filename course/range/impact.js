@@ -1,5 +1,5 @@
 import { ballRadius } from "../scale.js";
-// Deterministic regulation-ball version of vision/foam.py and vision/shot_matrix.py.
+// Deterministic regulation-ball version of the Rust foam and shot matrix studies.
 // Mass in kg, offsets in mm. The defaults describe delivery, not static club loft.
 import { rad } from "../physics.js";
 

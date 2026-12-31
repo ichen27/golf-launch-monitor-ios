@@ -13,7 +13,7 @@ use std::{
 
 mod collection;
 pub use collection::{run, ORIGINAL};
-mod layer;
+pub(crate) mod layer;
 mod plan;
 pub(crate) mod tool;
 pub use plan::cases;

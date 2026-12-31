@@ -4,15 +4,19 @@ This offline study tests whether a camera pose is precise enough to use a relati
 
 ## Run the study
 
-Use the Python 3.13 environment from the [README](../README.md). Prepare the earlier primary history CSV and one day's paired archive using [the spin study](SPIN-EVIDENCE.md#session-and-history-inputs). When the CSV has a `measurement_kind` column, this study requires `Measurement` on each training row. This excludes blank and derived types. For older files without that column, supply only known primary records. Keep inputs, fitted parameters and shot-level output private. The output directory must be new.
+Use stable Rust and Cargo from the repository root. Prepare the earlier primary history CSV and one day's paired archive using [the spin study](SPIN-EVIDENCE.md#session-and-history-inputs). When the CSV has a `measurement_kind` column, this study requires `Measurement` on each training row. This excludes blank and derived types. For older files without that column, supply only known primary records. Keep inputs, fitted parameters and shot-level output private. The output directory must be new.
 
 ```sh
-python -m unittest discover -s tests -p 'test_delivery_calibration.py'
-python -m vision.delivery_calibration private/history.csv private/session.npz \
-  private/delivery --archive private/study/spin.npz
+cargo test --locked --manifest-path rust/lead/Cargo.toml --lib spin_evidence::delivery::
+cargo run --locked --release --manifest-path rust/lead/Cargo.toml -- \
+  delivery-calibration private/history.csv private/session.npz private/delivery
 ```
 
-Omit `--archive` to skip the eight-input Hybrid comparison. The archive must contain the previous study's frozen Hybrid results, shot IDs and replay predictions in matching order. Supply the identical input session. Matching IDs and replay alone cannot verify the provenance of an archive.
+Add `--archive private/study/spin.npz` for the eight-input Hybrid comparison. The archive must contain the previous study's frozen Hybrid results, shot IDs and replay predictions in matching order. Supply the identical input session. Matching IDs and replay alone cannot verify the provenance of an archive.
+
+To replay the split-axis candidate in [flight calibration](FLIGHT-CALIBRATION.md), pass `--delivery private/delivery/predictions.npz` with the same session. The flight reader checks the IDs, phone inputs, replay estimates and unchanged spin rates. The [Rust implementation](../rust/lead/src/spin_evidence/delivery.rs) keeps this offline comparison separate from app scoring.
+
+On the original Mac replay, the Rust output matched the stored session predictions to within 0.0000001 in their respective units. Regenerating the chronological forest fits changed the reported mean absolute errors by at most 0.109 rpm and 0.00725°. The read and joint pass counts did not change. The archived tables retain the original values.
 
 ## Check field dependence before interpreting accuracy
 

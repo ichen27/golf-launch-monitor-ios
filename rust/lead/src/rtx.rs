@@ -5,12 +5,12 @@ use sha2::{Digest, Sha256};
 use std::{fs, path::Path};
 
 mod batch;
-mod kit;
+pub(crate) mod kit;
 mod sensor;
 mod stage;
 pub(crate) use stage::validate_stage;
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;
 
 pub(crate) const REVISION: &str = "2bbea15b6fae226dffc55dca1636b33603eebcb5";
 const START: f64 = 310.;

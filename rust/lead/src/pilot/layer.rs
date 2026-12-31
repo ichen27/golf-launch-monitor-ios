@@ -14,7 +14,7 @@ fn matrix(m: DMat4) -> String {
 
 /// The captured divot belongs to the reference motion. Hold each animated
 /// response mesh at its address value instead of replaying that motion.
-pub(super) fn address(package: &Path) -> Result<String> {
+pub(crate) fn address(package: &Path) -> Result<String> {
     let src = tool::usdcat(
         &package.join("Release/Fairway/Views.usda"),
         Some("/World/Venue/Set/Response"),
@@ -54,7 +54,7 @@ pub(super) fn address(package: &Path) -> Result<String> {
 }
 
 // These intensities correspond to the lights in the hash-pinned release.
-fn venue(out: &mut String, venue: &str, level: f64, turf: &str) -> Result<()> {
+pub(crate) fn venue(out: &mut String, venue: &str, level: f64, turf: &str) -> Result<()> {
     let lights: &[(&str, f64)] = match venue {
         "Fairway" | "Range" => &[("Sun", 1590.), ("Sky", 5980.)],
         "Bay" => &[

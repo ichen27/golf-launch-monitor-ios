@@ -11,8 +11,8 @@ The check uses the [published schedule](../examples/omniverse/scenes/schedule.js
 The former rear wall extended along the face normal. At address this placed the rear of a lofted club too far below the face. The review geometry keeps the face, ball, socket, grip, shaft, delivered velocity and event timing fixed.
 
 - For irons and wedges, the blade and rim extend back along the nominal sole, using the reference loft less the bounce angle. Bounce defaults to an assumed 4° where the profile lacks a value. The separate cosmetic bounce patch is omitted.
-- For three and five woods, the [revised shell](../vision/omni_equipment.py) follows a level rearward axis at the reference loft. The face plane and widths stay fixed. The original elliptical cross sections retain their heel-to-toe curvature, with an assumed gradual reduction in height of up to 16% toward the tail. The weight follows the local surface normal. Driver geometry stays unchanged.
-- The [lie check](../vision/omni_lie.py) runs the [swept sole audit](OMNI-CONTACT.md) again with that geometry and the original surface. Only a remaining mat overlap can trigger a separate tee variant. The club trajectory and ball center stay in world coordinates throughout.
+- For three and five woods, the [revised shell](../rust/lead/src/venue/omni_stage/equipment.rs) follows a level rearward axis at the reference loft. The face plane and widths stay fixed. The original elliptical cross sections retain their heel-to-toe curvature, with an assumed gradual reduction in height of up to 16% toward the tail. The weight follows the local surface normal. Driver geometry stays unchanged.
+- The [lie check](../rust/lead/src/venue/omni_stage/lie.rs) runs the [swept sole audit](OMNI-CONTACT.md) again with that geometry and the original surface. Only a remaining mat overlap can trigger a separate tee variant. The club trajectory and ball center stay in world coordinates throughout.
 
 The original thresholds still apply at 0.25 ms intervals from −80 to +80 ms. Reject more than 2 mm of mat intrusion, 25 mm of soil intrusion or 40 mm in sand, and reject clipped contact intervals. The sampled proxy covers the blade and rim or lower shell. It omits small details such as the port rim, grooves and hosel. The approximate profiles and thresholds need validation with real equipment.
 
@@ -41,14 +41,19 @@ Rows use zero-based indices. Rows 71 and 72 now brush the fairway with no soil o
 
 ## Reproduce
 
-Install the [vision dependencies](VISION.md) and prepare [Arc Lab](https://github.com/ichen27/arc-lab) with its Node dependencies. Set `ARC_LAB_ROOT` to its checkout. Run from the repository root with a new output filename.
+Set `ARC_LAB_ROOT` to an [Arc Lab](https://github.com/ichen27/arc-lab) checkout with its Node dependencies installed. To write a fresh fitted-lie report, use the original synthetic event roster. The command refuses to replace an existing report.
 
 ```sh
 mkdir -p private
-export DIMPLE_OMNI_EVENTS=private/lie-events.jsonl
-node vision/omni_events.mjs > "$DIMPLE_OMNI_EVENTS"
-python -m vision.omni_lie "$DIMPLE_OMNI_EVENTS" private/lie-audit.json --arc "$ARC_LAB_ROOT"
-python -m unittest discover -s tests -p 'test_omni_lie.py'
+node vision/omni_events.mjs > private/lie-events.jsonl
+cargo run --locked --manifest-path rust/lead/Cargo.toml -- omni-lie \
+  private/lie-events.jsonl private/lie-audit.json --arc "$ARC_LAB_ROOT"
+```
+
+Run this local geometry check to compare all 252 assignments against the two stored reports.
+
+```sh
+LEAD_GROUND_AUDIT=1 cargo test --manifest-path rust/lead/Cargo.toml --locked --release --lib venue::omni_stage::scenes::ground:: -- --nocapture
 ```
 
 The audit requires the exact scheduled assignments. `before_ok` refers to the original equipment, `profile_ok` to the revised equipment on the same lie, and `ground_ok` to the actual rendered choice. `variant` identifies the alternative scenes. Overlaps and insert depths are in millimetres. Keep the report separate from blind image inputs. OpenUSD enables the optional geometry tests. The six review examples and the alternate pair use the event and Arc Lab paths above.

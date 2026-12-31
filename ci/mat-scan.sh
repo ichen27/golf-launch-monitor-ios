@@ -66,20 +66,28 @@ camera_tests=(
   -only-testing:SwingScopeTests/PortraitAnalysisTests/testBehindPredictionDoesNotOverrideLaunchChecks
 )
 
+# The installed controller supplies a pinned, credential-free binary. A hosted
+# build compiles the same helper for the exact proposed checkout.
+if [[ -z "${DIMPLE_CI_TOOLS:-}" ]]; then
+  tools_dir="${CARGO_TARGET_DIR:-$PWD/ci/camera/target}"
+  cargo build --locked -j2 --manifest-path ci/camera/Cargo.toml \
+    --bin dimple-camera-tools --target-dir "$tools_dir"
+  # Xcode stages resources in a separate test host. A relative Cargo target
+  # works here but will resolve against a different directory in its build phase.
+  DIMPLE_CI_TOOLS="$(cd "$tools_dir" && pwd -P)/debug/dimple-camera-tools"
+fi
+[[ "$DIMPLE_CI_TOOLS" == /* && -f "$DIMPLE_CI_TOOLS" && -x "$DIMPLE_CI_TOOLS" ]] || {
+  echo "Expected an absolute path to an executable camera test helper." >&2
+  exit 1
+}
+
 run_tests() {
   local results="$SCAN_HOST/Camera.xcresult"
   xcodebuild test-without-building -xctestrun "$SCAN_HOST"/DerivedData/Build/Products/*.xctestrun \
     -destination "platform=iOS Simulator,id=$SCAN_PHONE" -parallel-testing-enabled NO -jobs 2 \
     -resultBundlePath "$results" "${camera_tests[@]}"
   # Xcode can exit successfully if a test selector no longer matches.
-  xcrun xcresulttool get test-results summary --path "$results" | python3 -c '
-import json, sys
-summary = json.load(sys.stdin)
-passed = summary["passedTests"]
-if passed < 100 or passed != summary["totalTestCount"]:
-    sys.exit(f"Expected the full camera suite (at least 100 passes), got {passed} passes")
-print(f"Camera tests passed: {passed}")
-'
+  xcrun xcresulttool get test-results summary --path "$results" | "$DIMPLE_CI_TOOLS" summary
 }
 
 if [[ "${1:-all}" == test ]]; then
@@ -114,10 +122,8 @@ id=10000000-0000-4000-8000-000000000001
 printf '[{"id":"%s","movie":"%s/%s/swing.mov","anchor":{"x":480,"y":270},"marker":1}]' \
   "$id" "$host" "$id" > "$host/missing.json"
 for view in lead trail close; do
-  "$host/features" --side "$view" "$host/missing.json" | python3 -c '
-import json, sys
-assert json.load(sys.stdin) == {"id": sys.argv[1], "position": sys.argv[2]}
-' "$id" "$view"
+  "$host/features" --side "$view" "$host/missing.json" | \
+    "$DIMPLE_CI_TOOLS" check-extractor "$id" "$view"
 done
 mkdir "$host/iOS"
 ln -s "$PWD/course" "$PWD/examples" "$host/"
@@ -128,15 +134,7 @@ sed -i '' '/\/\* Embed golf player on iPhone \*\/,$/d' "$project/project.pbxproj
 plutil -lint "$project/project.pbxproj"
 
 if [[ "${1:-all}" == build ]]; then
-  device=$(xcrun simctl list devices available -j | python3 -c '
-import json, sys
-devices = json.load(sys.stdin)["devices"]
-phones = [d for runtime, items in reversed(list(devices.items())) if ".iOS-" in runtime
-          for d in items if d["name"].startswith("iPhone")]
-if not phones:
-    sys.exit("Install an iOS simulator runtime with an iPhone device.")
-print(next((d for d in phones if d["name"] == "iPhone 17"), phones[0])["udid"])
-')
+  device=$(xcrun simctl list devices available -j | "$DIMPLE_CI_TOOLS" device)
 else
   # simctl chooses the newest installed runtime compatible with this model.
   owned_device=$(xcrun simctl create "${DIMPLE_CI_DEVICE_NAME:-Camera-$(uuidgen)}" \
@@ -147,9 +145,11 @@ fi
 xcodebuild build-for-testing -project "$project" -scheme SwingScope -configuration Debug \
   -destination "platform=iOS Simulator,id=$device" -derivedDataPath "$host/DerivedData" \
   -parallel-testing-enabled NO -jobs 2 SWIFT_OPTIMIZATION_LEVEL=-Onone ENABLE_DEBUG_DYLIB=NO \
+  "DIMPLE_CI_TOOLS=$DIMPLE_CI_TOOLS" \
   "${camera_tests[@]}"
 
 if [[ "${1:-all}" == build ]]; then
+  printf 'DIMPLE_CI_TOOLS=%s\n' "$DIMPLE_CI_TOOLS" >> "$GITHUB_ENV"
   printf 'SCAN_HOST=%s\nSCAN_PHONE=%s\n' "$host" "$device" >> "$GITHUB_ENV"
   trap - EXIT
 else

@@ -16,41 +16,23 @@ The [separate off-station diagnostic](BEHIND-ACCURACY.md#separate-off-station-sp
 
 - Use the [measurement protocol](MEASUREMENT-STANDARD.md). The original [paired camera panel](PAIRED-CAMERAS.md) remains development data. Generate a new `camera-accuracy-v1` training panel and a separate confirmation panel. Each contains 500 swing families plus 50 matched whiffs, with Behind, standard Trail and Lead views. New engine streams use different keys and nonoverlapping render seed ranges. The same simulated dynamics, renderer and mount assumptions appear in all three panels.
 - Freeze the camera packs and native runners. Use the same selected club, original frame window and trial lighting for each before/after comparison. Keep the evaluator's event files, true trajectory, requested settings and reference labels outside prediction. Preserve the original order of every camera packet.
-- The [residual model](../vision/camera_calibration.py) fits a robust linear regression per returned field using measured quantities, availability flags, selected club properties, interaction terms and native camera diagnostics. Behind includes a second fit available in the Mac runner. Each head learns the difference from the geometric estimate. Standardize on training only, bound feature extrapolation and cap the change in physical units. Preserve source, missing values, optical spin and projections. This does not add an independent detector for unobserved club or impact quantities.
+- The [residual model](../rust/lead/src/venue/camera_study/calibration.rs) fits a robust linear regression per returned field using measured quantities, availability flags, selected club properties, interaction terms and native camera diagnostics. Behind includes a second fit available in the Mac runner. Each head learns the difference from the geometric estimate. Standardize on training only, bound feature extrapolation and cap the change in physical units. Preserve source, missing values, optical spin and projections. This does not add an independent detector for unobserved club or impact quantities.
 - Require 80 training and 80 development observations per field. On development compare ridge penalties 5, 50 and 500 with half or full correction against no change. Require at least 1.5% lower MAE, at most 5% higher p95 absolute error and no fewer individual successes where there is a tolerance. Revert a group of corrections if joint successes decline from geometry alone on development. This rule does not guarantee gains on other data.
 - Freeze one model before evaluating the reserved returns. Count every strike and control. Compare joint success on all strikes and MAE on common reads. Intervals use 10,000 paired bootstrap resamples of whole swing families with seed 27. The study has exactly one strike per family per view. Intervals exclude variation from training, camera setup and transfer to real phones.
 
 ## Reproduce privately
 
-Use the Python vision environment, Node and paired native prerequisites in [the original replay instructions](PAIRED-CAMERAS.md). Run from the repository root. Use a new private study directory and retain the development run. Allow around 12 GB for the two additional panels. On shared machines queue heavy generation and replay jobs. Keep camera packs, fitted coefficients and per-shot records private.
+Use the [Rust replay](../rust/lead/src/venue/camera_study.rs) with the December archive. It keeps the current 1× Main setup separate from these historical camera comparisons. The portable tests require Rust. The private check expects `model.json`, the `train`, `dev` and `test` directories, and saved `development` and `reserved` outputs. It verifies the original frozen inputs and recalculates the calibration and scores in memory.
 
 ```sh
-# OUT points to a completed standard paired camera run with render, results and native.
-A="$OUT/accuracy"
-mkdir -p "$A/dev"
-ln -s "$OUT/render/data" "$A/dev/data"
-ln -s "$OUT/render/roster.json" "$A/dev/roster.json"
-ln -s "$OUT/results" "$A/dev/results"
+cargo test --locked --manifest-path rust/lead/Cargo.toml --lib venue::camera_study
 
-for split in train test; do
-  python -m vision.paired_render "$A/$split" --workers 2 --calibration-split "$split"
-  python -m vision.paired_native "$A/$split/data" "$OUT/native" "$A/$split/results"
-done
-for split in train dev test; do
-  python -m vision.camera_study geometry "$A/$split"
-done
-python -m vision.camera_study fit "$A/train" "$A/dev" "$A/model.json"
-python -m vision.camera_study compare "$A/train" "$A/dev" "$A/model.json" "$A/development"
-shasum -a 256 "$A/model.json"
-python -m vision.camera_study compare "$A/train" "$A/dev" "$A/model.json" "$A/reserved" --test "$A/test"
+# With the original private archive
+LEAD_CAMERA_REPLAY="$A" cargo test --release --locked --manifest-path rust/lead/Cargo.toml \
+  --lib venue::camera_study -- --nocapture
 ```
 
-The study checks grouped membership and hashes the input archives before fitting. The comparison rechecks the training and development inventory, camera setup files, native responses and refits. It checks the combined inventory for test overlap before scoring. Save all five output files together. The [scorecard](MEASUREMENT-SCORE.md) explains the paired fields in `score.json`. Use `baseline.json` for the original readings. The comparison is specific to these runners. Launch benchmark v1 withholds selected club and uses different camera inputs, including lens distortion. This experiment cannot replace the [four locked panels](LAUNCH-BENCHMARK.md) or establish a new benchmark score.
-
-```sh
-python -m unittest tests.test_behind_geometry tests.test_behind_speed tests.test_trail_geometry tests.test_lead_recovery tests.test_camera_calibration
-node --test course/engine/spin-pilot.test.js
-```
+The archived geometry test checks 24 Behind tracks, 24 Trail tracks and one recovered Lead burst. Calibration and reporting use the archived geometry for all 550 attempts in each split. These checks do not re-render the scenes or run a new detector.
 
 ## Frozen comparison on unseen simulated swings
 

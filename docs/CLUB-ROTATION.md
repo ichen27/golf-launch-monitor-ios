@@ -6,7 +6,7 @@ This offline study tests whether the change in a projected clubhead angle adds u
 
 A ball launched from rest receives impulse equal to its mass times launch velocity. The club receives the opposite impulse. For a free head with known inertia and contact geometry, the change in angular momentum is the cross product of the ball impulse and the vector from the head's center of mass to the contact point. After removing the contribution of a center strike, two in-plane offsets remain unknown. One projected edge rate supplies only one equation. Two well-separated directions fixed to the same rigid head can supply two independent equations.
 
-Run `python -m vision.rotation_limit` after installing the [core dependencies](../README.md). The [saved synthetic results](../examples/benchmark/rotation-limit.json) cover 3,000 simulated driver strikes, a 40° off-axis view looking down 20°, and uniform offsets within ±18 mm horizontally and ±12 mm vertically. The table assumes independent 2° angular noise per frame at 240 fps. The rate difference uses two samples on either side, giving a noise standard deviation of twice the frame rate times the angle noise.
+Run `cargo run --locked --release --manifest-path rust/lead/Cargo.toml -- rotation-limit` from the repository root. The [saved synthetic results](../examples/benchmark/rotation-limit.json) cover 3,000 simulated driver strikes, a 40° off-axis view looking down 20°, and uniform offsets within ±18 mm horizontally and ±12 mm vertically. The table assumes independent 2° angular noise per frame at 240 fps. The rate difference uses two samples on either side, giving a noise standard deviation of twice the frame rate times the angle noise.
 
 | Input to the idealized inverse | Horizontal MAE | Height MAE | Both within 5 mm |
 | --- | ---: | ---: | ---: |
@@ -19,10 +19,10 @@ This is a sensitivity calculation with instantaneous orthographic rates. It gran
 
 ## Replay one phone recording
 
-Install the [vision dependencies](VISION.md) and run
+Install stable Rust, Cargo, FFmpeg and ffprobe and run
 
 ```sh
-python -m vision.club_rotation private/shot.mov private/club.json
+cargo run --locked --release --manifest-path rust/lead/Cargo.toml -- club-rotation private/shot.mov private/club.json
 ```
 
 Use a fixed 1920 × 1080 landscape camera at 240 fps. Supply a JSON object with the following fields from a calibrated, undistorted [burst replay](BURST-REPLAY.md).
@@ -38,7 +38,7 @@ The output includes candidate observations and a `projected` object or null. Ima
 
 ## Compare on paired data
 
-Run `python -m vision.rotation_replay private/paired.npz`. The archive needs three chronological N × 4 arrays, one row per attempt with NaN for missing values. Use at least 15 attempts.
+From the repository root, run `cargo run --locked --release --manifest-path rust/lead/Cargo.toml -- rotation-replay private/paired.npz`. The archive needs three chronological N × 4 arrays, one row per attempt with NaN for missing values. Use at least 15 attempts.
 
 - `base` contains frozen estimates of horizontal strike offset in mm, strike height in mm, spin rate in rpm and signed axis in degrees. Use the same launch inputs across spin comparisons. Use an earlier historical median or a pre-existing strike model as a control.
 - `truth` contains matched primary references in the same units, sign conventions and order.
@@ -49,7 +49,7 @@ Each target has a separate ridge correction with penalty 20, training-fold stand
 The five contiguous folds can train on later swings. The second comparison trains only on the first two thirds and scores the last third. Neither protects against tuning on the recording session. Check performance again on a separate date with independent timing calibration and strike labels before changing scoring. Keep personal footage, fitted weights and reference data private.
 
 ```sh
-python -m unittest tests.test_club_rotation tests.test_rotation_limit
+cargo test --locked --release --manifest-path rust/lead/Cargo.toml --lib spin_evidence::contrast::
 ```
 
 ## Follow-up

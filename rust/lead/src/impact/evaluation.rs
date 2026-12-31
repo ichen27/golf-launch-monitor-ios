@@ -1,6 +1,7 @@
 //! Historical five-coefficient baseline, kept separate from the newer
 //! seven-coefficient air study. The published cohort is virtual range only.
 pub(crate) use super::contact::forest::estimate_spin;
+pub mod prior;
 use super::{fit_reference, run::save};
 use crate::{
     launch::{self, Air, Shot, OUTPUTS},
@@ -184,10 +185,10 @@ pub fn normalized_history(path: &Path) -> Result<Vec<Record<10>>> {
 }
 
 impl Record<10> {
-    pub(super) fn launch(&self) -> Shot {
+    pub(crate) fn launch(&self) -> Shot {
         self.values[..5].try_into().unwrap()
     }
-    pub(super) fn target(&self) -> Shot {
+    pub(crate) fn target(&self) -> Shot {
         self.values[5..].try_into().unwrap()
     }
 }

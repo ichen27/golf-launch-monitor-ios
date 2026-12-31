@@ -161,7 +161,7 @@ fn export_retimes_every_key_and_refuses_stale_or_missing_batches() -> Result<()>
     Ok(())
 }
 
-fn mock_service(
+pub(crate) fn mock_service(
     count: usize,
     mut receive: impl FnMut(Value) + Send + 'static,
 ) -> Result<(u16, std::thread::JoinHandle<()>)> {

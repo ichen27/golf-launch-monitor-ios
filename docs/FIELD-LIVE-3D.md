@@ -25,7 +25,7 @@ or one `Library/Application Support/Golfers/<UUID>` folder. Preserve the
 original Swift uppercase UUID folder names. Only JSON metadata is read.
 
 ```bash
-python -m vision.field_live3d "$library" attempts.csv
+cargo run --locked --manifest-path rust/lead/Cargo.toml -- field-live3d "$library" attempts.csv
 ```
 
 Read each position and outcome separately. Omitted counts are zero.
@@ -90,7 +90,7 @@ your path. Run the optional check against the original attempt roster.
 Use a fresh output filename so a later check cannot overwrite labels.
 
 ```bash
-python -m vision.field_live3d "$library" attempts.csv \
+cargo run --locked --manifest-path rust/lead/Cargo.toml -- field-live3d "$library" attempts.csv \
   --lead-pairing private/lead-pairing.csv
 ```
 
@@ -117,13 +117,14 @@ or a clock that disagrees with its own movie stops the check.
 ## Replay the Lead trigger on synthetic training clips
 
 Use a completed Lead render export with its manifests and full-range
-H.264 videos. From the repository root, with Swift, FFmpeg and the
-project's Python environment available, run
+H.264 videos. This reproduces the historical 0.5× study. Use the
+[1× Main protocol](LEAD-MAIN.md) for current Lead work. From the
+repository root, with Swift, FFmpeg and the Rust `lead` command on PATH, run
 
 ~~~bash
 mkdir -p /tmp/lead-check
 bash iOS/Tools/strike-audit.sh /tmp/lead-check/strike
-python -m vision.lead_trigger_audit "$RENDER_ROOT" /tmp/lead-check/strike \
+lead lead-trigger-audit "$RENDER_ROOT" /tmp/lead-check/strike \
   /tmp/lead-check/train-trigger.json --split train
 ~~~
 

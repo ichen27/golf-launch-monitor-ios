@@ -6,7 +6,7 @@ The [Play calibration](../iOS/README.md#optional-3d-mat-scan) separately verifie
 
 ## Inputs
 
-Use the [project Python environment](../README.md) with `requirements.txt`. Keep camera files, manifests, labels, results and models private.
+Install stable Rust and FFmpeg with `ffprobe`. Keep camera files, manifests, labels, results and models private.
 
 1. Prepare one JSONL roster per position, in attempt order. Use the original capture UUID for each saved clip. Keep an independent UUID and null features for every unfilmed attempt. The Behind [native feature extractor](../iOS/Tools/BehindVideoFeatures.swift) already emits `id` and eight fusion features. Give it the clip UUID in the camera manifest. Use its camera mode with a frozen crop head as described in [the Behind procedure](RTX-LIVE.md). An absent vector, including a Swift-omitted key, stays missing. Never write zeros for a missing vector.
 2. List one sidecar path per line in `sidecars.txt`. Paths are absolute or relative to that list. Keep the original UUID directory names. Do not list a clip and a shot for the same ID. UUID matching ignores letter case. Duplicate IDs and conflicts in the video roster stop processing. Extra sidecars do not add attempts.
@@ -57,16 +57,16 @@ Freeze the extractor, feature order and image window for each experiment. Use on
 The synthetic tests create temporary examples, exercise both classes and verify that uncovered attempts survive prediction.
 
 ```sh
-python -m unittest discover -s tests -p test_ground_video.py -v
+cargo test --locked --manifest-path rust/lead/Cargo.toml --lib venue::capture::
 ```
 
 With private inputs available, audit coverage first. Use a fresh output path. Select `trail`, `lead` or `close` in place of `behind` for the corresponding experiment.
 
 ```sh
-python -m vision.ground_video behind private/train-video.jsonl private/train-sidecars.txt
-python -m vision.ground_video behind private/train-video.jsonl private/train-sidecars.txt \
+cargo run --locked --manifest-path rust/lead/Cargo.toml -- ground-video behind private/train-video.jsonl private/train-sidecars.txt
+cargo run --locked --manifest-path rust/lead/Cargo.toml -- ground-video behind private/train-video.jsonl private/train-sidecars.txt \
   --train private/train-labels.jsonl --output private/ground-behind.json
-python -m vision.ground_video behind private/dev-video.jsonl private/dev-sidecars.txt \
+cargo run --locked --manifest-path rust/lead/Cargo.toml -- ground-video behind private/dev-video.jsonl private/dev-sidecars.txt \
   --model private/ground-behind.json > private/dev-scores.jsonl
 ```
 

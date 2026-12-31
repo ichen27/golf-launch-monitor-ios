@@ -9,7 +9,7 @@ use super::{
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-mod optimizer;
+pub(crate) mod optimizer;
 #[cfg(test)]
 mod tests;
 

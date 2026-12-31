@@ -16,9 +16,9 @@ also works if the study omits ball properties. A library can specify a separate
 base air calibration for each compatible setup.
 
 ```sh
-python -m vision.trackman_replay "$SCENES" "$ARC_LAB" "$OUT/control" "$EXPORT" \
+lead trackman-replay "$SCENES" "$ARC_LAB" "$OUT/control" "$EXPORT" \
   --golf-study "$STUDY"
-python -m vision.trackman_replay "$SCENES" "$ARC_LAB" "$OUT/adjusted" "$EXPORT" \
+lead trackman-replay "$SCENES" "$ARC_LAB" "$OUT/adjusted" "$EXPORT" \
   --golf-study "$STUDY" --range-air "$RESPONSE"
 ```
 
@@ -44,7 +44,7 @@ The response file has exactly two fields, `version` set to
 in [−1, 1], ordered as log drag and log lift. A zero control for testing is
 
 ```sh
-python -c 'import json; print(json.dumps(dict(version="normalized-range-air-v1", coefficients=[[0,0]]*90)))' > control-air.json
+jq -n '{version:"normalized-range-air-v1", coefficients:[range(90) | [0,0]]}' > control-air.json
 ```
 
 The [adapter](../vision/range_air.mjs) evaluates nine Gaussian basis functions

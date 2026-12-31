@@ -30,10 +30,11 @@ s04,lead,,,,whiff
 
 ## Run locally
 
-From the repository root with the [Python 3.13 environment](../README.md), run
+Run the Rust scorer from the repository root.
 
 ```sh
-python iOS/Tools/validate_shared.py private/SwingScope private/attempts.csv > private/report.json
+cargo run --locked --manifest-path rust/ios-tools/Cargo.toml -- \
+  validate-shared private/SwingScope private/attempts.csv > private/report.json
 ```
 
 Add `--flight` to compare the flight actually saved in `rangeFlight` with the original spin. In this mode the candidate column includes the camera fallback when the shared estimate was withheld. The status counts separate shared flights, camera flights, missing traces and unavailable evidence. Rows without a shared snapshot remain outside the comparison. Motion-only proposals never count as played. The scorer rejects inconsistent launch or spin values for a selected shot and mixed calibration IDs. Without this option, candidate still means the base network's independent proposal.
@@ -58,7 +59,8 @@ The CLI tests use synthetic metadata. They verify scoring logic only. Report phy
 Follow [the camera replay](PAIRED-CAMERAS.md), then run the following with the two private model JSON paths and a new output folder.
 
 ```sh
-python -m vision.paired_spin_review "$OUT/render" "$OUT/results" "$V1" "$V2" "$OUT/review"
+cargo run --locked --manifest-path rust/ios-tools/Cargo.toml --features archived-fixtures -- \
+  paired-spin-review "$OUT/render" "$OUT/results" "$V1" "$V2" "$OUT/review"
 ```
 
 The December 17 replay compares the original camera estimates with v1 and v2. All three see the same returned launch per view. The shared models use selected equipment from camera setup and never see camera spin. The comparison preserves explicit projection tags and drops launch-only club estimates. The Mac adapter lacks the app's full image-quality metadata. It uses nominal weights and any available speed error. Standard Trail provides reliable speed only because this archive lacks both angular error scales. The original estimates are the camera-specific controls. Close uses a separate calibration and has no paired result here.

@@ -129,7 +129,7 @@ enum StrikeBallML {
     }
   }
 
-  // Keep thresholds and decoding synchronized with vision/strike_ball_ml.py.
+  // Keep thresholds and decoding synchronized with rust/vision/src/strike/ball.rs.
   static func decode(_ output: [Float], sample: StrikeSample, direction: Double) -> StrikeSample? {
     guard output.count == 4, output[0] >= 2.2, output.allSatisfy(\.isFinite) else { return nil }
     let x = floor(sample.x) + 0.5 + direction * Double(output[1])

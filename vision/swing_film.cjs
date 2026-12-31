@@ -1,5 +1,5 @@
 // Bake the two diagnostic views of an offline swing document at exact keys.
-// Feed only a local, trusted export from vision.swing_orbit to the renderer.
+// Feed only a local, trusted export from lead swing-orbit to the renderer.
 const { chromium } = require("playwright-core");
 const { pathToFileURL } = require("node:url");
 const { writeFileSync, mkdirSync } = require("node:fs");

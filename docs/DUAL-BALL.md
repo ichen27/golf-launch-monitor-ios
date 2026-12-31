@@ -2,43 +2,31 @@
 
 > **Deprecated for model use.** The historical environments, model exports and commands below are archived. Use the [current model sources and build instructions](ENVIRONMENTS.md).
 
-The [paired detector](../vision/dual_ball.py) adapts DenseBall and PrecisionNet to short grayscale impact windows from two physical camera positions. Portrait shows the golfer’s trail-arm profile. The nominal lens position is 2.50 m behind the ball, 0.48 m toward the player and 0.90 m above the hitting surface. Aim downrange parallel to the target line with a 3° downward tilt. Horizontal looks downrange from about 18° off the target line. The positions change alongside the sensor orientation. A difference in shot accuracy cannot be attributed to rotation alone.
+The [paired detector](../rust/vision/src/detector.rs) adapts DenseBall and PrecisionNet to short grayscale impact windows from two physical camera positions. Portrait shows the golfer’s trail-arm profile. The nominal lens position is 2.50 m behind the ball, 0.48 m toward the player and 0.90 m above the hitting surface. Aim downrange parallel to the target line with a 3° downward tilt. Horizontal looks downrange from about 18° off the target line. The positions change alongside the sensor orientation. A difference in shot accuracy cannot be attributed to rotation alone.
 
 ## Run a paired experiment
 
-Use Python 3.13 with the [vision dependencies](../requirements-vision.txt), OpenGL 3.3 and Node 24. Start with a fresh private directory and the [balanced engine events](SPIN-PILOT.md). Set `WEIGHTS` to an authorized starting pair containing `dense-15.pt` and `precision.pt`. The [trajectory demo](TRAJECTORY.md#try-one-shot-without-any-training-data) supplies compatible public weights. The development comparison used the earlier [bag-v2](TRAINING-COVERAGE.md) weights recorded in the [baseline manifest](../examples/coverage/bag-v3/dev-baseline.json). The public demo uses a different pair and should produce different results.
+Use the [Rust vision setup](../rust/vision/README.md), Node and a Mac with OpenGL for the legacy renderer. Start with a new private folder and the same authorized source weights for both arms.
 
 ```sh
-python -m unittest discover -s tests -p 'test_dual_ball.py'
-mkdir -p private
-node course/engine/spin-pilot.js private/pilot
-WEIGHTS=private/trajectory-demo
-for mode in portrait horizontal; do
-  python -m vision.dual_data private/pilot private/dual "$mode"
-  python -m vision.dual_ball private/pilot private/dual "$mode" "$WEIGHTS" --count 1200 --device cpu
-done
+cargo test --locked --manifest-path rust/vision/Cargo.toml --lib -- samples:: detector:: --test-threads=1
+cargo test --locked --manifest-path rust/lead/Cargo.toml --lib spin_evidence::dual::
 ```
 
-The modes write to separate subdirectories and can run concurrently. For Apple GPU training use `--device mps`. Preserve the event prefix, training budget and starting hashes for both candidates. The trainer requires an explicit `trailArm` station for portrait. The horizontal control accepts `rear` and previously recorded horizontal windows without a station field. A fresh directory is essential because event IDs are shared across viewpoints. The trainer refuses an existing model directory. Store the models, input recordings and labels privately.
+Use the [shared event renderer](../rust/lead/src/spin_evidence/dual/data.rs) to materialize the two modes in separate subdirectories. The [Rust fit](../rust/vision/src/training.rs) takes the pilot, experiment root, mode, starting weights, count and device. Pass `portrait` and `horizontal` separately with 1,200 families. Use CPU or MPS as appropriate. For the full provenance see the [pinned initial recipe](https://github.com/ichen27/physics-informed-ml-golf-sim/blob/cec19469e8f970729d14cfdd648ba89f1b41f364/docs/DUAL-BALL.md).
 
 - Each run uses the first 1,200 unique training families and adds a whiff every tenth family, starting at index zero. The resulting 1,320 windows supply 9,240 coarse patches and 6,600 refinement patches. A whiff contains a stationary ball.
 - Each window contains 16 upright 464 × 192 grayscale frames. The first frame supplies the local reference. The network receives the same luminance value in each of its three color channels. The detector searches half-size frames. The refiner receives 32 × 32 crops at the original window scale. The inferred coordinates and diameters are in window pixels. Inference never reads the supervised projections.
 - Training uses seed 1862, two epochs per network, batches of 128, AdamW and cosine decay. The initial learning rates are 0.00018 for DenseBall and 0.00012 for PrecisionNet. Each `models/ball/training.json` records the ordered sample digest, loss history, and starting and final checkpoint hashes. GPU training can vary across runs.
-- Use [the measurement code](../vision/dual_features.py) to fit motion from candidates and [the paired study](../vision/dual_study.py) to evaluate delivery, spin and landing. No tracker in this experiment can account for a missed recording trigger. The window assumes a localized impact and a calibrated camera.
+- Use [the measurement code](../rust/lead/src/spin_evidence/dual.rs) to fit motion from candidates and [the paired study](../rust/lead/src/spin_evidence/dual/study.rs) to evaluate delivery, spin and landing. No tracker in this experiment can account for a missed recording trigger. The window assumes a localized impact and a calibrated camera.
 
 ## Check for regressions on other images
 
-Use [launch benchmark v1](LAUNCH-BENCHMARK.md) to check whether a candidate can replace both networks in the original horizontal RGB research pipeline. Keep the solver, preprocessing and shots fixed. Run the starting pair and both trained pairs before opening the development labels. With the published 400 development inputs extracted under `private/launch-dev`, run the following from the repository root.
+The [launch benchmark v1](LAUNCH-BENCHMARK.md) transfer check used the original horizontal RGB research pipeline with a fixed solver, preprocessing and shots. Launch-v1 inference remains retired. To reproduce the archived comparison from the original frozen submissions, run the following from the repository root.
 
 ```sh
-D=private/launch-dev
-for mode in baseline portrait horizontal; do
-  M=private/dual/$mode/models/ball
-  if [ "$mode" = baseline ]; then M="$WEIGHTS"; fi
-  python -m vision.benchmark_run "$D" dev "$M/dense-15.pt" "$M/precision.pt" "private/$mode.json" --device mps
-done
 for mode in portrait horizontal; do
-  python -m vision.benchmark_score dev examples/benchmark/dev-answers.json "private/$mode.json" --baseline private/baseline.json
+  cargo run --locked --release --manifest-path rust/lead/Cargo.toml -- benchmark-score dev examples/benchmark/dev-answers.json "private/$mode.json" --baseline private/baseline.json
 done
 ```
 

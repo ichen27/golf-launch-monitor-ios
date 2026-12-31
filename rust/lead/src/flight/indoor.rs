@@ -8,6 +8,7 @@ use serde_json::json;
 use std::path::Path;
 
 mod geometry;
+pub mod material;
 #[cfg(test)]
 mod tests;
 

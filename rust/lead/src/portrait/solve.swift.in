@@ -1,0 +1,49 @@
+import Foundation
+var frames = Array(repeating: [UInt8](repeating: 0, count: 464 * 192), count: 16)
+// Two equal-area blobs. The left one starts one line lower in the same
+// 2 x 2 block row, so it wins the component tie despite the earlier right pixel.
+for i in 2...9 {
+    for y in 134...142 {
+        for x in 250...260 { frames[i][464*y+x] = 255 }
+        for x in 350...360 { frames[i][464*(y-1)+x] = 128 }
+    }
+}
+let address: [Double] = @address@
+var candidates = Array(repeating: [[Double]](), count: 16)
+let path: [[Double]] = @path@
+for row in path { candidates[Int(row[0])] = [Array(row.dropFirst())] }
+func solve() throws -> [Double]? {
+    try PortraitSolver.solve(
+        frames: frames, candidates: candidates, address: address,
+        eye: @eye@, matrix: @matrix@, focal: @focal@,
+        offset: @offset@.map { Int($0) }, scan: @scan@, exposure: 0.001, club: "7i")?.values
+}
+let values = try solve()
+for i in 12...15 { candidates[i] = [address + [11, 0.9]] }
+let whiff = try solve()
+for i in 12...15 { candidates[i] = [] }
+frames.removeLast()
+let malformed = try solve()
+frames.append([UInt8](repeating: 0, count: 464 * 192))
+// A long high-confidence reflection moves into the follow-through.
+// Make the real ball visible for only the shorter track.
+func draw(_ frame: Int, _ x: Double, _ y: Double, _ d: Double) {
+    for j in Int(y)-6...Int(y)+6 {
+        for i in Int(x)-6...Int(x)+6 where hypot(Double(i)-x, Double(j)-y) < d/2 {
+            frames[frame][464*j+i] = 215
+        }
+    }
+}
+draw(0, address[0], address[1], 11)
+for row in path { draw(Int(row[0]), row[1], row[2], row[3]) }
+for i in 6...15 {
+    let step = Double(i-5)
+    candidates[i].append([address[0]+7*step, address[1]-9*step, 10, 0.99])
+    candidates[i].append([1e100, -1e100, 10, 1])
+}
+let recovered = try solve()
+candidates = Array(repeating: [], count: 16)
+for row in path.prefix(2) { candidates[Int(row[0])] = [Array(row.dropFirst())] }
+let flash = try solve()
+let results = [values, whiff, malformed, recovered, flash]
+print(String(decoding: try JSONEncoder().encode(results), as: UTF8.self))
