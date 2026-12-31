@@ -30,7 +30,7 @@ Follow [the model environment policy](docs/ENVIRONMENTS.md). The old launch v1 a
 
 ## Reusable golf graphics
 
-Search the [Coastal Kit inventory](examples/kit/README.md) before building scenery or rendering components. Keep reusable assets in the shared Unity project with their sources, metadata and notices. Register new prefabs and reusable systems in `examples/kit/catalog.json` in the same change. Include two representative views and explain setup and limits. Refresh affected previews and run `python3 examples/kit/pack.py --update` followed by `python3 examples/kit/pack.py --check`. Commit the refreshed index with the source. Validate changes to the portable kit in an empty Unity project before distributing the package.
+Search the [Coastal Kit inventory](examples/kit/README.md) before building scenery or rendering components. Keep reusable assets in the shared Unity project with their sources, metadata and notices. Register new prefabs and reusable systems in `examples/kit/catalog.json` in the same change. Include two representative views and explain setup and limits. Refresh affected previews and run `cargo run --locked --manifest-path rust/course/Cargo.toml --bin kit -- --update` followed by `cargo run --locked --manifest-path rust/course/Cargo.toml --bin kit -- --check`. Commit the refreshed index with the source. Validate changes to the portable kit in an empty Unity project before distributing the package.
 
 ## Golf scale
 

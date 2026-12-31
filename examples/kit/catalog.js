@@ -1,4 +1,4 @@
-// Refresh with python3 examples/kit/pack.py --update
+// Refresh with cargo run --locked --manifest-path rust/course/Cargo.toml --bin kit -- --update
 const pieces = [
   {
     "name": "Putting Green",

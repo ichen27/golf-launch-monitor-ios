@@ -76,11 +76,11 @@ do
     grep 'TURF COMPLETE' "$out.log"
   done
 done
-python3 examples/range/distance/capture/profile_grass.py \
+cargo run --locked --manifest-path rust/course/Cargo.toml --bin profile-grass -- \
   "$SCRATCH/before-stills" "$SCRATCH/after-stills" "$SCRATCH/before-control" \
   --new-control "$SCRATCH/after-control" --check
 ```
 
-The [profile check](capture/profile_grass.py) uses Python 3.13, NumPy and Pillow with the original PNGs. It checks alignment of control regions, increased coverage at the top, preservation of detail near the ball and a reduction in the median jump. A single unchanging version should fail. The gallery uses quality 97 JPEGs for inspection. The H.264 video pairs frames 500–691 at 24 fps, with labels outside the rendered views.
+The [profile check](../../../rust/course/src/bin/profile-grass.rs) runs in Rust with the original PNGs. It checks alignment of control regions, increased coverage at the top, preservation of detail near the ball and a reduction in the median jump. A single unchanging version should fail. The gallery uses quality 97 JPEGs for inspection. The H.264 video pairs frames 500–691 at 24 fps, with labels outside the rendered views.
 
 See [asset notices](../../../Unity/Assets/CoastalKit/SOURCES.txt) and [third-party terms](../../../docs/TOUR-RANGE.md#third-party-assets).
