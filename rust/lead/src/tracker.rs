@@ -1,21 +1,22 @@
 //! Lead horizontal spatial and temporal models. All image proposals are
 //! computed before labels are read, using the same path at train and replay.
-//! Inputs are 960 × 540 target-right luma, frame midpoint times in seconds
+//! Inputs are native 1920 × 1080 Main luma, frame midpoint times in seconds
 //! and the calibrated resting ball [x, y, diameter] in pixels. Independent
 //! classifiers and landmark regressions share the motion segmentation.
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-const W: usize = 960;
-const H: usize = 540;
-const SIZE: usize = W * H;
+use crate::camera_main::{HEIGHT, WIDTH};
 const N: usize = 27;
 type Observation = [f64; 5];
 type Track = Vec<Observation>;
 type Features = [f64; N];
 
-#[derive(Debug, Default, Serialize, Deserialize)]
+#[derive(Debug, Serialize, Deserialize)]
 pub struct Tracker {
+    // Only pre-Main archives omit the native flag.
+    #[serde(default)]
+    native: bool,
     ball: Model,
     club: Model,
 }
@@ -153,7 +154,7 @@ impl Model {
     }
 }
 
-struct Pixels<'a> {
+struct Pixels<'a, const W: usize, const H: usize> {
     now: &'a [u8],
     background: &'a [u8],
     previous: &'a [u8],
@@ -166,7 +167,7 @@ struct Pixels<'a> {
 fn contrast_gate(now: &[u8], background: &[u8]) -> (i16, i16) {
     let mut hist = [0usize; 511];
     let mut n = 0;
-    for i in (0..SIZE).step_by(127) {
+    for i in (0..now.len()).step_by(127) {
         hist[255 + now[i] as usize - background[i] as usize] += 1;
         n += 1;
     }
@@ -203,7 +204,11 @@ fn axes(sx: f64, sy: f64, xy: f64) -> (f64, f64) {
 // Shading and detection thresholds can make the contrast-weighted core
 // smaller than the geometric diameter. Estimate that optical bias on the
 // stationary ball from a before/after difference, in this same burst.
-fn diameter_gain(background: &[u8], after: &[u8], [x, y, d]: [f64; 3]) -> f64 {
+fn diameter_gain<const W: usize, const H: usize>(
+    background: &[u8],
+    after: &[u8],
+    [x, y, d]: [f64; 3],
+) -> f64 {
     let (bias, threshold) = contrast_gate(after, background);
     let mut m = [0.; 6];
     for row in (y - d).max(0.) as usize..=((y + d) as usize).min(H - 1) {
@@ -229,7 +234,7 @@ fn diameter_gain(background: &[u8], after: &[u8], [x, y, d]: [f64; 3]) -> f64 {
     (d / minor).clamp(0.85, 1.3)
 }
 
-impl Pixels<'_> {
+impl<const W: usize, const H: usize> Pixels<'_, W, H> {
     // Polished faces can break into opposite-polarity components on a
     // dark shaft. Give the landmark regressor context from *both* sides
     // of the component, including the apparent edge of the frame.
@@ -397,9 +402,14 @@ struct Frame {
     club: Vec<Proposal>,
 }
 
-fn extract(frames: &[u8], times: &[f64], a: [f64; 3]) -> Result<Vec<Frame>, String> {
+fn extract<const W: usize, const H: usize>(
+    frames: &[u8],
+    times: &[f64],
+    a: [f64; 3],
+) -> Result<Vec<Frame>, String> {
+    let size = W * H;
     if times.len() < 3
-        || frames.len() != times.len().saturating_mul(SIZE)
+        || frames.len() != times.len().saturating_mul(size)
         || times.iter().any(|t| !t.is_finite())
         || times.windows(2).any(|w| w[0] >= w[1])
         || !(0.0..W as f64).contains(&a[0])
@@ -408,15 +418,21 @@ fn extract(frames: &[u8], times: &[f64], a: [f64; 3]) -> Result<Vec<Frame>, Stri
     {
         return Err("invalid Lead pixels, clock or address".into());
     }
-    let at = |i| &frames[i * SIZE..(i + 1) * SIZE];
-    let background: Vec<u8> = (0..SIZE)
-        .map(|p| {
-            let (u, v, w) = (at(0)[p], at(1)[p], at(2)[p]);
-            u.min(v).max(w.min(u.max(v)))
-        })
-        .collect();
-    let mut mask = vec![0u8; SIZE];
-    let gain = diameter_gain(&background, at(times.len() - 1), a);
+    let at = |i| &frames[i * size..(i + 1) * size];
+    // A short native burst can have just two frames before departure.
+    // Keep the moving ball out of the background in that case.
+    let background: Vec<u8> = if W == WIDTH && times[2] >= 0. {
+        at(0).to_vec()
+    } else {
+        (0..size)
+            .map(|p| {
+                let (u, v, w) = (at(0)[p], at(1)[p], at(2)[p]);
+                u.min(v).max(w.min(u.max(v)))
+            })
+            .collect()
+    };
+    let mut mask = vec![0u8; size];
+    let gain = diameter_gain::<W, H>(&background, at(times.len() - 1), a);
     let mut group = Vec::new();
     let mut result = Vec::with_capacity(times.len());
     for i in 0..times.len() {
@@ -426,7 +442,7 @@ fn extract(frames: &[u8], times: &[f64], a: [f64; 3]) -> Result<Vec<Frame>, Stri
             continue;
         }
         let (bias, threshold) = contrast_gate(at(i), &background);
-        let pixels = Pixels {
+        let pixels = Pixels::<W, H> {
             now: at(i),
             previous: at(i.saturating_sub(1)),
             next: at((i + 1).min(times.len() - 1)),
@@ -445,7 +461,7 @@ fn extract(frames: &[u8], times: &[f64], a: [f64; 3]) -> Result<Vec<Frame>, Stri
             };
         }
         // Four-neighbour connected components of signed temporal contrast.
-        for first in 0..SIZE {
+        for first in 0..size {
             let kind = mask[first];
             if kind == 0 {
                 continue;
@@ -472,11 +488,11 @@ fn extract(frames: &[u8], times: &[f64], a: [f64; 3]) -> Result<Vec<Frame>, Stri
                 if p >= W {
                     visit(p - W);
                 }
-                if p < SIZE - W {
+                if p < size - W {
                     visit(p + W);
                 }
             }
-            if group.len() < 5 || group.len() > SIZE / 6 {
+            if group.len() < 5 || group.len() > size / 6 {
                 continue;
             }
             // Include both polarities. The departing club often resembles
@@ -610,9 +626,22 @@ fn link(frames: &[Frame], times: &[f64], a: [f64; 3], obj: Object, model: &Model
     path
 }
 
+impl Default for Tracker {
+    fn default() -> Self {
+        Self {
+            native: true,
+            ball: Model::default(),
+            club: Model::default(),
+        }
+    }
+}
+
 impl Tracker {
     pub fn new() -> Self {
         Self::default()
+    }
+    pub fn is_main(&self) -> bool {
+        self.native
     }
 
     /// Accumulate one labelled training clip. Use a fresh tracker and
@@ -627,7 +656,10 @@ impl Tracker {
         if labels.len() != times.len() {
             return Err("inconsistent Lead target length".into());
         }
-        let extracted = extract(frames, times, address)?;
+        if !self.native {
+            return Err("archived detector cannot accept Main training data".into());
+        }
+        let extracted = extract::<WIDTH, HEIGHT>(frames, times, address)?;
         let target = |row: &Value, name: &str| -> Result<Option<[f64; 2]>, String> {
             if row[format!("{name}_target")] != true || row[format!("{name}_visible")] != true {
                 return Ok(None);
@@ -673,7 +705,11 @@ impl Tracker {
         if self.ball.positives == 0 || self.club.positives == 0 {
             return Err("tracker is not fitted".into());
         }
-        let extracted = extract(frames, times, address)?;
+        let extracted = if self.native {
+            extract::<WIDTH, HEIGHT>(frames, times, address)?
+        } else {
+            extract::<960, 540>(frames, times, address)?
+        };
         let run = |obj, model| link(&extracted, times, address, obj, model);
         Ok((run(Object::Ball, &self.ball), run(Object::Club, &self.club)))
     }
@@ -684,6 +720,9 @@ mod tests {
     use super::*;
     use serde_json::json;
 
+    const W: usize = WIDTH;
+    const H: usize = HEIGHT;
+    const SIZE: usize = W * H;
     fn disk(image: &mut [u8], x: usize, y: usize, r: usize, luma: u8) {
         for j in y - r..=y + r {
             for i in x - r..=x + r {
@@ -775,8 +814,8 @@ mod tests {
         let mut before = after.clone();
         let address = [310., 240., 14.];
         disk(&mut before, 310, 240, 6, 210);
-        assert_eq!(diameter_gain(&before, &before, address), 1.);
-        let gain = diameter_gain(&before, &after, address);
+        assert_eq!(diameter_gain::<W, H>(&before, &before, address), 1.);
+        let gain = diameter_gain::<W, H>(&before, &after, address);
         assert!((gain * 12. - 14.).abs() < 0.5);
     }
 
@@ -786,7 +825,7 @@ mod tests {
         assert!(tracker.fit().is_err());
         assert!(tracker.add(&[], &[0.], [0.; 3], &[]).is_err());
         let pixels = vec![0; SIZE * 3];
-        assert!(extract(&pixels, &[0., 1., 1.], [25., 10., 5.]).is_err());
-        assert!(extract(&pixels, &[0., 1., 2.], [25., 10., f64::NAN]).is_err());
+        assert!(extract::<W, H>(&pixels, &[0., 1., 1.], [25., 10., 5.]).is_err());
+        assert!(extract::<W, H>(&pixels, &[0., 1., 2.], [25., 10., f64::NAN]).is_err());
     }
 }

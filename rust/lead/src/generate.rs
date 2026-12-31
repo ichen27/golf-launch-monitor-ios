@@ -3,7 +3,7 @@ use super::Result;
 use glam::DVec3;
 use lead::{
     camera::{self, number, xyz, SIGN},
-    flight, impact,
+    camera_main, flight, impact,
     motion::Motion,
     package,
     source::{self, Shot},
@@ -145,6 +145,7 @@ fn layer(path: &str, scene: &Value, motion: &Motion, trace: &Value, body: &str) 
 over "World" {{
 "#
     );
+    out.push_str(&camera_main::usd(&scene["camera"], origin)?);
     if tee > 0. {
         let tee_def = if scene["head"] == "pro241" {
             r#"def Cylinder "Tee""#
@@ -232,6 +233,7 @@ fn generate(
     raised: bool,
 ) -> Result<Value> {
     let mut scene = template.scene.clone();
+    scene["camera"] = camera_main::configure(&template.scene["camera"])?;
     let head = string(&template.scene["head"])?;
     let d = shot.delivery.values();
     let launch = impact::predict(fit, head, d)?;
@@ -256,7 +258,7 @@ fn generate(
         return Err("pose failed delivery reconstruction".into());
     }
     let flags = lead::motion::diagnostics(&audit, launch[1], gap)?;
-    scene["schema"] = json!("dimple-lead-delivery-v2");
+    scene["schema"] = json!("dimple-lead-main-delivery-v1");
     scene["template_id"] = template.scene["clip_id"].clone();
     scene["clip_id"] = json!(id);
     scene["diagnostic"] = json!(!flags.is_empty());
@@ -363,7 +365,7 @@ pub fn run(
             }
         }
     }
-    let summary = json!({"schema":"dimple-lead-delivery-set-v2","review_only":true,
+    let summary = json!({"schema":camera_main::SET,"camera_profile":camera_main::PROFILE,"review_only":true,
         "historical":historical,"split_scope":if historical {"vision development only, physics through Dec 15, omit transfer dates"} else if native {"synthetic vision only, check the training receipt for the inclusive cutoff"} else {"synthetic vision only; the frozen generation model includes all historical dates"},
         "model_sha256":receipt["fit_sha256"],"shots_sha256":receipt["shots_sha256"],
         "folds_sha256":sha(&fold_bytes),"pilot_sha256":sha(&fs::read(pilot.join("collection.json"))?),

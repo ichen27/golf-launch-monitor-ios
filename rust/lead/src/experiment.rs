@@ -4,7 +4,7 @@ use super::{
     Result,
 };
 use lead::{
-    compact, field,
+    camera_main, compact, field,
     fusion::{Example, Heads, Input},
     source::Delivery,
     tracker::Tracker,
@@ -17,7 +17,8 @@ use std::{
     path::Path,
 };
 const FIT: &str = "2e825c40d1094189c11da5bc564a182474e4570090f377c273577a3a54d04f70";
-const AREA: usize = 960 * 540;
+const AREA: usize = camera_main::WIDTH * camera_main::HEIGHT;
+const MAIN_WEIGHTS: &str = "lead-four-main-1080-v1";
 fn json_file(file: &Path) -> Result<Value> {
     Ok(serde_json::from_slice(&fs::read(file)?)?)
 }
@@ -53,14 +54,18 @@ fn read_clip(dir: &Path, case: &Value, n: usize) -> Result<Clip> {
             return Err("mismatched capture split".into());
         }
     }
-    if manifest["diagnostic"] != false || manifest["renderer"] != "Storm instantaneous" {
+    if manifest["schema"] != "dimple-lead-main-review-v1"
+        || manifest["diagnostic"] != false
+        || manifest["renderer"] != "Storm instantaneous"
+    {
         return Err("diagnostic or wrong clock".into());
     }
     let labels: Value = serde_json::from_slice(&checked(
         &dir.join("targets.json"),
         &manifest["targets_sha256"],
     )?)?;
-    let mut pixels = compact::read(dir, string(&manifest["pixels_sha256"])?)?;
+    camera_main::require(&labels["camera"])?;
+    let mut pixels = compact::read_main(dir, string(&manifest["pixels_sha256"])?)?;
     let frames = labels["frames"]
         .as_array()
         .filter(|v| v.len() == 37)
@@ -244,7 +249,10 @@ pub fn train(root: &Path, out: &Path) -> Result<()> {
     let audit = json_file(&captures.join("audit.json"))?;
     let bytes = checked(&scenes.join("collection.json"), &audit["collection_sha256"])?;
     let book: Value = serde_json::from_slice(&bytes)?;
-    if book["historical"] != true
+    if book["schema"] != camera_main::SET
+        || book["camera_profile"] != camera_main::PROFILE
+        || audit["camera_profile"] != camera_main::PROFILE
+        || book["historical"] != true
         || book["model_sha256"] != FIT
         || !book["rejections"].as_array().is_some_and(Vec::is_empty)
     {
@@ -291,6 +299,7 @@ pub fn train(root: &Path, out: &Path) -> Result<()> {
         let dir = scenes.join("scenes").join(string(&c["id"])?);
         let scene: Value =
             serde_json::from_slice(&checked(&dir.join("scene.json"), &c["sha256"])?)?;
+        camera_main::require(&scene["camera"])?;
         for _ in 0..6 {
             synthetic.push(perturb(&scene, &mut noise)?);
         }
@@ -342,14 +351,14 @@ pub fn train(root: &Path, out: &Path) -> Result<()> {
     anchor.shrink = 0.;
     let geometry = validate(&dev, &anchor);
     let weights = Weights {
-        schema: "lead-four-v1".into(),
+        schema: MAIN_WEIGHTS.into(),
         collection: sha(&bytes),
         tracker,
         heads,
     };
     fs::create_dir(out)?;
     let digest = save(&out.join("weights.json"), &weights)?;
-    let summary = json!({"sha256":digest,"physics_sha256":FIT,"manifest_hashes":clip_hashes,
+    let summary = json!({"camera_profile":camera_main::PROFILE,"sha256":digest,"physics_sha256":FIT,"manifest_hashes":clip_hashes,
         "rendered_train":samples.len()-dev.len(),"train_groups":train_groups.len(),"rendered_dev":dev.len(),
         "train_frames":frames,"projected_train":routed,"jitter_per_scene":6,
         "fusion_rows":synthetic.iter().filter(|r|r.input.geometry.launch.is_some()).count(),
@@ -363,37 +372,70 @@ pub fn train(root: &Path, out: &Path) -> Result<()> {
     );
     Ok(())
 }
-pub fn replay(model: &Path, root: &Path, target: &Path) -> Result<()> {
+fn load_main(model: &Path) -> Result<(Weights, String)> {
     let receipt = json_file(&model.join("training.json"))?;
     let bytes = checked(&model.join("weights.json"), &receipt["sha256"])?;
     let weights: Weights = serde_json::from_slice(&bytes)?;
-    if weights.schema != "lead-four-v1" || receipt["physics_sha256"] != FIT {
+    if weights.schema != MAIN_WEIGHTS
+        || receipt["camera_profile"] != camera_main::PROFILE
+        || !weights.tracker.is_main()
+        || receipt["physics_sha256"] != FIT
+    {
         return Err("incompatible weights".into());
     }
+    Ok((weights, sha(&bytes)))
+}
+
+fn predict(weights: &Weights, w: &field::Window) -> Result<Value> {
+    let (ball, club) = weights.tracker.predict(&w.frames, &w.times, w.address)?;
+    let input = Input::new(&w.camera, w.address, &ball, &club);
+    let p = weights.heads.predict(&input);
+    let mut pred = serde_json::to_value(&p)?;
+    pred["impact_s"] = json!(p.impact_s.map(|t| t + w.trigger_s));
+    pred["trigger_s"] = json!(w.trigger_s);
+    pred["trigger_confidence"] = json!(w.trigger_confidence);
+    pred["raw"] = json!(input.geometry.launch);
+    pred["solve"] = json!(input.geometry);
+    pred["ball_track"] = json!(ball);
+    pred["club_track"] = json!(club);
+    pred["address"] = json!(w.address);
+    Ok(pred)
+}
+
+pub fn burst(model: &Path, root: &Path, target: &Path) -> Result<()> {
+    let (weights, digest) = load_main(model)?;
+    let window = field::main_burst(root)?;
+    let result = predict(&weights, &window)?;
+    let receipt = save(
+        target,
+        &json!({"camera_profile":camera_main::PROFILE,"weights_sha256":digest,
+        "frames_sha256":sha(&window.frames),"times_s":window.times,"camera":window.camera,
+        "mode":window.mode,"prediction":result}),
+    )?;
+    println!("Main burst report {receipt}");
+    Ok(())
+}
+
+pub fn replay(model: &Path, root: &Path, target: &Path) -> Result<()> {
+    let (weights, digest) = load_main(model)?;
     let mut shots = BTreeMap::new();
-    for id in field::ids(root)? {
+    let ids = field::main_ids(root)?;
+    let total = ids.len();
+    for id in ids {
         let mut lanes = BTreeMap::new();
-        for w in field::load(root, &id)? {
-            let (ball, club) = weights.tracker.predict(&w.frames, &w.times, w.address)?;
-            let input = Input::new(&w.camera, w.address, &ball, &club);
-            let p = weights.heads.predict(&input);
-            let mut pred = serde_json::to_value(&p)?;
-            pred["impact_s"] = json!(p.impact_s.map(|t| t + w.trigger_s));
-            pred["trigger_s"] = json!(w.trigger_s);
-            pred["trigger_confidence"] = json!(w.trigger_confidence);
-            pred["raw"] = json!(input.geometry.launch);
-            pred["solve"] = json!(input.geometry);
-            pred["ball_track"] = json!(ball);
-            pred["club_track"] = json!(club);
-            pred["address"] = json!(w.address);
+        for w in field::main_load(root, &id)? {
+            let pred = predict(&weights, &w)?;
             lanes.insert(w.mode, pred);
         }
         shots.insert(id, lanes);
         if shots.len() % 10 == 0 {
-            println!("{} / 80", shots.len());
+            println!("{} / {total}", shots.len());
         }
     }
-    let digest = save(target, &json!({"weights_sha256":sha(&bytes),"shots":shots}))?;
+    let digest = save(
+        target,
+        &json!({"camera_profile":camera_main::PROFILE,"weights_sha256":digest,"shots":shots}),
+    )?;
     println!("Replay sealed {digest}");
     Ok(())
 }
@@ -409,6 +451,11 @@ fn carry(fit: &Value, p: &Value) -> Option<f64> {
         .iter()
         .find(|e| e["kind"] == "landing")?["position_m"];
     Some(xy[0].as_f64()?.hypot(xy[1].as_f64()?) / 0.9144)
+}
+pub fn score_main(csv: &Path, baseline: &Path, pred: &Path, out: &Path) -> Result<()> {
+    let report = lead::score::score_main(csv, baseline, &json_file(pred)?)?;
+    println!("Main report {}", save(out, &report)?);
+    Ok(())
 }
 pub fn score(csv: &Path, evidence: &Path, fit: &Path, pred: &Path, out: &Path) -> Result<()> {
     let predictions = json_file(pred)?;

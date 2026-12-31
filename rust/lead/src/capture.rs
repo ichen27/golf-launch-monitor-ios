@@ -7,6 +7,7 @@ use super::{
 use lead::{
     archive,
     camera::{number, target},
+    camera_main::{self, HEIGHT, WIDTH},
 };
 use serde_json::{json, Value};
 use std::{collections::BTreeMap, fs, io::BufReader, path::Path, process::Command};
@@ -21,7 +22,7 @@ fn render(stage: &Path, session: &Path, out: &Path) -> Result<()> {
             "--frames",
             "312:348",
             "--imageWidth",
-            "960",
+            &WIDTH.to_string(),
         ])
         .arg(stage)
         .arg(out)
@@ -38,7 +39,9 @@ fn read(path: &Path) -> Result<Vec<u8>> {
     let mut decoder = png::Decoder::new(BufReader::new(fs::File::open(path)?)).read_info()?;
     let mut pixels = vec![0; decoder.output_buffer_size().ok_or("image too large")?];
     let frame = decoder.next_frame(&mut pixels)?;
-    if (frame.width, frame.height, frame.bit_depth) != (960, 540, png::BitDepth::Eight) {
+    if (frame.width, frame.height, frame.bit_depth)
+        != (WIDTH as u32, HEIGHT as u32, png::BitDepth::Eight)
+    {
         return Err("unexpected raster".into());
     }
     match frame.color_type {
@@ -62,9 +65,9 @@ fn visible(mask: &[u8], f: &Value, name: &str) -> Result<bool> {
     // Require support at the landmark itself, not just an object elsewhere.
     let mut hits = 0;
     let radius = if name == "ball" { 1 } else { 3 };
-    for j in (y - radius).max(0)..=(y + radius).min(539) {
-        for i in (x - radius).max(0)..=(x + radius).min(959) {
-            let off = (j * 960 + i) as usize * 3;
+    for j in (y - radius).max(0)..=(y + radius).min(HEIGHT as i32 - 1) {
+        for i in (x - radius).max(0)..=(x + radius).min(WIDTH as i32 - 1) {
+            let off = (j * WIDTH as i32 + i) as usize * 3;
             let (r, g, b) = (mask[off], mask[off + 1], mask[off + 2]);
             if b > 200
                 && if name == "ball" {
@@ -93,7 +96,7 @@ fn capture(dir: &Path, scene: &mut Value, output: &Path, tmp: &Path) -> Result<V
             &tmp.join(format!("{mode}-####.###.png")),
         )?;
     }
-    let mut luma = Vec::with_capacity(960 * 540 * 37);
+    let mut luma = Vec::with_capacity(WIDTH * HEIGHT * 37);
     let mut totals = [0; 2];
     for (i, f) in frames.iter_mut().enumerate() {
         let frame = 312 + i;
@@ -174,7 +177,10 @@ pub fn run(root: &Path, out: &Path, limit: usize) -> Result<()> {
     }
     let bytes = fs::read(root.join("collection.json"))?;
     let book: Value = serde_json::from_slice(&bytes)?;
-    if book["review_only"] != true || book["schema"] != "dimple-lead-delivery-set-v2" {
+    if book["review_only"] != true
+        || book["schema"] != camera_main::SET
+        || book["camera_profile"] != camera_main::PROFILE
+    {
         return Err("unexpected collection".into());
     }
     let mut groups = BTreeMap::<_, Vec<_>>::new();
@@ -190,6 +196,7 @@ pub fn run(root: &Path, out: &Path, limit: usize) -> Result<()> {
         let dir = root.join("scenes").join(id);
         let scene: Value =
             serde_json::from_slice(&checked(&dir.join("scene.json"), &item["sha256"])?)?;
+        camera_main::require(&scene["camera"])?;
         if scene["clip_id"] != id
             || item["split"] != scene["split"]
             || item["motion"] != scene["motion_id"]
@@ -248,7 +255,7 @@ pub fn run(root: &Path, out: &Path, limit: usize) -> Result<()> {
             reviews.push(capture(&dir, &mut scene, out, &tmp)?);
         }
     }
-    let audit = json!({"review_only":true,"collection_sha256":sha(&bytes),"renderer":"Storm instantaneous",
+    let audit = json!({"review_only":true,"camera_profile":camera_main::PROFILE,"collection_sha256":sha(&bytes),"renderer":"Storm instantaneous",
                      "per_group_limit":limit,"clips":reviews});
     fs::write(out.join("audit.json"), serde_json::to_vec_pretty(&audit)?)?;
     Ok(())
@@ -264,7 +271,7 @@ mod tests {
     }
     #[test]
     fn require_nearby_class_pixels() {
-        let mut mask = vec![0; 960 * 540 * 3];
+        let mut mask = vec![0; WIDTH * HEIGHT * 3];
         let f =
             json!({"ball_px":[0,0,5],"ball_in_frame":true,"club_px":[0,0],"club_in_frame":true});
         mask[0..6].copy_from_slice(&[5, 255, 255, 5, 255, 255]);

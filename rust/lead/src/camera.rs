@@ -1,4 +1,5 @@
-//! Lead Ultra Wide projection. Input metres are forward, right and up from address.
+//! Lead Main and archival Ultra Wide projection. Input metres are forward, right and up from address.
+pub use crate::camera_main::{main_focal, MAIN_FOV};
 use crate::{flight, motion::Motion};
 use glam::{DMat3, DMat4, DVec3};
 use serde_json::{json, Value};
@@ -7,6 +8,8 @@ pub struct Camera {
     eye: DVec3,
     axes: DMat3,
     focal: f64,
+    pub(crate) width: usize,
+    pub(crate) height: usize,
 }
 
 pub fn xyz(v: &Value) -> Result<DVec3, String> {
@@ -24,16 +27,24 @@ impl Camera {
         let axes = DMat3::from_cols(xyz(&m[0])?, xyz(&m[1])?, xyz(&m[2])?).transpose();
         let eye = xyz(&v["eye"])?;
         let focal = number(&v["focal"])?;
+        let (width, height, expected, fov) = match v["lens"].as_str() {
+            Some("main") if v["profile"] == crate::camera_main::PROFILE => {
+                (1920, 1080, main_focal(), MAIN_FOV)
+            }
+            Some("ultraWide") => (960, 540, 360.38961669234845, 106.20069885253906),
+            _ => return Err("unsupported Lead camera".into()),
+        };
         if v["view"] != "lead"
-            || v["lens"] != "ultraWide"
             || v["landscape"] != true
             || v["sensor_size"] != json!([1920, 1080])
-            || v["width"] != 960
-            || v["height"] != 540
+            || v["width"] != width
+            || v["height"] != height
+            || v["horizontal_fov_deg"].as_f64() != Some(fov)
             || v["clock_hz"] != 240
-            || v["cx"] != 479.5
-            || v["cy"] != 269.5
-            || (focal - 360.38961669234845).abs() > 1e-8
+            || v["cx"] != (width as f64 - 1.) / 2.
+            || v["cy"] != (height as f64 - 1.) / 2.
+            || (focal - expected).abs() > 1e-8
+            || m.as_array().is_none_or(|rows| rows.len() != 3)
             || !eye.is_finite()
             || eye.min_element() <= 0.
             || axes.determinant() < 0.
@@ -43,7 +54,13 @@ impl Camera {
         {
             return Err("expected Lead horizontal camera calibration".into());
         }
-        Ok(Self { eye, axes, focal })
+        Ok(Self {
+            eye,
+            axes,
+            focal,
+            width,
+            height,
+        })
     }
     pub fn project(&self, p: [f64; 3]) -> [f64; 3] {
         let p = self.axes * (DVec3::from_array(p) - self.eye);
@@ -51,7 +68,11 @@ impl Camera {
             return [-10000.; 3];
         }
         let s = self.focal / p.z;
-        [479.5 + s * p.x, 269.5 - s * p.y, 0.04267 * s]
+        [
+            (self.width as f64 - 1.) / 2. + s * p.x,
+            (self.height as f64 - 1.) / 2. - s * p.y,
+            0.04267 * s,
+        ]
     }
     fn row(
         &self,
@@ -63,7 +84,7 @@ impl Camera {
         for _ in 0..24 {
             let p = position(mid)?;
             let px = self.project(p);
-            let next = t + scan * (((px[1] + 0.5) / 540.).clamp(0., 1.) - 0.5);
+            let next = t + scan * (((px[1] + 0.5) / self.height as f64).clamp(0., 1.) - 0.5);
             if (mid - next).abs() < 1e-11 {
                 return Ok((p, px, mid));
             }
@@ -129,7 +150,8 @@ pub fn label(scene: &mut Value, motion: &Motion, trace: &Value) -> Result<(), St
                     flight::position(trace, s.max(0.))
                 }
             })?;
-            let inside = (-0.5..959.5).contains(&px[0]) && (-0.5..539.5).contains(&px[1]);
+            let inside = (-0.5..cam.width as f64 - 0.5).contains(&px[0])
+                && (-0.5..cam.height as f64 - 0.5).contains(&px[1]);
             f[format!("{name}_m")] = json!(p);
             f[format!("{name}_px")] = json!(&px[..if name == "ball" { 3 } else { 2 }]);
             f[format!("{name}_row_s")] = json!(mid);
@@ -163,6 +185,8 @@ mod tests {
             eye: DVec3::ZERO,
             axes: DMat3::IDENTITY,
             focal: 360.,
+            width: 960,
+            height: 540,
         };
         assert_eq!(c.project([0., 0., -1.]), [-10000.; 3]);
         let (_, p, t) = c.row(0., 0.001, |s| Ok([0., 0.25 + s, 1.])).unwrap();

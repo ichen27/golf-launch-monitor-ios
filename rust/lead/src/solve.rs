@@ -22,6 +22,7 @@ struct Camera {
     axes: DMat3,
     rest: DVec3,
     focal: f64,
+    fy: f64,
     center: DVec2,
     scan: f64,
     height: f64,
@@ -41,6 +42,10 @@ impl Camera {
         let axes = DMat3::from_cols_array_2d(&rows).transpose();
         let eye = DVec3::from_array(serde_json::from_value(camera.get("eye")?.clone()).ok()?);
         let focal = camera["focal"].as_f64()?;
+        let fy = match camera.get("fy") {
+            Some(v) => v.as_f64()?,
+            None => focal,
+        };
         let center = DVec2::new(camera["cx"].as_f64()?, camera["cy"].as_f64()?);
         let height = camera["height"].as_f64().unwrap_or(540.);
         let scan = camera["readout_s"].as_f64().unwrap_or(0.);
@@ -48,6 +53,7 @@ impl Camera {
             || axes.determinant() <= 0.
             || !(axes * axes.transpose()).abs_diff_eq(DMat3::IDENTITY, 0.01)
             || !(50.0..=6000.).contains(&focal)
+            || !(50.0..=6000.).contains(&fy)
             || height < 1.
             || scan.abs() > 0.01
         {
@@ -56,7 +62,7 @@ impl Camera {
         // The world horizontal origin is the ball. Intersect its observed
         // ray with the vertical through that point. This works with ground-
         // relative or ball-relative eye height, without a known tee height.
-        let ray = DVec3::new((u - center.x) / focal, (center.y - v) / focal, 1.);
+        let ray = DVec3::new((u - center.x) / focal, (center.y - v) / fy, 1.);
         let xy = (axes.transpose() * ray).truncate();
         let depth = -eye.truncate().dot(xy) / xy.length_squared();
         if !(0.2..15.).contains(&depth) || (eye.truncate() + xy * depth).length() > 0.12 {
@@ -66,6 +72,7 @@ impl Camera {
             axes,
             rest: ray * depth,
             focal,
+            fy,
             center,
             height,
             scan,
@@ -75,7 +82,10 @@ impl Camera {
     fn samples(&self, observations: &[[f64; 5]]) -> Vec<Sample> {
         let mut samples = Vec::new();
         for &[time, u, v, d, confidence] in observations {
-            let ray = DVec2::new(u - self.center.x, self.center.y - v) / self.focal;
+            let ray = DVec2::new(
+                (u - self.center.x) / self.focal,
+                (self.center.y - v) / self.fy,
+            );
             if !(-0.09..=0.12).contains(&time)
                 || !ray.is_finite()
                 || ray.length() > 3.0
@@ -96,7 +106,7 @@ impl Camera {
         samples.sort_by(|a, b| a.t.total_cmp(&b.t).then_with(|| b.w.total_cmp(&a.w)));
         samples.dedup_by(|a, b| (a.t - b.t).abs() < 0.0001);
         for s in &mut samples {
-            let v = self.center.y - s.ray.y * self.focal;
+            let v = self.center.y - s.ray.y * self.fy;
             s.t += self.scan * (((v + 0.5) / self.height).clamp(0., 1.) - 0.5);
         }
         samples.sort_by(|a, b| a.t.total_cmp(&b.t));
@@ -205,7 +215,7 @@ impl Ball<'_> {
             }
             let scale = cam.focal / p.z;
             let predicted = p.truncate() / p.z;
-            let error = cam.focal * (s.ray - predicted);
+            let error = DVec2::new(cam.focal, cam.fy) * (s.ray - predicted);
             let d2 = error.length_squared();
             let r2 = d2 / (sigma * sigma);
             cost += s.w * r2.ln_1p();
@@ -223,10 +233,18 @@ impl Ball<'_> {
             if let Some(e) = eq.as_deref_mut() {
                 let w = s.w / (sigma * sigma + d2);
                 e.add(jac(scale * DVec3::new(1., 0., -predicted.x)), error.x, w);
-                e.add(jac(scale * DVec3::new(0., 1., -predicted.y)), error.y, w);
+                e.add(
+                    jac((cam.fy / p.z) * DVec3::new(0., 1., -predicted.y)),
+                    error.y,
+                    w,
+                );
             }
             if (1.5..100.).contains(&s.size) {
-                let size = scale * DIAMETER;
+                let size = if cam.focal == cam.fy {
+                    scale * DIAMETER
+                } else {
+                    (cam.focal * cam.fy).sqrt() * DIAMETER / p.z
+                };
                 let err = s.size - size;
                 let var = (0.2 * s.size).max(2.5).powi(2);
                 cost += 0.25 * s.w * (err * err / var).ln_1p();
@@ -453,7 +471,9 @@ pub fn solve(camera: &Value, address: [f64; 3], ball: &[[f64; 5]], club: &[[f64;
     let moving: Vec<_> = c
         .samples(ball)
         .into_iter()
-        .filter(|s| s.ray.distance(rest) * c.focal > 5. && s.t > -0.025 && s.t < 0.1)
+        .filter(|s| {
+            ((s.ray - rest) * DVec2::new(c.focal, c.fy)).length() > 5. && s.t > -0.025 && s.t < 0.1
+        })
         .collect();
     let Some(fit) = (Ball {
         c: &c,
@@ -490,6 +510,17 @@ mod tests {
     }
     const ADDRESS: [f64; 3] = [329.5, 269.5, 12.801];
     const HIT: f64 = -0.00237;
+    #[test]
+    fn separate_focal_lengths_preserve_rays_and_row_clock() {
+        let mut k = camera();
+        k["fy"] = json!(365.);
+        let camera = Camera::parse(&k, ADDRESS).unwrap();
+        let sample = camera.samples(&[[0.01, 365., 233., 12., 1.]])[0];
+        assert!((sample.ray.y - 0.1).abs() < 1e-12);
+        assert!((sample.t - (0.01 + 0.003 * (233.5 / 540. - 0.5))).abs() < 1e-12);
+        k["fy"] = json!(0.);
+        assert!(Camera::parse(&k, ADDRESS).is_none());
+    }
 
     fn observation(t: f64, p: DVec3) -> [f64; 5] {
         let depth = 1.2 - 0.6 * p.y - 0.8 * p.z;

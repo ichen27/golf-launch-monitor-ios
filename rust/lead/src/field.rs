@@ -1,7 +1,12 @@
-//! Read the Dec 22 Lead Ultra Wide replay inputs without opening results or labels.
+//! Main at 1080p240 uses main_ids/main_load. The historical ids/load functions
+//! read Dec 22 Lead Ultra Wide inputs without opening results or labels.
 //! The three lanes share the field calibration. Only marked and native receive
 //! an event from the old replay. None is a continuous-session false positive test.
+mod burst;
+mod main_camera;
+pub use burst::main_burst;
 use glam::{DMat3, DVec3};
+pub use main_camera::{main_ids, main_load};
 use serde::Deserialize;
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
@@ -21,7 +26,7 @@ const MOVIES: &str = "105b1a4e7dfb3199ce5a235abc706e111bae54494a9ae522e0b5896d8a
 
 pub struct Window {
     pub mode: String,
-    /// 37 full-range luma frames in display order, 960 x 540.
+    /// Up to 37 full-range luma frames in display order at the camera's width and height.
     pub frames: Vec<u8>,
     pub times: Vec<f64>,
     pub address: [f64; 3],

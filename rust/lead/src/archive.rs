@@ -1,4 +1,4 @@
-//! Review-only v1 captures. A detector may read the NPZ alone. The camera and
+//! Review-only captures. A detector may read the NPZ alone. The camera and
 //! frame targets stay in a separate, independently hashed sidecar.
 use crate::camera::{target, Camera};
 use serde_json::{json, Value};
@@ -64,7 +64,6 @@ fn validate(scene: &Value, instantaneous: bool) -> Result<(bool, f64), String> {
         || !scene["camera"]["matrix"]
             .as_array()
             .is_some_and(|m| m.len() == 3)
-        || scene["camera"]["horizontal_fov_deg"].as_f64() != Some(106.20069885253906)
     {
         return Err("unexpected Lead axes or field of view".into());
     }
@@ -116,7 +115,8 @@ fn validate(scene: &Value, instantaneous: bool) -> Result<(bool, f64), String> {
                 *v = x.as_f64().ok_or("expected finite world position")?;
             }
             let projection = cam.project(pos);
-            let mid = t + readout * (((projection[1] + 0.5) / HEIGHT as f64).clamp(0., 1.) - 0.5);
+            let mid =
+                t + readout * (((projection[1] + 0.5) / cam.height as f64).clamp(0., 1.) - 0.5);
             let px = field("px")?
                 .as_array()
                 .filter(|p| p.len() == n)
@@ -131,8 +131,8 @@ fn validate(scene: &Value, instantaneous: bool) -> Result<(bool, f64), String> {
             {
                 return Err("landmark projection or clock mismatch".into());
             }
-            let inside = (-0.5..WIDTH as f64 - 0.5).contains(&projection[0])
-                && (-0.5..HEIGHT as f64 - 0.5).contains(&projection[1]);
+            let inside = (-0.5..cam.width as f64 - 0.5).contains(&projection[0])
+                && (-0.5..cam.height as f64 - 0.5).contains(&projection[1]);
             let visible = field("visible")?;
             if field("in_frame")? != inside
                 || !(visible.is_boolean() || visible.is_null())
@@ -147,8 +147,13 @@ fn validate(scene: &Value, instantaneous: bool) -> Result<(bool, f64), String> {
 }
 
 pub(crate) fn npz(luma: &[u8]) -> Result<Vec<u8>, String> {
-    if luma.len() != COUNT * WIDTH * HEIGHT {
-        return Err("expected 37 full-range 960 × 540 luma frames".into());
+    write_npz(luma, WIDTH, HEIGHT)
+}
+fn write_npz(luma: &[u8], width: usize, height: usize) -> Result<Vec<u8>, String> {
+    if luma.len() != COUNT * width * height {
+        return Err(format!(
+            "expected {COUNT} full-range {width} × {height} luma frames"
+        ));
     }
     let mut archive = ZipWriter::new(Cursor::new(Vec::new()));
     let options = SimpleFileOptions::default()
@@ -160,7 +165,7 @@ pub(crate) fn npz(luma: &[u8]) -> Result<Vec<u8>, String> {
     // NPY 1.0, little-endian header length, ASCII dictionary, newline padded
     // to a 64-byte boundary. Pixels follow immediately, with x varying fastest.
     let dict = format!(
-        "{{'descr': '|u1', 'fortran_order': False, 'shape': ({COUNT}, {HEIGHT}, {WIDTH}), }}"
+        "{{'descr': '|u1', 'fortran_order': False, 'shape': ({COUNT}, {height}, {width}), }}"
     );
     let size = (10 + dict.len() + 1).next_multiple_of(64);
     let mut header = Vec::from(*b"\x93NUMPY\x01\x00");
@@ -194,11 +199,17 @@ pub fn write_clip(root: &Path, scene: &Value, luma: &[u8]) -> Result<(), String>
     if directory.exists() {
         return Err("capture already exists".into());
     }
-    let pixels = npz(luma)?;
+    let cam = Camera::new(&scene["camera"])?;
+    let pixels = write_npz(luma, cam.width, cam.height)?;
+    let schema = if scene["camera"]["lens"] == "main" {
+        "dimple-lead-main-review-v1"
+    } else {
+        "dimple-lead-physics-review-v1"
+    };
     let labels = serde_json::to_vec(&json!({"camera":scene["camera"],"frames":scene["frames"]}))
         .map_err(|e| e.to_string())?;
     let manifest = json!({
-        "schema":"dimple-lead-physics-review-v1", "review_only":true, "renderer":"Storm instantaneous",
+        "schema":schema, "review_only":true, "renderer":"Storm instantaneous",
         "clip_id":id,"motion_id":motion,"split":scene["split"],"diagnostic":diagnostic,
         "clock_hz":240,"impact_s":hit.then_some(0.),"impact_tick":hit.then_some(tick),
         "pixels_sha256":digest(&pixels),"targets_sha256":digest(&labels),

@@ -1,5 +1,8 @@
 //! Offline evaluation only. Never pass evaluation targets back into
 //! inference. Reference-assisted calibration uses its own disjoint splits.
+#[path = "score_main.rs"]
+mod main_camera;
+pub use main_camera::score_main;
 use serde::Deserialize;
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};

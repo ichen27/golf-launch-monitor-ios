@@ -42,10 +42,16 @@ fn main() -> Result<()> {
         [op, bundle, input, output] if op == "predict-impact" => {
             impact::run::predict(bundle.as_ref(), input.as_ref(), output.as_ref())
         }
-        [op, csv, shots, fit, pred, out] if op == "score" => {
+        [op,csv,baseline,pred,out] if op=="score" => {
+            experiment::score_main(csv.as_ref(),baseline.as_ref(),pred.as_ref(),out.as_ref())
+        }
+        [op, csv, shots, fit, pred, out] if op == "score-archive" => {
             experiment::score(csv.as_ref(), shots.as_ref(), fit.as_ref(), pred.as_ref(), out.as_ref())
         }
         [op, root, out] if op == "train" => experiment::train(root.as_ref(), out.as_ref()),
+        [op, model, root, out] if op == "burst" => {
+            experiment::burst(model.as_ref(),root.as_ref(),out.as_ref())
+        }
         [op, model, root, out] if op == "replay" => {
             experiment::replay(model.as_ref(), root.as_ref(), out.as_ref())
         }
@@ -73,7 +79,7 @@ fn main() -> Result<()> {
             "impact-study FAMILY SHOTS SOURCES REFERENCE MANIFEST_SHA256 NEW_DIR, ",
             "fit-impact SHOTS FOLDS FAMILY HEAD VARIANT NEW_BUNDLE, predict-impact BUNDLE ROWS NEW_OUTPUT, ",
             "generate[-raised] SHOTS FOLDS FIT_DIR PILOT PACKAGE NEW_OUTPUT",
-            " or capture COLLECTION NEW_OUTPUT PER_GROUP, early RUNS FIT_DIR, pack CAPTURES, train RUN NEW_MODEL, replay MODEL FIELD NEW_PREDICTIONS, score CSV SHOTS FIT PREDICTIONS NEW_REPORT"
+            " or capture COLLECTION NEW_OUTPUT PER_GROUP, early RUNS FIT_DIR, pack CAPTURES, train RUN NEW_MODEL, burst MODEL STRIKE_DIRECTORY NEW_JSON, replay MODEL FIELD NEW_PREDICTIONS, score MATCHES BASELINE PREDICTIONS NEW_REPORT, score-archive CSV SHOTS FIT PREDICTIONS NEW_REPORT"
         )
         .into()),
     }
