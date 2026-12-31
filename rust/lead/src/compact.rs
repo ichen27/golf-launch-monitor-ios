@@ -219,11 +219,8 @@ mod tests {
 
     #[test]
     fn verifies_before_replacing_only_completed_clips() {
-        let tmp = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-            .join("target")
-            .join(format!("pack-test-{}", std::process::id()));
-        fs::create_dir(&tmp).unwrap();
-        let root = tmp.join("lead-four-01/captures");
+        let tmp = crate::test_support::Temp::new().unwrap();
+        let root = tmp.0.join("lead-four-01/captures");
         let clips = root.join("clips");
         let sample = clips.join("a");
         let incomplete = clips.join("b");
@@ -270,6 +267,5 @@ mod tests {
         fs::write(sample.join("pixels.delta"), b"bad").unwrap();
         fs::write(&npz_file, blob).unwrap();
         assert!(pack(&root).is_err() && npz_file.exists());
-        fs::remove_dir_all(tmp).unwrap();
     }
 }
