@@ -34,12 +34,13 @@ For exact historical comparisons, retain the original renderer, input manifests,
 | Reproduction | Evidence on the archived inputs |
 | --- | --- |
 | [Launch geometry](LAUNCH-BENCHMARK.md) | All 400 development clips and 12,167 projected observations checked. |
+| [BallNet](BALLNET.md) | The original 34 batches contained 239,909 crops from 4,342 clips. With the released weights all 979 held-out trial records matched, including 544 passes from 719 regulation strikes and zero false links on 33 controls. This check did not retrain the model. |
 | [Engine crops](ENGINE-VIDEO.md) | All 1,075,200 channel values across 350 training crops matched with the pinned native converter. |
 | [Motion](MOTION.md) | All 37 raw and selected spin peaks matched. Club estimates returned for 32 windows. |
 | [Landmarks](VIDEO-SWINGS.md) | Presence matched on all 253 sampled keys. Three takes matched exactly. The fourth had a 0.1885 m maximum world-coordinate difference. |
 | [Scaling](SCALING.md) | All eight refiners used the same 2,300 development crops. The largest change in the reported errors was 2.99 × 10⁻⁸. The comparison SVG matched byte for byte. |
 | [Temporal](TEMPORAL.md#replay-agreement) | All development read decisions matched. Four additional test reads across 48,000 model outputs were sensitive to a change of 0.000001 pixel in a single coordinate. |
-| [Cove](../studies/cove/README.md) | 1,849 placements and 435,191 vertices matched. Across 70 review views the largest mean RGB difference was 0.885 levels out of 255. |
+| [Cove](../studies/cove/README.md) | 1,849 placements and 435,191 vertices matched. Across 70 review views the largest mean RGB difference was 0.884 levels out of 255. |
 | [Delivery](TRAINING-COVERAGE.md) | The original and replacement pipelines used the same 43,500 observations for each of two model generations. One prediction changed sides of a scoring boundary. |
 | [Pebble Beach](PEBBLE.md) | All 5,060,000 elevation samples, the compressed elevation file and the layout matched the archived map. |
 

@@ -75,20 +75,12 @@ pub fn groups(rows: &[Trial], reference: &[f64]) -> Result<BTreeMap<String, Vec<
 fn carry(s: Shot) -> Result<f64> {
     Ok(launch::simulate(s, Air::default(), 0.01, 0., None)?.landing[0])
 }
-/// The published table grouped PW with the woods by suffix. The corrected
-/// family lookup in groups() remains the default for subsequent evaluations.
-#[derive(Clone, Copy, PartialEq, Eq)]
-pub enum Grouping {
-    ClubFamilies,
-    PublishedSuffix,
+struct Audit {
+    report: Value,
+    #[cfg(test)]
+    error: Vec<f64>,
 }
-fn run(
-    model: &Model,
-    p: &Panel,
-    solver: &Path,
-    reference: &[f64],
-    grouping: Grouping,
-) -> Result<Value> {
+fn run(model: &Model, p: &Panel, solver: &Path, reference: &[f64]) -> Result<Audit> {
     let pred: Vec<Vec<f64>> = Vec::try_from(model.predict(&p.input())?.to_kind(Kind::Double))?;
     let mut input = tempfile::tempfile()?;
     let mut delta = vec![];
@@ -114,7 +106,10 @@ fn run(
         return Err(String::from_utf8_lossy(&output.stderr).into_owned().into());
     }
     let text = std::str::from_utf8(&output.stdout)?;
-    if text.lines().count() != p.rows.len() {
+    metrics(p, reference, &delta, text)
+}
+fn metrics(p: &Panel, reference: &[f64], delta: &[f64], text: &str) -> Result<Audit> {
+    if text.lines().count() != p.rows.len() || delta.len() != p.rows.len() {
         return Err("Mismatched native audit response length".into());
     }
     let mut carry_error = vec![f64::INFINITY; p.rows.len()];
@@ -136,20 +131,7 @@ fn run(
         }
     }
     let mut report = json!({});
-    let mut buckets = groups(&p.rows, reference)?;
-    if grouping == Grouping::PublishedSuffix {
-        for (i, row) in p.rows.iter().enumerate() {
-            if NAMES[row.assignment.club] == "PW" {
-                let k = if row.tee > 0. {
-                    "woods-tee"
-                } else {
-                    "woods-ground"
-                };
-                buckets.get_mut(k).ok_or("missing woods group")?.push(i);
-            }
-        }
-    }
-    for (key, ids) in buckets {
+    for (key, ids) in groups(&p.rows, reference)? {
         if ids.is_empty() {
             return Err(format!("Empty audit group {key}").into());
         }
@@ -159,32 +141,126 @@ fn run(
             "club_within3":count(&|i|delta[i]<=3.),"unscored":count(&|i|!carry_error[i].is_finite()),
             "launch_pass":count(&|i|passed[i]),"carry_within3":count(&|i|carry_error[i]<=3.),"carry_within10":count(&|i|carry_error[i]<=10.)});
     }
-    Ok(report)
+    Ok(Audit {
+        report,
+        #[cfg(test)]
+        error: carry_error,
+    })
 }
 pub fn audit(folder: &Path, solver: &Path, incumbent: Option<(&Path, &Path)>) -> Result<Value> {
-    audit_with_groups(folder, solver, incumbent, Grouping::ClubFamilies)
-}
-pub fn audit_with_groups(
-    folder: &Path,
-    solver: &Path,
-    incumbent: Option<(&Path, &Path)>,
-    grouping: Grouping,
-) -> Result<Value> {
     let p = Panel::data(43500, 72104)?;
     let reference = p
         .rows
         .iter()
         .map(|r| carry(r.regulation))
         .collect::<Result<Vec<_>>>()?;
-    let mut report = json!({"seed":72104,"selected":run(&Model::selected(folder)?,&p,solver,&reference,grouping)?});
+    let mut report = json!({"seed":72104,"selected":run(&Model::selected(folder)?,&p,solver,&reference)?.report});
     if let Some((path, exe)) = incumbent {
-        report["incumbent"] = run(
-            &Model::load_file(path, Head::Tcn)?,
-            &p,
-            exe,
-            &reference,
-            grouping,
-        )?;
+        report["incumbent"] = run(&Model::load_file(path, Head::Tcn)?, &p, exe, &reference)?.report;
     }
     Ok(report)
+}
+
+#[test]
+#[ignore = "43500-event flight panel and two private macOS Swift binaries"]
+fn both_native_delivery_audits() -> Result<()> {
+    tch::set_num_threads(3);
+    let root = std::path::PathBuf::from(std::env::var("LEAD_DELIVERY")?);
+    let expected: Value = serde_json::from_slice(include_bytes!(
+        "../../../../examples/club-lab/delivery-audit.json"
+    ))?;
+    let p = Panel::data(43500, 72104)?;
+    let reference = p
+        .rows
+        .iter()
+        .map(|r| carry(r.regulation))
+        .collect::<Result<Vec<_>>>()?;
+    for (name, solver, net) in [
+        (
+            "selected",
+            "audit",
+            Model::selected(&root.join("candidate"))?,
+        ),
+        (
+            "incumbent",
+            "previous",
+            Model::load_file(&root.join("incumbent/tcn.pt"), Head::Tcn)?,
+        ),
+    ] {
+        let actual = run(&net, &p, &root.join(solver), &reference)?;
+        // Verify the original rows against the publication independently of
+        // the new model. Never adjust counts to compensate for rounding.
+        let inputs = std::path::PathBuf::from(std::env::var("LEAD_DELIVERY_ORACLE")?);
+        let old = fs::read_to_string(inputs.join(format!("{solver}.txt")))?;
+        let delta = old
+            .lines()
+            .zip(&p.rows)
+            .map(|(line, row)| -> Result<f64> {
+                let speed = line
+                    .split('|')
+                    .nth(1)
+                    .ok_or("Missing reference speed")?
+                    .parse::<f64>()?;
+                Ok((speed - row.delivery()[0]).abs())
+            })
+            .collect::<Result<Vec<_>>>()?;
+        let historical = metrics(
+            &p,
+            &reference,
+            &delta,
+            &fs::read_to_string(inputs.join(format!("{solver}.out")))?,
+        )?;
+        assert_eq!(
+            historical.report.as_object().unwrap().len(),
+            expected[name].as_object().unwrap().len()
+        );
+        for (key, row) in expected[name].as_object().unwrap() {
+            assert_eq!(
+                &historical.report[key], row,
+                "{name} archived outputs for {key}"
+            );
+        }
+        let mut crossings = vec![];
+        for (i, (&a, &b)) in historical.error.iter().zip(&actual.error).enumerate() {
+            assert!(a == b || (a - b).abs() < 0.0001, "{name} {i} {a} vs {b}");
+            assert_eq!(a <= 3., b <= 3.);
+            if (a <= 10.) != (b <= 10.) {
+                eprintln!(
+                    "{name} {} {i}: published {a} yd, replay {b} yd",
+                    NAMES[p.rows[i].assignment.club]
+                );
+                crossings.push(i);
+            }
+        }
+        assert!(
+            crossings.is_empty()
+                || (name == "selected"
+                    && crossings == [27326]
+                    && NAMES[p.rows[27326].assignment.club] == "6W")
+        );
+        let membership = groups(&p.rows, &reference)?;
+        let groups = actual.report.as_object().unwrap();
+        assert_eq!(groups.len(), expected[name].as_object().unwrap().len());
+        for (key, row) in groups {
+            let original = &expected[name][key];
+            for (metric, v) in row.as_object().unwrap() {
+                if metric == "carry_within10" {
+                    let boundary = crossings
+                        .iter()
+                        .filter(|i| membership[key].contains(i))
+                        .count() as u64;
+                    assert_eq!(
+                        v.as_u64()
+                            .unwrap()
+                            .abs_diff(original[metric].as_u64().unwrap()),
+                        boundary,
+                        "{name} {key}"
+                    );
+                } else {
+                    assert_eq!(v, &original[metric], "{name} {key} {metric}");
+                }
+            }
+        }
+    }
+    Ok(())
 }

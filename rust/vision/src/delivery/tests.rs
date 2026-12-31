@@ -1,8 +1,4 @@
 use super::*;
-use std::path::PathBuf;
-fn root() -> Result<PathBuf> {
-    Ok(PathBuf::from(std::env::var("LEAD_DELIVERY")?))
-}
 fn report(name: &str) -> Result<Value> {
     Ok(serde_json::from_slice(&fs::read(
         Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -135,7 +131,7 @@ fn both_heads_update_round_trip_and_reject_unmarked_weights() -> Result<()> {
 #[ignore = "both original 2026 short-game checkpoints"]
 fn frozen_development_and_test_panels() -> Result<()> {
     tch::set_num_threads(2);
-    let dir = PathBuf::from(std::env::var("LEAD_CLUB_LAB")?);
+    let dir = std::path::PathBuf::from(std::env::var("LEAD_CLUB_LAB")?);
     let mut models = vec![];
     for kind in [Head::Tcn, Head::Transformer] {
         models.push(Model::load_file(
@@ -168,28 +164,6 @@ fn frozen_development_and_test_panels() -> Result<()> {
                     }
                 }
             }
-        }
-    }
-    Ok(())
-}
-
-#[test]
-#[ignore = "43500-event flight panel and two private macOS Swift binaries"]
-fn both_native_delivery_audits() -> Result<()> {
-    tch::set_num_threads(3);
-    let r = root()?;
-    let actual = audit::audit_with_groups(
-        &r.join("candidate"),
-        &r.join("audit"),
-        Some((&r.join("incumbent/tcn.pt"), &r.join("previous"))),
-        audit::Grouping::PublishedSuffix,
-    )?;
-    let expected = report("delivery-audit.json")?;
-    for name in ["selected", "incumbent"] {
-        let groups = actual[name].as_object().unwrap();
-        assert_eq!(groups.len(), expected[name].as_object().unwrap().len());
-        for (key, row) in groups {
-            assert_eq!(row, &expected[name][key], "{name} {key}")
         }
     }
     Ok(())
