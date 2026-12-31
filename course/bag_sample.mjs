@@ -1,5 +1,5 @@
 // Private, offline numerical study. This emits no frames or detector inputs.
-// The fixed wire order is checked in vision/bag_flight.py before use.
+// The fixed wire order is checked in rust/lead/src/venue/iron/bag/tests.rs before use.
 import { bagEvent, labels } from "./bag_events.mjs";
 
 const [split, startText, repetitionsText] = process.argv.slice(2);

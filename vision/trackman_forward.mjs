@@ -45,7 +45,7 @@ if (!select && study !== undefined) {
   for (const key of ['aero', 'tee', 'ballProperties']) if (key in study) flight[key] = study[key]
 }
 
-// Match the raw input checks in trackman_inputs.py, also for direct bridge calls.
+// Match the raw input checks in the Rust TrackMan reader, also for direct bridge calls.
 function hasGeometry(lie, radius) {
   return Number.isFinite(lie) && lie >= 20 && lie <= 90 &&
     Number.isFinite(radius) && radius >= 0.25 && radius <= 3

@@ -72,9 +72,14 @@ if [[ -z "${DIMPLE_CI_TOOLS:-}" ]]; then
   tools_dir="${CARGO_TARGET_DIR:-$PWD/ci/camera/target}"
   cargo build --locked -j2 --manifest-path ci/camera/Cargo.toml \
     --bin dimple-camera-tools --target-dir "$tools_dir"
-  DIMPLE_CI_TOOLS="$tools_dir/debug/dimple-camera-tools"
+  # Xcode stages resources in a separate test host. A relative Cargo target
+  # works here but will resolve against a different directory in its build phase.
+  DIMPLE_CI_TOOLS="$(cd "$tools_dir" && pwd -P)/debug/dimple-camera-tools"
 fi
-[[ -x "$DIMPLE_CI_TOOLS" ]] || { echo "Missing camera test helper" >&2; exit 1; }
+[[ "$DIMPLE_CI_TOOLS" == /* && -f "$DIMPLE_CI_TOOLS" && -x "$DIMPLE_CI_TOOLS" ]] || {
+  echo "Expected an absolute path to an executable camera test helper." >&2
+  exit 1
+}
 
 run_tests() {
   local results="$SCAN_HOST/Camera.xcresult"

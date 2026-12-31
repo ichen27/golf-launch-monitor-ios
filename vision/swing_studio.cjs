@@ -1,5 +1,5 @@
 // Capture the fitted golfer from two synchronized cameras in a trusted local
-// swing_orbit document. Use swing_film.py to encode the resulting timeline.
+// swing_orbit document. Use lead swing-film to encode the resulting timeline.
 const { chromium } = require("playwright-core");
 const { pathToFileURL } = require("node:url");
 const { writeFileSync, mkdirSync } = require("node:fs");

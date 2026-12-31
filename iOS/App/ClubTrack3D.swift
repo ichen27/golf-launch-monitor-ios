@@ -17,7 +17,7 @@ struct ClubTrack3D: Codable {
     zip(heads, grips).map { simd_normalize($0.position - $1.position) }
   }
 
-  // Dimple's simulated bag (vision/curriculum.py) and the 100 mm hand inset
+  // Dimple's simulated bag and the 100 mm hand inset
   // in docs/SCENE-FIDELITY.md. A selected club is a prior, not a measurement.
   private static func length(_ club: String) -> Double? {
     let parts = club.split(separator: " ")

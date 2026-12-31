@@ -86,7 +86,7 @@ struct TrailContact {
     let offset: SIMD2<Double>
   }
 
-  // Nominal face axes follow vision/club_pose.py. The shared head depth, arc
+  // Face axes follow lead::spin_evidence::contrast::pose. The shared head depth, arc
   // and ball impulse place the search. Every offset needs image support.
   struct Motion {
     let normal, toe, high, center, velocity, recoil: V3
@@ -435,7 +435,7 @@ extension TrailContact {
     }
   }
 
-  // Inclined circular arc of the moving lip, as in vision/iron_speed.py.
+  // Inclined circular arc of the moving lip, as in lead::spin_evidence::contrast::iron.
   // Speed, path, attack, radius, plane inclination, transverse and vertical
   // offset vary together. Short tracks otherwise confuse depth with speed.
   static func lip(_ p: [Double], at t: Double, pose: Pose) -> V3 {
@@ -763,7 +763,7 @@ extension TrailContact {
     return (before + after) * 0.5
   }
 
-  // Nominal lip, sole, toe and heel from vision/club_pose.py, in face mm.
+  // Nominal lip, sole, toe and heel in millimetres along the clubface.
   // The pixel profile estimates a correction independently on each axis.
   fileprivate static func contours(
     burst: StrikeBurst, frames: [StrikeBurst.Frame], background: [UInt8],

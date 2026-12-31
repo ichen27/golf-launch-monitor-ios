@@ -178,7 +178,7 @@ struct StrikeRotation {
         && rival < 0.96 * best && alternateRate < 0.8 * best
     }
 
-    // The same candidate diagnostics and scaling as vision.strike_optical_ml.
+    // The same candidate diagnostics and scaling as rust/vision/src/strike/optical.rs.
     var diagnostics: [Double] {
       [
         fit.rpm, fit.axisDeg, original ? 1 : 0,

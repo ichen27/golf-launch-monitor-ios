@@ -204,8 +204,8 @@ struct TrailImpact {
   }
 }
 
-/// Small, optional export fitted by vision/trail_fit.py. These are conditional
-/// estimates on simulated deliveries and never optical measurements.
+/// Optional export from the archived Trail fit in rust/lead/src/portrait/views/trail/fit.rs.
+/// The regressions estimate likely deliveries from synthetic training examples.
 struct TrailFit: Decodable {
   struct Regression: Decodable {
     let columns: [Int]

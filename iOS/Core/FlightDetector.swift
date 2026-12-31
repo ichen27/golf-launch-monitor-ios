@@ -4,8 +4,8 @@ import Foundation
 /// The build verifies the full private receipt and ships only its scene
 /// identity and weight digest. Also check these when a CLI opens a file.
 enum CameraSource {
-  // Keep these in sync with vision/omni_eval.py. Offline readers have no
-  // Python interpreter, so validate the same scene and plans in Swift.
+  // Keep the scene and plan checks in sync with rust/lead/src/venue/check.rs.
+  // Offline readers validate these values independently in Swift.
   private static let rig = "8f37e108c64502a3a7b2257b759304e6a1f930b2b9ba7742aa4eed592002a92b"
   private static let components = [
     "flight and motion": "3da0d2d614897febd98a78e30dfe2e3c102c88a02d4f124ae294f1546b756d7c",

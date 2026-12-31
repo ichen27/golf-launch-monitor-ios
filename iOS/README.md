@@ -4,6 +4,8 @@
 
 The app appears on the iPhone as **Dimple**. See [Brand](#brand) for the mark, colors and type.
 
+**Building from source.** Install stable Rust with Cargo on the Mac. The [Xcode staging step](Tools/stage-models.sh) builds a host utility to validate model files and copy offline prompts. It checks for rustup and Homebrew installations. For a custom toolchain or a prebuilt helper, see [camera build settings](../docs/CAMERA-CI.md). The simulator checks below also use Cargo. A full game build requires the [Unity player](#unity-graphics-in-swingscope).
+
 **Deprecated.** The older [three-camera RTX pack](../docs/RTX-LIVE.md) and its fallback exports cannot be included in current builds.
 
 On **Play**, choose **Range**, **Play a Course**, **Closest to the Pin** or **Shot Lab**. For a course, preview holes and set the round options before tapping **Choose position**. Under **Position**, choose where the phone will be mounted. For the upright **Behind** view use the [guided camera setup](#remember-camera-settings). The [horizontal instructions](#play-a-swing) cover Trail and Lead.
