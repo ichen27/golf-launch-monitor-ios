@@ -1,6 +1,7 @@
 //! Three separate phases. Only scoring accepts the TrackMan results.
 pub mod observed;
 mod sensor;
+pub mod strike_review;
 use super::{
     generate::{checked, sha, string},
     Result,

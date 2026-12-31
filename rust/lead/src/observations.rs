@@ -2,6 +2,8 @@
 //! estimates or synthetic pose. The frozen predictor is not changed here.
 mod ball;
 mod club;
+mod intersection;
+mod surface;
 pub mod truth;
 use crate::{field::Window, fusion::Prediction, solve};
 use serde_json::{json, Value};
@@ -105,6 +107,12 @@ fn image_motion(times: &[f64], track: &[[f64; 5]], clock: impl Fn(&[f64; 5]) -> 
     }).collect()
 }
 
+fn location(prediction: &Prediction) -> Option<Value> {
+    let c = prediction.club?;
+    let (x, y) = (c[5], c[6]);
+    (x.is_finite() && y.is_finite()).then(||json!({"toe_mm":x,"high_mm":y,"radius_mm":x.hypot(y),"source":"frozen_delivery_regression"}))
+}
+
 pub fn inspect(
     w: &Window,
     ball: &[[f64; 5]],
@@ -115,6 +123,12 @@ pub fn inspect(
     let mut head = club::inspect(w, club);
     let surface = ball::inspect(w, ball);
     shaft_motion(&mut head);
+    let strike = json!({"schema":"lead-wide-strike-v1",
+        "learned_location":location(prediction),
+        "confirmed_surface":null,
+        "wide_search":club::wide::inspect(w),
+        "projection":intersection::inspect(w,&head,ball,prediction.impact_s),
+        "limits":"Learned offsets extend the face plane in mm, positive toe and high. A projected overlap cannot identify the physical surface."});
     let timing = |r: &[f64; 5]| {
         r[0] + w.camera["readout_s"].as_f64().unwrap_or_default()
             * (((r[2] + 0.5) / 1080.).clamp(0., 1.) - 0.5)
@@ -133,6 +147,7 @@ pub fn inspect(
     });
     json!({
         "schema":SCHEMA,
+        "strike":strike,
         "setup":{"address_px":w.address,"camera":w.camera,"frame_times_s":w.times,"mode":w.mode,
             "time_origin":"trigger","clock":"seconds at frame midpoint before row correction"},
         "image":{"ball":surface,"club":head,
@@ -180,6 +195,16 @@ fn shaft_motion(head: &mut Value) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn no_clipping_or_center_default_on_unusual_estimates() {
+        let mut p = Prediction::default();
+        assert!(location(&p).is_none());
+        p.club = Some([70., 0., 0., 0., 0., -181.6, 252.2]);
+        let l = location(&p).unwrap();
+        assert_eq!(l["toe_mm"], -181.6);
+        assert_eq!(l["high_mm"], 252.2);
+    }
+
     #[test]
     fn image_velocity_keeps_row_clock_and_does_not_cross_missing_frames() {
         let track = [

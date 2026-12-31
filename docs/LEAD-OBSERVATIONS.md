@@ -2,6 +2,8 @@
 
 The [1× Main pipeline](LEAD-MAIN.md) now preserves the approach, impact neighborhood and early ball flight in offline Rust reports. This is a measurement and evaluation change. The four predictors use the same inputs and weights as before. The phone still runs its own capture and inference path.
 
+See [strike location and off-face review](LEAD-STRIKES.md) for coordinates, manual notes, native contact frames and checks against the complete club mesh.
+
 ## Reading a shot
 
 Start with `prediction.observations` in a burst report or `shots[id].marked.observations` in replay. The schema is `lead-main-observations-v1`. Null means unsupported. A missing strike offset must never become a center strike.

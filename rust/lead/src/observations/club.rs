@@ -11,6 +11,7 @@ mod head;
 mod shaft;
 #[cfg(test)]
 mod tests;
+pub(super) mod wide;
 const AREA: usize = WIDTH * HEIGHT;
 
 struct Image<'a> {

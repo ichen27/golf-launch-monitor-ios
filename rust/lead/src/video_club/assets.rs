@@ -275,7 +275,7 @@ impl Mesh {
 
 mod gear;
 #[allow(unused_imports)]
-pub(crate) use gear::forged;
+pub(crate) use gear::{forged, head, shaft};
 pub use gear::{forged_sole, make_equipment, replace_club};
 
 pub(super) mod character;
