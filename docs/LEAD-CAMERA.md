@@ -1,6 +1,6 @@
 # Lead horizontal camera and temporal labels
 
-> **Historical 0.5× study.** Use [Lead Main](LEAD-MAIN.md) for new captures, generation and fitting. Reproduce this study at [the archived revision](https://github.com/ichen27/physics-informed-ml-golf-sim/tree/176896f90815bb9222203a8adfaeb4d6b4e931ce).
+> **Historical 0.5× Ultra Wide control.** The Rust pilot reproduces the original 960 × 540 grid. Use [1× Main](LEAD-MAIN.md) for new recording, rendering, training and evaluation.
 
 This is a **review-only** capture and measurement path. It keeps the existing Dimple model inputs and detector exports unchanged. A review capture cannot satisfy the [approved environment checks](https://github.com/ichen27/physics-informed-ml-golf-sim/blob/2bbea15b6fae226dffc55dca1636b33603eebcb5/docs/ENVIRONMENTS.md). The regulation spin model still takes only real TrackMan records. Synthetic spin and club delivery stay outside the image observations.
 
@@ -36,28 +36,41 @@ Use a dedicated root for clips and another for Home obstruction diagnostics. Eve
 
 Each clip directory has a manifest with integrity digests, a `pixels.npz` containing only the unmarked luma array named `frames`, and a separate `targets.json`. The observation function returns only the contiguous sequence of images. The diagnostic target adapter follows the [Lead temporal target order](https://github.com/ichen27/physics-informed-ml-golf-sim/blob/2bbea15b6fae226dffc55dca1636b33603eebcb5/vision/lead_temporal.py). Projected coordinates outside the masks must be ignored.
 
-```python
-from pathlib import Path
-from vision.lead_physics import dataset
-
-root = Path("private/review/clips")
-print(dataset.audit(root))
-name = "tsi3-s00_0-Fairway-2930"
-images = dataset.pixels(root, name)
-assert images.shape == (37, 540, 960)
-ball, club, moving, approach = dataset.review_targets(root, name)
+```sh
+lead dataset audit "$CLIPS"
+lead dataset review-targets "$CLIPS" tsi3-s00_0-Fairway-2930
+lead dataset review-score "$CLIPS" tsi3-s00_0-Fairway-2930 "$TRACKS_JSON"
 ```
 
-Run the audit before any use. It checks motion and split consistency, duplicate pixel sequences, capture settings, timing, projection, visibility masks and file hashes. It cannot establish the authenticity of an unknown producer. The target adapter blocks Home and test clips. For non-test geometry diagnostics, `dataset.review_score(root, name, ball_px=..., club_px=...)` accepts two 37 × 2 arrays with NaN pairs for missing observations. It reports coverage, spatial errors in pixels and velocity error in pixels per second on adjacent observed targets. Missing images break the velocity sequence. No velocity error is reported without a valid pair. These diagnostics do not measure ball speed, spin axis, carry, or phone accuracy.
+Run the audit before use. It checks motion and split consistency, duplicate pixel sequences, capture settings, timing, projections, visibility masks and file hashes. It cannot establish the authenticity of an unknown producer. The [Rust reader](../rust/lead/src/dataset.rs) returns 37 × 540 × 960 bytes of luma via `dataset::pixels`. The target adapter blocks Home and test clips. For non-test geometry diagnostics, supply JSON arrays `ball_px` and `club_px`, each containing 37 pixel pairs or nulls. Scoring reports coverage, spatial error in pixels and velocity error in pixels per second on adjacent observed targets. A missing frame breaks the velocity sequence. These diagnostics do not measure ball speed, spin axis, carry or phone accuracy.
 
 ## Check and capture a layered scene
 
-Keep the generated collection, referenced package and their relative paths intact. Set `SCENE` to one generated `scenes/<clip_id>` directory, `SOURCE` to the clean scene checkout at `2bbea15b6fae226dffc55dca1636b33603eebcb5`, and `OUT` to the appropriate review root. The RTX reader needs the synthetic collection and checked source and assets. It does not need private TrackMan files or fitted models.
+Keep the generated collection, referenced package and relative paths intact. Set `SCENE` to one generated `scenes/<clip_id>` directory. Use the [Rust CLI](RUST-IMPACT.md#build-and-check) and a native OpenUSD `usdcat` executable.
 
 ```sh
-python -m unittest tests.test_lead_camera tests.test_lead_camera_rtx
-python -m vision.lead_physics.rtx "$SCENE" "$OUT" --source "$SOURCE" --check-only
-"$ISAAC_SIM/python.sh" -m vision.lead_physics.rtx "$SCENE" "$OUT" --source "$SOURCE"
+cargo test --locked --manifest-path rust/lead/Cargo.toml camera::
+cargo test --locked --manifest-path rust/lead/Cargo.toml rtx::
+lead rtx "$SCENE" --check-only
 ```
 
-The second command uses OpenUSD without Isaac Sim. It checks the collection record, scene and trajectory digests, composed stage clock and scale, camera mount, skinned actor, club, ball and row-time poses. The last command needs an RTX host with the standalone Isaac Sim environment. It advances a paused Kit timeline to each shutter sample at `324 + 240 × (time_s + offset_s)`, checks the observed clock, integrates row weights and applies sensor noise once. The stage already includes the lighting scale. This command never enrolls a new source in the approved trainer. Passing OpenUSD and CPU tests alone does not establish that RTX rendered the expected pixels.
+The check verifies the collection record, scene and trajectory digests, composed stage clock and scale, camera mount, skinned actor, club, ball and row-time poses. Run the [local OpenGL pass](LEAD-PHYSICS.md#repeat-privately) for a complete clip and sensor audit on macOS.
+
+For RTX review, use a compatible host with an existing local NVIDIA Kit [render service](https://docs.omniverse.nvidia.com/services/latest/services/services_render.html). Set `KIT_PORT` to its HTTP port and `CLIPS` to a dedicated clip root under an existing parent directory. Keep Home diagnostics separate. Configure Kit for RTX Interactive Path Tracing, two samples per pixel, denoising on, dome visibility on and native motion blur off. Use the documented [CaptureOptions](https://docs.omniverse.nvidia.com/kit/docs/omni.kit.capture.viewport/latest/omni.kit.capture.viewport/omni.kit.capture.viewport.CaptureOptions.html) default path tracing preset. The Rust client uses native curl on IPv4 loopback. It expects `/openapi.json` to advertise one synchronous POST route ending in `/render/run` with `usd_file` and `render_settings`. Kit supplies its own extensions and [third-party service runtime](https://docs.omniverse.nvidia.com/services/latest/core/index.html), including FastAPI. The command never starts Kit or submits a Farm job.
+
+```sh
+lead rtx "$SCENE" "$CLIPS" --kit-port "$KIT_PORT"
+lead dataset audit "$CLIPS"
+```
+
+This retains the private batch beside the clip root as `<root>.<clip_id>.kit`. To separate preparation and ingestion, use a new `BATCH` directory on the same host instead. The generated files contain absolute paths. Keep them private and in place.
+
+```sh
+lead rtx "$SCENE" --prepare "$BATCH"
+# Render each bin-*/request.json with Kit before importing the images.
+lead rtx "$SCENE" "$CLIPS" --from "$BATCH"
+```
+
+Each request contains NVIDIA's [render.run arguments](https://docs.omniverse.nvidia.com/farm/latest/guides/jobdefs_and_tasks.html#sample-task-definitions). Each shutter bin has a distinct USD time offset. Rust checks the offset against the composed club and ball channels so Kit can use frames 312–348 at 240 Hz. Each bin must supply `lead.0312.png` through `lead.0348.png` as 960 × 540, eight-bit RGB or RGBA. The reader checks the source and batch files, integrates each sensor row, rejects a static burst before adding noise and leaves all targets off. Existing clips and batch directories are protected against overwrites.
+
+The archive checks cover 32 scenes and 1,184 pairs of ball and club row times. The local service test uses a Rust mock and synthetic PNGs. These tests cannot authenticate imported pixels, verify a running Kit version's clock or render settings, or establish RTX image parity. The [original Isaac Sim capture](https://github.com/ichen27/physics-informed-ml-golf-sim/blob/176896f90815bb9222203a8adfaeb4d6b4e931ce/vision/lead_physics/rtx.py) remains the historical comparison on compatible hardware.

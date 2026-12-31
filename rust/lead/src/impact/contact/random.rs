@@ -1,4 +1,4 @@
-//! Reproduce the studies' NumPy default_rng stream for scalar, unsigned seeds.
+//! Reproduce the studies' NumPy default_rng stream for unsigned seeds.
 //! This is a statistical sampler for repeatable fits and date resampling.
 
 use std::sync::OnceLock;
@@ -11,7 +11,7 @@ pub(crate) struct Rng {
 
 // SeedSequence mixes the low-order seed words with padding before producing
 // four little-endian u64 words. The first word in each pair is PCG's high word.
-fn seed_words(seed: u64) -> [u128; 2] {
+fn seed_words(seed: [u32; 4]) -> [u128; 2] {
     let mut key = 0x43b0d7e5_u32;
     let mut hash = |x: u32| {
         let word = x ^ key;
@@ -19,7 +19,7 @@ fn seed_words(seed: u64) -> [u128; 2] {
         let product = word.wrapping_mul(key);
         product ^ (product >> 16)
     };
-    let mut pool = [seed as u32, (seed >> 32) as u32, 0, 0].map(&mut hash);
+    let mut pool = seed.map(&mut hash);
     for i in 0..4 {
         for j in 0..4 {
             if i != j {
@@ -90,6 +90,10 @@ impl Strips {
 
 impl Rng {
     pub(crate) fn new(seed: u64) -> Self {
+        Self::from_words([seed as u32, (seed >> 32) as u32, 0, 0])
+    }
+
+    pub(crate) fn from_words(seed: [u32; 4]) -> Self {
         let [initial, stream] = seed_words(seed);
         let increment = (stream << 1) | 1;
         let mut rng = Self {
@@ -146,6 +150,41 @@ impl Rng {
             let y =
                 strips.density[i] + self.uniform() * (strips.density[i - 1] - strips.density[i]);
             if y < (-0.5 * x * x).exp() {
+                return signed;
+            }
+        }
+    }
+
+    // Sensor noise uses a separate 23-bit Ziggurat, consuming one 32-bit
+    // draw per fast-path sample. Casting doubles would shift the whole frame.
+    pub(crate) fn normal_f32(&mut self) -> f32 {
+        static TABLE: OnceLock<Strips> = OnceLock::new();
+        let strips = TABLE.get_or_init(Strips::new);
+        let unit = |rng: &mut Self| (rng.draw() >> 8) as f32 / (1u32 << 24) as f32;
+        loop {
+            let raw = self.draw();
+            let i = (raw & 255) as usize;
+            let magnitude = raw >> 9;
+            let x = magnitude as f32 * (strips.width[i] * (1u64 << 29) as f64) as f32;
+            let signed = if raw & 256 == 0 { x } else { -x };
+            // Round the 52-bit cutoffs to the nearest 23-bit integer.
+            // Truncating here consumes an extra draw on rare boundary hits.
+            if magnitude < ((strips.fast[i] + (1 << 28)) >> 29) as u32 {
+                return signed;
+            }
+            if i == 0 {
+                loop {
+                    let distance = -(-unit(self)).ln_1p() * TAIL.recip() as f32;
+                    if -2. * (-unit(self)).ln_1p() > distance * distance {
+                        let tail = TAIL as f32 + distance;
+                        return if magnitude & 256 == 0 { tail } else { -tail };
+                    }
+                }
+            }
+            let lower = strips.density[i] as f32;
+            let y = lower + unit(self) * (strips.density[i - 1] as f32 - lower);
+            // The reference keeps the strip test in double precision.
+            if (y as f64) < (-0.5 * (x as f64) * (x as f64)).exp() {
                 return signed;
             }
         }
@@ -227,5 +266,29 @@ mod tests {
         }
         assert_eq!(Rng::new(42).sample(10, 5).unwrap(), [5, 3, 7, 0, 4]);
         assert_eq!(Rng::new(42).permutation(10), [5, 6, 0, 7, 3, 2, 4, 9, 1, 8]);
+    }
+
+    #[test]
+    fn sensor_noise_is_a_single_precision_substream() {
+        let mut a = Rng::from_words([42, 0, 0, 0]);
+        let mut b = Rng::new(42);
+        for _ in 0..1000 {
+            assert_eq!(a.normal_f32(), b.normal_f32());
+        }
+        // The native distribution reference hits an exact integer cutoff
+        // and a near-equal acceptance probability on these two frames.
+        for (seed, frame, skip, expected) in [
+            (2950, 20, 362772, [1075277933, 1045522381, 3212802239]),
+            (2939, 34, 231510, [1066386077, 1032122450, 3216921435]),
+        ] {
+            let mut camera = Rng::from_words([seed, 2, frame + 2, 722]);
+            for _ in 0..skip {
+                camera.normal_f32();
+            }
+            assert_eq!(
+                std::array::from_fn(|_| camera.normal_f32().to_bits()),
+                expected
+            );
+        }
     }
 }

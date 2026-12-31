@@ -1,6 +1,6 @@
 # From a measured club delivery to a Lead horizontal image sequence
 
-> **Historical 0.5× study.** Use [Lead Main](LEAD-MAIN.md) for new captures, generation and fitting. Reproduce this study at [the archived revision](https://github.com/ichen27/physics-informed-ml-golf-sim/tree/176896f90815bb9222203a8adfaeb4d6b4e931ce).
+> **Historical 0.5× Ultra Wide control.** The Rust pilot reproduces the original 960 × 540 grid. Use [1× Main](LEAD-MAIN.md) for new recording, rendering, training and evaluation.
 
 [Generate Lead horizontal scenes from recorded TrackMan deliveries in Rust](LEAD-DELIVERIES.md). [Build a generation snapshot in Rust](RUST-IMPACT.md#fit-scenes). This page records the earlier synthetic pilot and its frozen inputs.
 
@@ -9,7 +9,7 @@ This experiment uses a separate camera dataset for **Lead, landscape, rear 0.5×
 ## What runs where
 
 1. Read the [architecture comparison](ARCHITECTURE-STUDY.md) and [matched head controls](CLUBHEADS.md) before interpreting scores. [Compare head responses](CONTACT-RESPONSE.md) in date groups with the same frozen flight law. Record the selected branches before opening new dates. A second scenario explored after looking at historical results is explicitly experimental.
-2. [Fit the generation snapshot](../vision/lead_physics/fit.py) from the supported historical labels. A head changes the contact law for a driver or 7-iron. The seven delivery values come from the incoming animated mesh. The remaining archive supports a shared correction across clubs. The new solver estimates effective face rebound versus location, yaw and pitch mobility and two-dimensional grip. A learned response cannot identify a shaft flex or a specific retail club from anonymous deliveries.
+2. [Fit the generation snapshot](../rust/lead/src/impact/scene_fit.rs) from the supported historical labels. A head changes the contact law for a driver or 7-iron. The seven delivery values come from the incoming animated mesh. The remaining archive supports a shared correction across clubs. The new solver estimates effective face rebound versus location, yaw and pitch mobility and two-dimensional grip. A learned response cannot identify a shaft flex or a specific retail club from anonymous deliveries.
 3. [Trace the ball](LEAD-TRAJECTORY.md) from launch using the fitted air and ground responses. Outdoors, vary air density, wind, landing surface and grade. Indoors, intersect the new flight with the original practice wall or bowed screen and calculate the return in the checked room. The fixed tee area stays level. Grade and surface describe the landing model only. Distant terrain, weather visuals and grass in the original camera meshes are unchanged.
 4. Compose private OpenUSD layers on the **coupled-7i-1** reference with a new clock, optics, lighting, static props, the checked skinned golfer, actual club transform and updated ball path. Keep the release intact. Simulate the same 37 exposures at 960 × 540 as the 2:1 analysis path from the nominal 1920 × 1080 sensor. [Camera and labels](LEAD-CAMERA.md) describes the standard and close mounts, moving row times and visibility.
 5. Render and audit in an isolated directory. An OpenGL inspection pass draws the venue, golfer and moving equipment using depth testing, diffuse preview colors and simplified lighting. It omits the RTX texture, path tracing and device processing. Its separate ID buffer checks for the ball or head within one pixel of each projected landmark during the row exposure. This can see a nearby part of the head even if the exact striking point is hidden. Keep RTX visibility unknown until independent render masks can verify it. Neither backend grants approval to train a production model.
@@ -24,19 +24,23 @@ lead proposals "$CLIPS" "$SWIFT_BRIDGE" "$RUN/components.json"
 
 ## Repeat privately
 
-For the historical pilot only, use a clean checkout of [the archived revision](https://github.com/ichen27/physics-informed-ml-golf-sim/tree/3183e89) with Python 3.13, dependencies in requirements-vision.txt, and OpenUSD Python bindings from usd-core 26.11. The local pass also needs an OpenGL 3.3 context. The checked camera and motion readers are pinned to a separate [source revision](https://github.com/ichen27/physics-informed-ml-golf-sim/tree/2bbea15b6fae226dffc55dca1636b33603eebcb5). Use the private [Lead package](https://github.com/ichen27/physics-informed-ml-golf-sim/blob/2bbea15b6fae226dffc55dca1636b33603eebcb5/docs/LEAD-RTX.md) containing Release and Variants. The project does not redistribute the private rig, measurements, fitted coefficients or sensor outputs. Unit tests need none of these assets.
+Build the [Rust CLI](RUST-IMPACT.md#build-and-check) and install a native OpenUSD `usdcat` executable. The local renderer uses the macOS OpenGL framework. The [private Lead package](https://github.com/ichen27/physics-informed-ml-golf-sim/blob/2bbea15b6fae226dffc55dca1636b33603eebcb5/docs/LEAD-RTX.md) must include the pinned Release and Variants. The reader checks the motion plan, rig, venue assets, derivatives and landmark table before use. The [original implementation](https://github.com/ichen27/physics-informed-ml-golf-sim/tree/176896f90815bb9222203a8adfaeb4d6b4e931ce) remains available for historical comparisons.
 
-Use absolute paths. Set SOURCE to the clean reader checkout, PACKAGE to the checked bag, RUN to a fresh private output directory outside Git, PATHS to the ordered list of raw TrackMan file paths, and LAST to the last included recording date. Keep holdout recordings out of the list during model development. With an existing full-history freeze, score new sessions first using the instructions below.
+Set `PACKAGE` to the checked bag, `RUN` to a fresh private directory outside Git, `PATHS` to the ordered list of raw TrackMan exports and `LAST` to the final recording date in ISO format. Set `SWIFT_BRIDGE` to the unweighted Swift proposal executable. Exclude held-out recordings from fit inputs during development. Score new sessions against frozen models before fitting again.
 
 ```sh
-python -m unittest tests.test_lead_generation tests.test_lead_camera tests.test_lead_camera_rtx tests.test_lead_trajectory
+cargo test --locked --manifest-path rust/lead/Cargo.toml pilot::
 mkdir -m 700 "$RUN"
 printf '%s\n' '{"tsi3":"combined","stealth_plus":"combined","pro241":"residual_load"}' > "$RUN/scenarios.json"
-python -m vision.lead_physics.fit "$PATHS" "$RUN/fit" --through "$LAST" --choices "$RUN/scenarios.json"
-python -m vision.lead_physics.generate "$SOURCE" "$PACKAGE" "$RUN/fit" "$RUN/stages" --practice
-python -m vision.lead_physics.local "$SOURCE" "$PACKAGE" "$RUN/fit" "$RUN/stages" "$RUN/review"
-python -m vision.lead_physics.features "$SOURCE" "$RUN/review/clips" "$SWIFT_BRIDGE" "$RUN/components.json"
+lead evidence "$PATHS" "$RUN/evidence"
+lead fit-scenes "$RUN/evidence" "$PATHS" "$LAST" "$RUN/scenarios.json" "$RUN/fit"
+lead pilot "$PACKAGE" "$RUN/fit" "$RUN/stages" --practice
+lead pilot-check "$PACKAGE" "$RUN/fit" "$RUN/stages"
+lead pilot-render "$PACKAGE" "$RUN/fit" "$RUN/stages" "$RUN/review"
+lead proposals "$RUN/review/clips" "$SWIFT_BRIDGE" "$RUN/components.json"
 ```
+
+The default seed is 2930. Two repeats yield 24 hits, plus eight paired misses with `--practice`. Use `--seed N` and `--repeats N` to vary the plan. A rejected launch normally stops generation. `--record-rejections` preserves the rejected IDs and reasons. The collection index is written only at completion. Reopening checks the schedule, model receipt, content hashes, physical tracks, camera and composed rig before drawing. Use `pilot-render ... --limit 1` for a single-clip smoke test. Keep the collection and package in the same relative positions.
 
 The example deliberately freezes an exploratory combination. To reproduce the strict development selection, use choices.json from the response study instead. Keep the same seed and use separate output directories for the generator's `--mode control`, `--mode speed` and `--mode response` comparisons. The comparison baseline has a complete-label impact fit and a separate partially supervised fit for velocity. Only the complete-label fit is used for the head comparison. Unsupported hands and missing outputs remain visible in coverage.
 

@@ -36,24 +36,6 @@ fn write_json(file: PathBuf, data: &Value) -> Result<String> {
     fs::write(file, &bytes)?;
     Ok(sha(&bytes))
 }
-fn relative(base: &Path, file: &Path) -> Result<String> {
-    let (base, file) = (base.canonicalize()?, file.canonicalize()?);
-    let common = base
-        .components()
-        .zip(file.components())
-        .take_while(|(a, b)| a == b)
-        .count();
-    let mut path = PathBuf::new();
-    for _ in base.components().skip(common) {
-        path.push("..")
-    }
-    path.extend(file.components().skip(common));
-    let name = path.to_str().ok_or("invalid path")?;
-    if name.contains(['@', '\n', '\r']) {
-        return Err("unsupported asset path".into());
-    }
-    Ok(name.to_owned())
-}
 struct Template {
     root: PathBuf,
     scene: Value,
@@ -107,7 +89,7 @@ fn templates(
         }
         let layer = String::from_utf8(checked(&root.join("scene.usda"), &scene["stage_sha256"])?)?;
         let variant = package_dir.join("Variants").join(format!("{motion}.usdc"));
-        let path = relative(&root, &variant)?;
+        let path = package::relative(&root, &variant)?;
         if !layer.contains(&format!("@{path}@</Equipment>"))
             || !layer.contains(&format!("@{path}@</Golfer>"))
         {
@@ -272,7 +254,7 @@ fn generate(
     camera::label(&mut scene, &motion, &trace)?;
     let dir = root.join("scenes").join(id);
     fs::create_dir(&dir)?;
-    let base = relative(&dir, &template.root.join("scene.usda"))?;
+    let base = package::relative(&dir, &template.root.join("scene.usda"))?;
     let usd = layer(&base, &scene, &motion, &trace, &body)?;
     fs::write(dir.join("scene.usda"), &usd)?;
     scene["stage_sha256"] = json!(sha(usd.as_bytes()));
@@ -320,12 +302,14 @@ pub fn run(
         return Err("inconsistent native training receipt".into());
     }
     let mut template_hash = receipt["fit_sha256"].clone();
-    if historical || native {
-        checked(
-            &pilot.join("collection.json"),
-            &json!("8ff57ff9691bc35637a11c36cf712b7f0941e3bb2b45305a37c5a70e5fe6427e"),
-        )?;
+    let original = sha(&fs::read(pilot.join("collection.json"))?) == lead::pilot::ORIGINAL;
+    if historical && !original {
+        return Err("historical replay requires the frozen pilot".into());
+    }
+    if original {
         template_hash = json!("c7372396aaf13ec0f7622cd799fed558d9b4f966d2d7320146a5a6d7ab51f802");
+    } else {
+        lead::pilot::Pilot::load(package_dir, fit_dir)?.verify_collection(pilot)?;
     }
     if historical {
         checked(
@@ -334,7 +318,7 @@ pub fn run(
         )?;
     }
     let mut bank = templates(pilot, package_dir, &template_hash)?;
-    if historical || native {
+    if original && (historical || native) {
         for template in bank.values_mut().flatten() {
             template.scene["model_sha256"] = receipt["fit_sha256"].clone();
         }
