@@ -39,8 +39,8 @@ For exact historical comparisons, retain the original renderer, input manifests,
 | [Motion](MOTION.md) | All 37 raw and selected spin peaks matched. Club estimates returned for 32 windows. |
 | [Landmarks](VIDEO-SWINGS.md) | Presence matched on all 253 sampled keys. Three takes matched exactly. The fourth had a 0.1885 m maximum world-coordinate difference. |
 | [Scaling](SCALING.md) | All eight refiners used the same 2,300 development crops. The largest change in the reported errors was 2.99 × 10⁻⁸. The comparison SVG matched byte for byte. |
-| [Temporal](TEMPORAL.md#replay-agreement) | All development read decisions matched. Four additional test reads across 48,000 model outputs were sensitive to a change of 0.000001 pixel in a single coordinate. |
-| [Cove](../studies/cove/README.md) | 1,849 placements and 435,191 vertices matched. Across 70 review views the largest mean RGB difference was 0.884 levels out of 255. |
+| [Temporal](TEMPORAL.md#replay-agreement) | The end-to-end development report preserved read decisions, passes, false launches and paired gains and losses for all 24 variants. Four additional test reads across 48,000 model outputs were sensitive to a change of 0.000001 pixel in a single coordinate. |
+| [Cove](../studies/cove/README.md) | 1,849 placements and 435,191 vertices matched. Across 70 review views the largest mean RGB difference was 0.884 levels out of 255. Re-encoding the original plates and overlays yielded 48.42 dB PSNR over the 2560 × 720 picture area of all 264 frames, excluding titles. |
 | [Delivery](TRAINING-COVERAGE.md) | The original and replacement pipelines used the same 43,500 observations for each of two model generations. One prediction changed sides of a scoring boundary. |
 | [Pebble Beach](PEBBLE.md) | All 5,060,000 elevation samples, the compressed elevation file and the layout matched the archived map. |
 
