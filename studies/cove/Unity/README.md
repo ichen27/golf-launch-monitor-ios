@@ -4,19 +4,18 @@ This sequence uses Dimple’s rolling practice range in the [Unity 6000.3.12f1 W
 
 ## Reproduce the views
 
-Install Google Chrome with WebGL 2. Download and extract `arc-replay-v6.zip` from the release above. Use the extracted folder containing `SHA256SUMS.txt` and `Build`. The script verifies the manifest and its files before opening a temporary loopback server and a separate browser window.
+Use Rust and a local Google Chrome installation with WebGL 2 on macOS or Linux. Download `arc-replay-v6.zip` from the release above. The Rust tool accepts the original ZIP directly or the extracted folder with `SHA256SUMS.txt` and `Build`. It verifies the release manifest and all listed files before serving the four player payloads on a temporary loopback address. Chrome runs with an isolated temporary profile and a private pipe. No debugging port is opened. Set `COVE_CHROME` to an alternate Chrome executable if needed.
 
-From the repository root with Python 3.13, use a fresh output directory outside the checkout.
+From the repository root, choose a fresh output directory outside the checkout.
 
 ```sh
-python3.13 -m venv ../.venv-cove
-. ../.venv-cove/bin/activate
-python -m pip install numpy playwright==1.56.0
-python -m unittest discover -s studies/cove/Unity
-python studies/cove/Unity/capture_web.py ../arc-replay-v6 ../cove-views
+cargo test --locked --manifest-path rust/course/Cargo.toml --lib cove::camera::
+cargo test --locked --manifest-path rust/course/Cargo.toml --bin cove-web
+cargo run --locked --manifest-path rust/course/Cargo.toml --bin cove-web -- verify ../arc-replay-v6.zip
+cargo run --locked --manifest-path rust/course/Cargo.toml --bin cove-web -- ../arc-replay-v6.zip ../cove-views
 ```
 
-Append `--stills` to capture only the four inspection views. For poses alone, run `python studies/cove/Unity/cove_camera.py ../cove-views`.
+Append `--stills` for the four inspection views only. Append `--headless` for an offscreen Chrome session. For the two camera tracks alone, run `cargo run --locked --manifest-path rust/course/Cargo.toml --bin cove-web -- tracks ../cove-views`. The capture tool checks the returned camera pitch within 0.002° and the image size at 1280 × 720 before saving a JPEG. A failed run leaves the requested output directory unused.
 
 ## Match the shot
 

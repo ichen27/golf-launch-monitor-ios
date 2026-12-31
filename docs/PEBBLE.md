@@ -56,6 +56,25 @@ cd ..
 bash ci/run.sh
 ```
 
-The final command also requires the Python environment from the README. The Node tests use the committed data, check all 234 tee and club pairs, exercise parsing, fixed putting, hazards, slope and wind, and compare one airborne shot with the Python reference. In Chrome, play the sample and the intentional miss, test score persistence after reload, then use New round from 1 and accept the preset shots through the final scorecard.
+The final command also requires the tools listed in the README. The Node tests use the committed data, check all 234 tee and club pairs, exercise parsing, fixed putting, hazards, slope and wind, and compare one airborne shot with the shared engine reference. In Chrome, play the sample and the intentional miss, test score persistence after reload, then use New round from 1 and accept the preset shots through the final scorecard.
 
-The checked-in layers suffice for an offline rebuild after installing packages. To refresh the geography, create a private directory at the repository root. Save the linked USGS tile as private/dem.tif. Save [west](https://api.openstreetmap.org/api/0.6/map.json?bbox=-121.967,36.559,-121.935,36.578) and [east](https://api.openstreetmap.org/api/0.6/map.json?bbox=-121.9355,36.553,-121.914,36.579) OSM extracts as private/map.json and private/east.json. Install rasterio, pyproj and shapely in the Python environment, then run `python course/prepare.py` and rebuild. Future OSM changes may require reviewing route tags and split polygons. Keep raw downloads out of Git.
+The checked-in layers suffice for an offline rebuild after installing packages. To refresh the geography, create a private directory at the repository root. Save the linked USGS tile as private/dem.tif. Save [west](https://api.openstreetmap.org/api/0.6/map.json?bbox=-121.967,36.559,-121.935,36.578) and [east](https://api.openstreetmap.org/api/0.6/map.json?bbox=-121.9355,36.553,-121.914,36.579) OSM extracts as private/map.json and private/east.json. Keep these raw downloads out of Git.
+
+### Refresh the geographic layers
+
+The [Rust preparation command](../rust/course/src/bin/prepare.rs) loads the native C libraries for GDAL 3.7 or later and GEOS 3.9 or later during a refresh. Install matching PROJ data for GDAL. If the shared libraries are outside the dynamic loader's search path, set `COURSE_GDAL` and `COURSE_GEOS` to the paths of the GDAL and GEOS C libraries (`libgdal` and `libgeos_c`). Set `PROJ_DATA` to the directory containing `proj.db` when needed. Loading the committed layers requires none of those tools.
+
+Run from the repository root to make a comparison copy.
+
+```sh
+cargo run --locked --manifest-path rust/course/Cargo.toml --bin prepare -- private private/rebuilt
+cargo test --locked --manifest-path rust/course/Cargo.toml --bin prepare
+```
+
+When the original source snapshots are available, run the full comparison against checked-in coordinates and uncompressed elevation samples.
+
+```sh
+COURSE_RAW=private cargo test --locked --manifest-path rust/course/Cargo.toml --bin prepare -- --ignored original_pebble_export
+```
+
+The command projects OSM coordinates into NAD83 UTM zone 10N and clips the surface polygons to the one-metre grid. It selects playable tee positions by fitting the 2024 blue yardages. Review changes to hole tags, split polygons, routes and heights before replacing the committed data. Running `prepare` with no arguments reads `private/` and replaces `course/layout.json` and `course/height.gz`. Rebuild the course assets after a refresh.

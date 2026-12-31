@@ -1,0 +1,22 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Cove capture</title>
+<style>html,body{margin:0;overflow:hidden}canvas{display:block}</style>
+<canvas id="game" width="1280" height="720"></canvas>
+<script src="/range.loader.js"></script>
+<script>
+const canvas = document.getElementById('game');
+const ready = createUnityInstance(canvas, {
+  dataUrl:'/range.data', frameworkUrl:'/range.framework.js', codeUrl:'/range.wasm',
+  companyName:'Arc Lab', productName:'Dimple range', productVersion:'1',
+  devicePixelRatio:1, showBanner:(msg,kind)=>{ if(kind==='error') throw Error(msg) }
+}, ()=>{});
+window.showCourse = async camera => {
+  const player = await ready;
+  let pin;
+  canvas.addEventListener('arc-pin-view', event=>pin=event.detail, {once:true});
+  player.SendMessage('ArcReplay','ShowCourse',JSON.stringify(camera));
+  for(let i=0;i<3;i++) await new Promise(requestAnimationFrame);
+  return {pin,width:canvas.width,height:canvas.height};
+};
+</script>

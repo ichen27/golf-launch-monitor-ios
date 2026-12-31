@@ -10,3 +10,8 @@ pub fn repo() -> &'static Path {
         .parent()
         .unwrap()
 }
+
+pub mod cove;
+#[path = "../../lead/src/impact/contact/random.rs"]
+pub mod random;
+pub mod unreal;
