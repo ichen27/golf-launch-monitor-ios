@@ -1,6 +1,6 @@
 # Dimple · Course comparisons
 
-[Open the gallery](index.html) in a local checkout. Select a map, then a hole or target. **Ball 2×** and **4×** enlarge both sides together. Drag either image to pan, or use the arrow keys when an enlarged frame has focus. The left image uses [the original Unity courses](https://github.com/ichen27/golf-launch-monitor-ios/tree/10fc881/Unity). The right uses [the shared course components at ff69e67](https://github.com/ichen27/golf-launch-monitor-ios/tree/ff69e67/Unity). [Review the updated shot cameras](gameplay/README.md) for terrain contact, long rolls and bunker visibility in the phone build.
+[Open the gallery](index.html) in a local checkout. Select a map, then a hole or target. **Ball 2×** and **4×** enlarge both sides together. Drag either image to pan, or use the arrow keys when an enlarged frame has focus. The left image uses [the original Unity courses](https://github.com/ichen27/physics-informed-ml-golf-sim/tree/10fc881/Unity). The right uses [the shared course components at ff69e67](https://github.com/ichen27/physics-informed-ml-golf-sim/tree/ff69e67/Unity). [Review the updated shot cameras](gameplay/README.md) for terrain contact, long rolls and bunker visibility in the phone build.
 
 | Layout | Views | Highlights |
 | --- | ---: | --- |

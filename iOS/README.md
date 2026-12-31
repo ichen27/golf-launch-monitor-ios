@@ -238,7 +238,7 @@ For manual analysis in the simulator choose **Range → Preview controls → Rec
 
 ## Enable inference
 
-For the archived detector, download [BallNet.bin](https://github.com/ichen27/golf-launch-monitor-ios/releases/download/ballnet-shots-v0.1.0/BallNet.bin) from the [training release](../docs/BALLNET.md), verify its SHA-256 digest and place it in `iOS/Fixtures/` before building. This skips the detector training and export steps. Spin and club delivery require separate exports.
+For the archived detector, download [BallNet.bin](https://github.com/ichen27/physics-informed-ml-golf-sim/releases/download/ballnet-shots-v0.1.0/BallNet.bin) from the [training release](../docs/BALLNET.md), verify its SHA-256 digest and place it in `iOS/Fixtures/` before building. This skips the detector training and export steps. Spin and club delivery require separate exports.
 
 A source checkout without `Fixtures/BallNet.bin` supports capture, playback, alignment and export in collection mode. It withholds estimates. To enable detection, follow the [shot library recipe](../docs/SHOTS.md#reproduce) including its color checkpoint. In that Python environment on macOS, run from the repository root before rebuilding the app.
 
@@ -257,10 +257,10 @@ Rebuild after export. Keep local weights and real recordings out of Git. The ten
 
 ## Automatic trajectory detection
 
-For automatic 240 fps shots, install BallNet as described above and add the two [Core ML models](https://github.com/ichen27/golf-launch-monitor-ios/releases/tag/ios-trajectory-v0.1.0) before building. Run from the repository root on macOS.
+For automatic 240 fps shots, install BallNet as described above and add the two [Core ML models](https://github.com/ichen27/physics-informed-ml-golf-sim/releases/tag/ios-trajectory-v0.1.0) before building. Run from the repository root on macOS.
 
 ```sh
-URL=https://github.com/ichen27/golf-launch-monitor-ios/releases/download/ios-trajectory-v0.1.0
+URL=https://github.com/ichen27/physics-informed-ml-golf-sim/releases/download/ios-trajectory-v0.1.0
 for model in DenseBall.bin PrecisionNet.bin; do
   curl -fLsS "$URL/$model" -o "iOS/Fixtures/$model"
 done

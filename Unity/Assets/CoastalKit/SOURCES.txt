@@ -21,4 +21,4 @@ Bark.jpg  Dimitrios Savva
 https://polyhaven.com/a/knotted_pine_bark
 
 Other kit assets and code retain the terms of the source repository.
-https://github.com/ichen27/golf-launch-monitor-ios
+https://github.com/ichen27/physics-informed-ml-golf-sim

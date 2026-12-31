@@ -1,6 +1,6 @@
 # How much does more training help a launch transformer?
 
-[Download weights and data](https://github.com/ichen27/golf-launch-monitor-ios/releases/tag/temporal-launch-v1) · [Test scorecard](../examples/temporal/test.json) · [Development scorecard](../examples/temporal/development.json) · [Frozen study plan](../examples/temporal/PROTOCOL.md)
+[Download weights and data](https://github.com/ichen27/physics-informed-ml-golf-sim/releases/tag/temporal-launch-v1) · [Test scorecard](../examples/temporal/test.json) · [Development scorecard](../examples/temporal/development.json) · [Frozen study plan](../examples/temporal/PROTOCOL.md)
 
 **Keep the existing iOS models for now.** Raising the transformer training budget from 4,000 to 96,000 simulated clips reduced validation error on apparent diameter by about 26%. It produced six and seven more successful launches on the same 1,200 core strikes across the two training seeds. Both paired intervals include zero. This experiment leaves a small improvement plausible. It does not establish that the larger training run or attention is necessary.
 
@@ -10,7 +10,7 @@ The baseline already passed **1,141 of 1,200 (95.08%)** with the Python tracker 
 
 ## What changed on the same shots?
 
-The [method](https://github.com/ichen27/golf-launch-monitor-ios/commit/4d1a21c) and [checkpoint hashes](https://github.com/ichen27/golf-launch-monitor-ios/commit/542dfc5) were published before held-out inference. The evaluator scored all 24 submissions together. A gain means the candidate passed a shot the comparison model failed. A loss means the reverse. Intervals resample shots within each environment and shot group. Both runs share the same clips, so each uses the original denominator.
+The [method](https://github.com/ichen27/physics-informed-ml-golf-sim/commit/4d1a21c) and [checkpoint hashes](https://github.com/ichen27/physics-informed-ml-golf-sim/commit/542dfc5) were published before held-out inference. The evaluator scored all 24 submissions together. A gain means the candidate passed a shot the comparison model failed. A loss means the reverse. Intervals resample shots within each environment and shot group. Both runs share the same clips, so each uses the original denominator.
 
 | 96k transformer compared with | Seed | Gains | Losses | Change in percentage points | Paired 95% interval |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -94,7 +94,7 @@ The original Python fit used regulation-ball aerodynamics for every burst. The c
 
 ## Reproduce the comparison
 
-[Download research artifacts](https://github.com/ichen27/golf-launch-monitor-ios/releases/tag/temporal-launch-v1) · [Checksums](../examples/temporal/SHA256SUMS)
+[Download research artifacts](https://github.com/ichen27/physics-informed-ml-golf-sim/releases/tag/temporal-launch-v1) · [Checksums](../examples/temporal/SHA256SUMS)
 
 | Archive | Contents |
 | --- | --- |
@@ -109,7 +109,7 @@ Run `python examples/temporal/chart.py` to rebuild the comparison chart from the
 python -m pip install -r requirements-dev.txt
 R=private/temporal-demo
 E=examples/temporal
-URL=https://github.com/ichen27/golf-launch-monitor-ios/releases/download/temporal-launch-v1
+URL=https://github.com/ichen27/physics-informed-ml-golf-sim/releases/download/temporal-launch-v1
 mkdir -p "$R"
 curl -fLsS "$URL/predictions.zip" -o "$R/predictions.zip"
 grep '  predictions.zip$' "$E/SHA256SUMS" > "$R/checks"

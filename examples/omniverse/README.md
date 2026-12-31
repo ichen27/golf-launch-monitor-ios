@@ -6,11 +6,11 @@
 
 On the first pass, a pitching wedge moves past a yellow ball with 42 mm of clearance beneath it. On the second, the wedge strikes a ball at 12 mm. Each row shows **Behind, Trail and Lead** in that order. Watch the space above the tee as the club leaves.
 
-**Original training sequence** · [Watch the complete 14-second video](https://raw.githubusercontent.com/ichen27/golf-launch-monitor-ios/main/examples/omniverse/training/address.mp4)
+**Original training sequence** · [Watch the complete 14-second video](https://raw.githubusercontent.com/ichen27/physics-informed-ml-golf-sim/main/examples/omniverse/training/address.mp4)
 
 ![Three camera angles showing the practice pass and then the strike](training/address.gif)
 
-**Same frames with added obstruction** · [Watch the complete 14-second video](https://raw.githubusercontent.com/ichen27/golf-launch-monitor-ios/main/examples/omniverse/training/cover.mp4)
+**Same frames with added obstruction** · [Watch the complete 14-second video](https://raw.githubusercontent.com/ichen27/physics-informed-ml-golf-sim/main/examples/omniverse/training/cover.mp4)
 
 ![The same two passes with a moving patch covering part of the impact area](training/cover.gif)
 
@@ -41,19 +41,19 @@ The history model raised no false alarms on the original panel. With the patch, 
 | Trail | 3/44 | 41 | 0/17 |
 | Lead | No matching recordings | — | — |
 
-These 93 clips came from two previously studied visits. The detector received a saved ball position and missed 58 of the 62 visible strikes. Neither a fresh phone test nor an uninterrupted session was available. The experiment measures triggering and timing only. It provides no speed, spin or carry validation. [Aggregate scores by view](training/results.csv) · [Field protocol](https://github.com/ichen27/golf-launch-monitor-ios/blob/5fb5d89f0a9a9aff82860af0f0e63f1c5f829090/docs/TEMPORAL-REAL.md)
+These 93 clips came from two previously studied visits. The detector received a saved ball position and missed 58 of the 62 visible strikes. Neither a fresh phone test nor an uninterrupted session was available. The experiment measures triggering and timing only. It provides no speed, spin or carry validation. [Aggregate scores by view](training/results.csv) · [Field protocol](https://github.com/ichen27/physics-informed-ml-golf-sim/blob/5fb5d89f0a9a9aff82860af0f0e63f1c5f829090/docs/TEMPORAL-REAL.md)
 
 ### A separate indoor experiment
 
 ![Synthetic training examples of an orange ball, a white ball and empty ground on wood, rug and mat](../../docs/trail-room/synthetic-crops.jpg)
 
-These training patches use eight **Blender Cycles** backgrounds with composited balls and clubs. They show why matching one room can be misleading. Adding room examples increased successful detections from 12/27 to 27/27 in the calibration set but reduced them from 12/23 to 8/23 on a later visit. A success here requires both the right starting ball and a confirmed departure. [Indoor protocol and follow-ups](https://github.com/ichen27/golf-launch-monitor-ios/blob/5fb5d89f0a9a9aff82860af0f0e63f1c5f829090/docs/TRAIL-ROOM.md)
+These training patches use eight **Blender Cycles** backgrounds with composited balls and clubs. They show why matching one room can be misleading. Adding room examples increased successful detections from 12/27 to 27/27 in the calibration set but reduced them from 12/23 to 8/23 on a later visit. A success here requires both the right starting ball and a confirmed departure. [Indoor protocol and follow-ups](https://github.com/ichen27/physics-informed-ml-golf-sim/blob/5fb5d89f0a9a9aff82860af0f0e63f1c5f829090/docs/TRAIL-ROOM.md)
 
 ## What the full-body renders test
 
-[![Full synthetic swing rendered on the fairway](rtx/swing.gif)](https://raw.githubusercontent.com/ichen27/golf-launch-monitor-ios/main/examples/omniverse/rtx/swing.mp4)
+[![Full synthetic swing rendered on the fairway](rtx/swing.gif)](https://raw.githubusercontent.com/ichen27/physics-informed-ml-golf-sim/main/examples/omniverse/rtx/swing.mp4)
 
-[Watch the 1080p swing](https://raw.githubusercontent.com/ichen27/golf-launch-monitor-ios/main/examples/omniverse/rtx/swing.mp4) · [Watch the four-part review](https://raw.githubusercontent.com/ichen27/golf-launch-monitor-ios/main/examples/omniverse/rtx/review.mp4) · [Eight original stills](https://raw.githubusercontent.com/ichen27/golf-launch-monitor-ios/4aa4d3d2812c61c2574be3a0c28576c8117815aa/examples/omniverse/rtx/stills.zip)
+[Watch the 1080p swing](https://raw.githubusercontent.com/ichen27/physics-informed-ml-golf-sim/main/examples/omniverse/rtx/swing.mp4) · [Watch the four-part review](https://raw.githubusercontent.com/ichen27/physics-informed-ml-golf-sim/main/examples/omniverse/rtx/review.mp4) · [Eight original stills](https://raw.githubusercontent.com/ichen27/physics-informed-ml-golf-sim/4aa4d3d2812c61c2574be3a0c28576c8117815aa/examples/omniverse/rtx/stills.zip)
 
 | Address | Downswing |
 | --- | --- |
@@ -71,9 +71,9 @@ The strip sits 10 mm below the mat. The club can brush the surface on either pas
 
 ## Where is the ball during impact?
 
-[![Dimple and Omniverse side by side with ball, head and shaft masks](rtx-review.gif)](https://raw.githubusercontent.com/ichen27/golf-launch-monitor-ios/main/examples/omniverse/rtx-review.mp4)
+[![Dimple and Omniverse side by side with ball, head and shaft masks](rtx-review.gif)](https://raw.githubusercontent.com/ichen27/physics-informed-ml-golf-sim/main/examples/omniverse/rtx-review.mp4)
 
-[Watch the 12-second comparison](https://raw.githubusercontent.com/ichen27/golf-launch-monitor-ios/main/examples/omniverse/rtx-review.mp4) · [Inspect a driver frame](rtx-driver.jpg) · [Per-frame results](rtx-report.json)
+[Watch the 12-second comparison](https://raw.githubusercontent.com/ichen27/physics-informed-ml-golf-sim/main/examples/omniverse/rtx-review.mp4) · [Inspect a driver frame](rtx-driver.jpg) · [Per-frame results](rtx-report.json)
 
 Dimple’s renderer is on the left and Omniverse RTX on the right. The lower panels enlarge the same region. Yellow marks ball coverage, blue the clubhead and purple the shaft. A driver strike, a seven-iron strike and a driver whiff each occupy 16 frames. The ball stays on the tee during the whiff. Agreement here checks the two simulated cameras against the same motion.
 
@@ -81,13 +81,13 @@ Dimple’s renderer is on the left and Omniverse RTX on the right. The lower pan
 
 ![A single sharp sample and an integrated 1080p exposure with magnified ball detail](rtx/exposure.jpg)
 
-The sharp sample freezes the ball. The simulated phone integrates eight samples over 0.999 ms, then compresses the result. Step through the [1080p burst](https://raw.githubusercontent.com/ichen27/golf-launch-monitor-ios/main/examples/omniverse/rtx/native-240fps.mp4) and [540p burst](https://raw.githubusercontent.com/ichen27/golf-launch-monitor-ios/main/examples/omniverse/rtx/phone-240fps.mp4) frame by frame. At 240 fps the 16 frames last only 67 ms.
+The sharp sample freezes the ball. The simulated phone integrates eight samples over 0.999 ms, then compresses the result. Step through the [1080p burst](https://raw.githubusercontent.com/ichen27/physics-informed-ml-golf-sim/main/examples/omniverse/rtx/native-240fps.mp4) and [540p burst](https://raw.githubusercontent.com/ichen27/physics-informed-ml-golf-sim/main/examples/omniverse/rtx/phone-240fps.mp4) frame by frame. At 240 fps the 16 frames last only 67 ms.
 
 The median edge width at a common 960 × 540 resolution was 2.52 pixels across 14 phone clips, 4.21 pixels in the 540p render and 4.36 pixels in the 1080p render. More source pixels alone did not close the gap. The scenes differ, so this comparison cannot isolate the lens, textures or sensor processing.
 
 ## Sources and reproduction
 
-- [Continuous sequence generation and training](https://github.com/ichen27/golf-launch-monitor-ios/blob/5fb5d89f0a9a9aff82860af0f0e63f1c5f829090/docs/TEMPORAL-CAMERA.md) documents the offline experiment, split and scoring steps. The movies are presentation exports. They omit the original training arrays, private recordings, answer keys and fitted weights.
-- [Full swing, geometry and shutter study](https://github.com/ichen27/golf-launch-monitor-ios/blob/4aa4d3d2812c61c2574be3a0c28576c8117815aa/docs/OMNI-RTX.md) includes an editable OpenUSD stage, capture manifest and rendering commands. [Impact pilot](https://github.com/ichen27/golf-launch-monitor-ios/blob/4aa4d3d2812c61c2574be3a0c28576c8117815aa/docs/OMNIVERSE.md) covers the two renderers and visibility masks.
-- [Four environments](https://github.com/ichen27/golf-launch-monitor-ios/blob/5fb5d89f0a9a9aff82860af0f0e63f1c5f829090/docs/OMNIVERSE-VENUES.md) and [Arc Lab impact through rollout](https://github.com/ichen27/golf-launch-monitor-ios/blob/5fb5d89f0a9a9aff82860af0f0e63f1c5f829090/docs/FAIRWAY-DIVOT.md) document later studies with a different golfer. Their private rig and footage are excluded.
+- [Continuous sequence generation and training](https://github.com/ichen27/physics-informed-ml-golf-sim/blob/5fb5d89f0a9a9aff82860af0f0e63f1c5f829090/docs/TEMPORAL-CAMERA.md) documents the offline experiment, split and scoring steps. The movies are presentation exports. They omit the original training arrays, private recordings, answer keys and fitted weights.
+- [Full swing, geometry and shutter study](https://github.com/ichen27/physics-informed-ml-golf-sim/blob/4aa4d3d2812c61c2574be3a0c28576c8117815aa/docs/OMNI-RTX.md) includes an editable OpenUSD stage, capture manifest and rendering commands. [Impact pilot](https://github.com/ichen27/physics-informed-ml-golf-sim/blob/4aa4d3d2812c61c2574be3a0c28576c8117815aa/docs/OMNIVERSE.md) covers the two renderers and visibility masks.
+- [Four environments](https://github.com/ichen27/physics-informed-ml-golf-sim/blob/5fb5d89f0a9a9aff82860af0f0e63f1c5f829090/docs/OMNIVERSE-VENUES.md) and [Arc Lab impact through rollout](https://github.com/ichen27/physics-informed-ml-golf-sim/blob/5fb5d89f0a9a9aff82860af0f0e63f1c5f829090/docs/FAIRWAY-DIVOT.md) document later studies with a different golfer. Their private rig and footage are excluded.
 - [Texture, lighting and panorama credits](fidelity/maps/SOURCES.md) · [Project rights](../../README.md#rights-and-third-party-materials)
