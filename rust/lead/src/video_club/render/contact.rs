@@ -3,7 +3,7 @@
 use super::*;
 use sha2::{Digest, Sha256};
 use std::collections::BTreeSet;
-const TOLERANCE: f64 = 0.05;
+pub(crate) const TOLERANCE: f64 = 0.05;
 
 pub fn triangle_gap_mm(faces: &[[V; 3]], center: V) -> Result<f64> {
     if !center.is_finite() {
@@ -43,7 +43,7 @@ pub fn triangle_gap_mm(faces: &[[V; 3]], center: V) -> Result<f64> {
 }
 
 impl Club {
-    fn screen(&self, hit: usize, home: V, velocity: V) -> Result<Value> {
+    pub(crate) fn screen(&self, hit: usize, home: V, velocity: V) -> Result<Value> {
         if hit == 0 || self.track.len().saturating_sub(hit) < 3 {
             return Err("expected a strike with two follow-through keys".into());
         }

@@ -20,6 +20,7 @@ fn options<'a>(
 }
 pub fn run(op: &str, args: &[String]) -> Result<()> {
     let report=match (op,args){
+        ("omni-lens",[flag,path])if flag=="--native"=>lens::native_capture(&serde_json::from_slice(&fs::read(path)?)?)?,
         ("omni-lens",[flag,path])if flag=="--decoded"=>lens::decoded(Path::new(path))?,
         ("omni-lens",[flag,path])if flag=="--development"=>lens::development_summary(Path::new(path))?,
         ("omni-phone",[src,dst,rest @ ..])=>{
@@ -49,7 +50,7 @@ pub fn run(op: &str, args: &[String]) -> Result<()> {
             summary
         }
         _=>return Err(match op{
-            "omni-lens"=>"lead omni-lens (--decoded RGB.npy | --development ROOT)",
+            "omni-lens"=>"lead omni-lens (--decoded RGB.npy | --development ROOT | --native PLAN.json)",
             "omni-library"=>"lead omni-library PRIVATE_MANIFEST NEW_DIRECTORY",
             "omni-reference"=>"lead omni-reference PRIVATE_MANIFEST NEW_DIRECTORY [--events EVENTS --arc ARC_ROOT]",
             _=>"lead omni-phone SHARP_DIRECTORY OUTPUT [--frames N] [--crf N] [--answers LOCAL_JSON]"

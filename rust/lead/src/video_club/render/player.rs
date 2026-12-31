@@ -15,7 +15,7 @@ struct Patch {
     data: Vec<([V; 2], Binding)>,
     triangles: Vec<u32>,
 }
-pub(super) struct Player {
+pub(crate) struct Player {
     pub club: Club,
     pub file: PathBuf,
     local: Vec<Key>,

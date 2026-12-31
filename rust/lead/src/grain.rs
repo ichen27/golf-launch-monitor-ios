@@ -68,7 +68,10 @@ impl Grain {
                 }
             }
             let y = strip.density + self.uniform() * (TABLE[index - 1].density - strip.density);
-            if y < (-0.5 * x * x).exp() {
+            // The acceptance density uses a double-precision exponent.
+            // Rounding it to f32 can consume an extra random draw and
+            // shift every subsequent frame in the clip.
+            if f64::from(y) < (-0.5 * f64::from(x) * f64::from(x)).exp() {
                 return x;
             }
         }
@@ -96,6 +99,19 @@ impl Grain {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn near_boundary_draws_in_outdoor_movie() {
+        // Seed 6400001, frames 11 and 17. A rounded comparison rejects
+        // both draws even though each lies inside its density curve.
+        for (start, end) in [
+            (5160314783502983074, 1144894875520781347),
+            (16780282789201783255, 15770657385312391327),
+        ] {
+            let mut noise = Grain(start);
+            noise.normal();
+            assert_eq!(noise.0, end);
+        }
+    }
     #[test]
     fn frame_boundaries_preserve_the_draw_sequence() {
         let input = [[8, 50, 220, 0]; 4096];

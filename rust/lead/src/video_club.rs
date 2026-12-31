@@ -180,5 +180,7 @@ pub mod observe;
 
 pub mod compare;
 pub mod golfer;
+pub mod library;
+pub mod matched;
 pub mod portrait;
 pub mod render;

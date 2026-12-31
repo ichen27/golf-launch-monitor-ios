@@ -239,7 +239,7 @@ pub struct Stage {
     cameras: BTreeMap<String, Camera>,
     ball: Vec<V>,
     pub blockers: Geometry,
-    turf: Geometry,
+    pub(crate) turf: Geometry,
     rig: Rig,
     player: Vec<Part>,
     pub(super) wall_mask: Vec<Face>,

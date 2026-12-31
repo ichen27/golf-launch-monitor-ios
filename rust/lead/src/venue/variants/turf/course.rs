@@ -13,7 +13,7 @@ use std::{
 
 pub const PIN: [f64; 2] = [7.1, 103.];
 pub const YARD: f64 = 0.9144;
-const BUNKERS: [[f64; 4]; 3] = [
+pub(crate) const BUNKERS: [[f64; 4]; 3] = [
     [10.8, 39., 4.2, 6.1],
     [-8.9, 73., 4.6, 6.],
     [18.2, 98., 5.2, 4.1],

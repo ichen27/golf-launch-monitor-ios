@@ -8,6 +8,7 @@ use crate::{
 };
 use glam::{DMat3 as M, DQuat, DVec3 as V};
 
+pub mod impact;
 mod matrix;
 mod render;
 pub use render::{Appearance, Frame, Renderer};

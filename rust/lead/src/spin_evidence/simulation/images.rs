@@ -19,7 +19,10 @@ use glam::{DMat3, DVec3 as V};
 use serde_json::{json, Value};
 use std::{fs, path::Path};
 pub mod field;
+pub mod library;
+pub mod motion;
 mod pixels;
+pub mod practice;
 pub use pixels::{decode, resize};
 #[cfg(test)]
 mod tests;
@@ -247,6 +250,9 @@ pub struct Sequence {
 }
 impl Sequence {
     pub fn render(&self, renderer: &Renderer) -> Result<Clip> {
+        self.render_with_radius(renderer, self.swing.radius)
+    }
+    fn render_with_radius(&self, renderer: &Renderer, label_radius: f64) -> Result<Clip> {
         let frame = self.frame;
         let [w, h] = self.size;
         let [left, top] = frame.crop.unwrap_or_default();
@@ -262,14 +268,14 @@ impl Sequence {
                 .swing
                 .ball(t + (self.lens.camera.readout + frame.exposure) / 2.)
                 .x
-                + self.swing.radius
+                + label_radius
                 >= max
             {
                 break;
             }
             let mut data = renderer.frame(&self.lens.camera, &self.swing, t, frame)?;
             let [x, y, mut d, now] = self.lens.observation(&self.swing, t);
-            d *= self.swing.radius / RADIUS;
+            d *= label_radius / RADIUS;
             let visibility =
                 crate::spin_evidence::dual::engine::visible_fraction(data.iter().map(|p| p[3]), d);
             if w * h != data.len() {

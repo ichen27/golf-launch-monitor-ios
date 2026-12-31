@@ -4,8 +4,98 @@ use lead::{flight_calibration, portrait, spin_evidence, venue, video_club};
 
 type Handler = fn(&str, &[String]) -> Result<()>;
 const COMMANDS: &[(&[&str], Handler)] = &[
+    (&["omni-review"], |_, rest| {
+        venue::omni_stage::review::run(rest)
+    }),
     (&["spin-prior"], |_, rest| {
         lead::impact::evaluation::prior::run(rest)
+    }),
+    (&["shared-scenes"], |_, rest| {
+        venue::indoor::shared::run(rest)
+    }),
+    (&["material-review"], |_, rest| {
+        lead::flight::material::run(rest)
+    }),
+    (&["omni-interiors"], |_, rest| {
+        venue::indoor::interiors::run(rest)
+    }),
+    (&["joint-dynamics"], |_, rest| {
+        venue::variants::orbit::dynamics::run(rest)
+    }),
+    (&["omni-device"], |_, rest| {
+        venue::omni_stage::device::run(rest)
+    }),
+    (&["omni-pathtrace"], |_, rest| {
+        venue::omni_render::pathtrace::run(rest)
+    }),
+    (&["omni-swing-movies"], |_, rest| {
+        venue::variants::scenes::movies::run(rest)
+    }),
+    (&["omni-swing-capture"], |_, rest| {
+        venue::flight_study::movie::acquire::review::run(rest)
+    }),
+    (&["omni-fairway"], |_, rest| {
+        venue::variants::scenes::fairway::run(rest)
+    }),
+    (
+        &[
+            "indoor-score",
+            "transfer-score",
+            "trail-room-score",
+            "transfer-departure",
+        ],
+        venue::indoor::run,
+    ),
+    (&["omni-venues"], |_, rest| {
+        venue::variants::scenes::run(rest)
+    }),
+    (&["swing-audit"], |_, rest| {
+        venue::variants::orbit::audit::run(rest)
+    }),
+    (
+        &["behind-video", "ground-video", "field-live3d"],
+        venue::capture::run,
+    ),
+    (&["club-library"], |_, rest| {
+        Ok(video_club::library::run(rest)?)
+    }),
+    (&["motion-score"], |_, rest| {
+        Ok(spin_evidence::simulation::images::motion::score::run(rest)?)
+    }),
+    (&["motion-report"], |_, rest| {
+        Ok(spin_evidence::simulation::images::motion::report::run(
+            rest,
+        )?)
+    }),
+    (&["matched-finish"], |_, rest| {
+        Ok(video_club::matched::finish::run(rest)?)
+    }),
+    (&["range-reference"], |_, rest| {
+        Ok(video_club::matched::reference::run(rest)?)
+    }),
+    (&["range-review"], |_, rest| {
+        Ok(video_club::matched::reference::gallery::run(rest)?)
+    }),
+    (&["swing-fidelity"], |_, rest| {
+        venue::variants::axis::fidelity::run(rest)
+    }),
+    (&["matched-review"], |_, rest| {
+        Ok(video_club::matched::review::run(rest)?)
+    }),
+    (&["matched-pair"], |_, rest| {
+        Ok(video_club::matched::pair::run(rest)?)
+    }),
+    (&["matched-camera"], |_, rest| {
+        Ok(video_club::matched::camera::run(rest)?)
+    }),
+    (&["matched-reference"], |_, rest| {
+        Ok(video_club::matched::measure::run(rest)?)
+    }),
+    (&["swing-orbit"], |_, rest| {
+        venue::variants::orbit::run(rest)
+    }),
+    (&["swing-review"], |_, rest| {
+        Ok(video_club::render::review::run(rest)?)
     }),
     (&["omni-scan-export"], |_, rest| {
         venue::omni_render::scan::export::run(rest)

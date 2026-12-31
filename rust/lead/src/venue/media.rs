@@ -65,6 +65,26 @@ impl Frame {
     pub fn size(&self) -> [usize; 2] {
         [self.width, self.height]
     }
+    pub fn save_png(&self, path: &Path) -> Result<()> {
+        if self.width.checked_mul(self.height) != Some(self.pixels.len())
+            || self.pixels.is_empty()
+            || self.width > u32::MAX as usize
+            || self.height > u32::MAX as usize
+        {
+            return Err("invalid RGB dimensions".into());
+        }
+        let mut encoder = png::Encoder::new(
+            fs::File::create(path).map_err(|e| e.to_string())?,
+            self.width as u32,
+            self.height as u32,
+        );
+        encoder.set_color(png::ColorType::Rgb);
+        encoder.set_depth(png::BitDepth::Eight);
+        let mut out = encoder.write_header().map_err(|e| e.to_string())?;
+        out.write_image_data(self.pixels.as_flattened())
+            .map_err(|e| e.to_string())?;
+        out.finish().map_err(|e| e.to_string())
+    }
     pub fn rect(&mut self, x: usize, y: usize, w: usize, h: usize, color: Rgb) {
         for row in self.pixels.chunks_exact_mut(self.width).skip(y).take(h) {
             let end = x.saturating_add(w).min(self.width);
@@ -146,6 +166,16 @@ impl Frame {
 
 pub struct Fonts([FontVec; 3]);
 impl Fonts {
+    pub fn width(&self, text: &str, size: u32, weight: usize) -> usize {
+        let font = &self.0[weight];
+        let scale = font.as_scaled(PxScale::from(
+            size as f32 * font.height_unscaled() / font.units_per_em().unwrap_or(1000.),
+        ));
+        text.chars()
+            .map(|ch| scale.h_advance(font.glyph_id(ch)))
+            .sum::<f32>()
+            .round() as usize
+    }
     pub fn load() -> Result<Self> {
         let load = |index: u32| {
             let bold = index != 5;

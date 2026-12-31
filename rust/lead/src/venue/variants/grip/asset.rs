@@ -15,6 +15,16 @@ const PAINTS: [Paint; 8] = [
     ("StudioTrailNail", [0.55, 0.60, 0.64], 0.72, 0.),
     ("StudioGloveTab", [0.40, 0.47, 0.53], 0.72, 0.),
 ];
+// The first release's 64-sample ring grid has one rear-facing intersection
+// on the glove tab, at angle 57π/32 of ring 16 (zero-based). Preserve that
+// branch of the ray for reproductions. V2 uses the outer surface throughout.
+const REAR_HIT: usize = 16 * 64 + 57;
+#[derive(Clone, Copy, PartialEq)]
+enum Tab {
+    ArchivedV1,
+    OuterV2,
+}
+
 fn patch(
     mesh: &Surface,
     n: V,
@@ -22,6 +32,7 @@ fn patch(
     center: V,
     size: [f64; 2],
     round: f64,
+    mode: Tab,
 ) -> Result<(Vec<V>, Vec<Vec<usize>>)> {
     let n = n.normalize();
     let v = (along - n * n.dot(along)).normalize();
@@ -52,6 +63,7 @@ fn patch(
             let pos = V::new(rounded(c) * size[0], rounded(s) * size[1], 0.) * (t * 0.5);
             let bin = (pos.x.floor() as i32, pos.y.floor() as i32);
             let mut depth = f64::NEG_INFINITY;
+            let mut rear = f64::NEG_INFINITY;
             let mut near = Vec::new();
             for radius in 0_i32..=8 {
                 for dx in -radius..=radius {
@@ -84,8 +96,15 @@ fn patch(
                 }
                 let ratios = w / den;
                 if ratios.min_element() > -1e-6 {
-                    depth = depth.max(ratios.dot(V::new(a.z, b.z, c.z)));
+                    let distance = ratios.dot(V::new(a.z, b.z, c.z));
+                    depth = depth.max(distance);
+                    if distance < 0. {
+                        rear = rear.max(distance);
+                    }
                 }
+            }
+            if mode == Tab::ArchivedV1 && points.len() == REAR_HIT {
+                depth = rear;
             }
             if !depth.is_finite() {
                 return Err("patch must sit entirely on hand".into());
@@ -132,7 +151,7 @@ pub(super) fn write_archive(path: &Path, hands: &[Surface; 2]) -> Result<()> {
     file.finish()?;
     Ok(())
 }
-fn fit(template: &Path, out: &Path, hands: &[Surface; 2], gloves: bool) -> Result<()> {
+fn fit(template: &Path, out: &Path, hands: &[Surface; 2], gloves: bool, mode: Tab) -> Result<()> {
     if out.exists() || template == out {
         return Err("write the study to a new asset".into());
     }
@@ -147,6 +166,9 @@ fn fit(template: &Path, out: &Path, hands: &[Surface; 2], gloves: bool) -> Resul
             .ok_or("missing Hands scope")?
         + 6;
     let mut group = String::from("    def \"Hands\"\n    {\n");
+    if mode == Tab::OuterV2 {
+        group.push_str("        custom token dimple:gloveTabPlacement = \"outer-v2\"\n");
+    }
     for (i, name) in ["Lead", "Trail"].into_iter().enumerate() {
         let h = &hands[i];
         let mut mesh = Mesh::new(
@@ -165,6 +187,7 @@ fn fit(template: &Path, out: &Path, hands: &[Surface; 2], gloves: bool) -> Resul
         V::new(40., -21., 33.),
         [30., 21.],
         0.48,
+        mode,
     )?;
     let nail = patch(
         &hands[1],
@@ -173,6 +196,7 @@ fn fit(template: &Path, out: &Path, hands: &[Surface; 2], gloves: bool) -> Resul
         V::new(12., -25., -76.),
         [11.5, 13.],
         0.69,
+        Tab::OuterV2,
     )?;
     for (name, (points, faces), color) in [
         ("GloveTab", tab, if gloves { 7 } else { 2 }),
@@ -205,11 +229,15 @@ fn fit(template: &Path, out: &Path, hands: &[Surface; 2], gloves: bool) -> Resul
 }
 pub fn run(args: &[String]) -> Result<()> {
     let [src, output, flags @ ..] = args else {
-        return Err("expected swing-grip TEMPLATE OUTPUT [--archive FILE] [--gloves]".into());
+        return Err(
+            "expected swing-grip TEMPLATE OUTPUT [--archive FILE] [--gloves] [--outer-tab-v2]"
+                .into(),
+        );
     };
     let mut rest = flags;
     let mut archive = None;
     let mut gloves = false;
+    let mut mode = Tab::ArchivedV1;
     while !rest.is_empty() {
         match rest {
             [key, file, tail @ ..] if key == "--archive" && archive.is_none() => {
@@ -220,14 +248,18 @@ pub fn run(args: &[String]) -> Result<()> {
                 gloves = true;
                 rest = tail;
             }
-            _ => return Err("expected --gloves or --archive FILE".into()),
+            [key, tail @ ..] if key == "--outer-tab-v2" && mode == Tab::ArchivedV1 => {
+                mode = Tab::OuterV2;
+                rest = tail;
+            }
+            _ => return Err("expected --gloves, --archive FILE or --outer-tab-v2".into()),
         }
     }
     if Path::new(output).exists() || archive.is_some_and(|p| p.exists() || p == Path::new(output)) {
         return Err("expected fresh output paths".into());
     }
     let result = sculpt()?;
-    fit(Path::new(src), Path::new(output), &result, gloves)?;
+    fit(Path::new(src), Path::new(output), &result, gloves, mode)?;
     if let Some(path) = archive {
         write_archive(path, &result)?;
     }
@@ -252,8 +284,26 @@ mod tests {
         for surface in &hands {
             surface::closed(surface);
         }
-        fit(&input, &output, &hands, true)?;
-        assert!(fit(&input, &input, &hands, true).is_err());
+        run(&[
+            input.to_string_lossy().into_owned(),
+            output.to_string_lossy().into_owned(),
+            "--gloves".into(),
+        ])?;
+        assert!(fit(&input, &input, &hands, true, Tab::ArchivedV1).is_err());
+        let corrected = tmp.path().join("glove-v2.usdc");
+        run(&[
+            input.to_string_lossy().into_owned(),
+            corrected.to_string_lossy().into_owned(),
+            "--gloves".into(),
+            "--outer-tab-v2".into(),
+        ])?;
+        for (path, revised) in [(&output, false), (&expected, false), (&corrected, true)] {
+            let text = usdcat(path, Some("/Equipment/Hands"))?;
+            assert_eq!(
+                text.contains("dimple:gloveTabPlacement = \"outer-v2\""),
+                revised
+            );
+        }
         let skin = |path: &Path| -> Result<Vec<Vec<V>>> {
             let layer = usdcat(path, None)?;
             let nodes = prims(&layer)?;
@@ -280,7 +330,14 @@ mod tests {
         };
         let old = skin(&expected)?;
         let new = skin(&output)?;
+        let outer = skin(&corrected)?;
         for (part, (a, b)) in old.iter().zip(&new).enumerate() {
+            assert_eq!(b.len(), outer[part].len());
+            for (i, p) in b.iter().enumerate() {
+                if part != 2 || i != REAR_HIT {
+                    assert_eq!(*p, outer[part][i]);
+                }
+            }
             if part < 2 {
                 // Vertex order is a mesher detail. Check the physical
                 // locations to one hundredth of a millimetre.
@@ -314,24 +371,21 @@ mod tests {
             } else {
                 assert_eq!(a.len(), b.len());
                 for (index, (&p, &q)) in a.iter().zip(b).enumerate() {
-                    if p.distance(q) > 0.0002 {
-                        eprintln!("patch {part} point {index}, archived {p:?}, generated {q:?}");
+                    assert!(
+                        p.distance(q) < 0.0002,
+                        "archived patch {part} point {index} differs by {} mm",
+                        p.distance(q) * 1000.
+                    );
+                    if part == 2 && index == REAR_HIT {
+                        // The archived ray landed on the *back* of the hand.
+                        // Preserve the archived asset as evidence, and check
+                        // the replacement against its four surface neighbours.
+                        for i in [index - 64, index + 64, index - 1, index + 1] {
+                            assert!(p.distance(a[i]) > 0.05);
+                            assert!(outer[part][index].distance(outer[part][i]) < 0.0015);
+                        }
                     }
                 }
-                let mut delta = a
-                    .iter()
-                    .zip(b)
-                    .map(|(&p, &q)| p.distance(q))
-                    .collect::<Vec<_>>();
-                delta.sort_by(f64::total_cmp);
-                let max = *delta.last().unwrap();
-                eprintln!(
-                    "patch {part} median {} mm, max shift {} mm, >0.2mm at {} samples",
-                    delta[delta.len() / 2] * 1000.,
-                    max * 1000.,
-                    delta.iter().filter(|&&d| d >= 0.0002).count()
-                );
-                assert!(max < 0.0002);
             }
         }
         Ok(())

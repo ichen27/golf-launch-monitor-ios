@@ -100,7 +100,9 @@ pub fn sensor_frames(
     frames(&folder.join("swing.mov"), start, count, bytes, consume)
 }
 
-pub(crate) fn frames(
+/// Stream a fixed-length BGR24 window in native sensor order. Callers must
+/// first verify the media dimensions and timestamps against their manifest.
+pub fn frames(
     path: &Path,
     start: usize,
     count: usize,

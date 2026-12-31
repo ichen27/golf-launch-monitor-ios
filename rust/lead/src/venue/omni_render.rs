@@ -16,6 +16,7 @@ use std::{collections::BTreeMap, fs, path::Path};
 type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
 pub mod apparel;
 pub mod golfer;
+pub mod pathtrace;
 pub mod scan;
 mod scene;
 pub use scene::build_scene;

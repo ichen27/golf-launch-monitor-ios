@@ -76,8 +76,14 @@ pub const REFERENCE: [(&str, [f64; 3]); 4] = [
     ("flat_temporal_p50", [0.315, 0.356, 0.811]),
 ];
 fn edge_widths(img: &[f32]) -> Vec<f64> {
+    crop_widths(img, WIDTH, HEIGHT)
+}
+pub(crate) fn crop_widths(img: &[f32], width: usize, height: usize) -> Vec<f64> {
+    if width < 14 || height < 14 || width.checked_mul(height).is_none_or(|n| n > img.len()) {
+        return vec![];
+    }
     let mut widths = Vec::new();
-    for (rows, cols, dy, dx) in [(HEIGHT, WIDTH, WIDTH, 1), (WIDTH, HEIGHT, 1, WIDTH)] {
+    for (rows, cols, dy, dx) in [(height, width, width, 1), (width, height, 1, width)] {
         for y in (0..rows).step_by(4) {
             let get = |x: usize| img[y * dy + x * dx];
             let slope = |x: usize| (get(x + 1) - get(x)).abs();
@@ -116,7 +122,7 @@ fn edge_widths(img: &[f32]) -> Vec<f64> {
     }
     widths
 }
-fn variation(img: &[f32]) -> Vec<f64> {
+pub(crate) fn variation(img: &[f32]) -> Vec<f64> {
     let mut values = Vec::new();
     for y in (0..528).step_by(16) {
         'tile: for x in (0..WIDTH).step_by(16) {

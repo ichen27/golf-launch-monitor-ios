@@ -45,11 +45,14 @@ pub fn project(point: V, view: &Value, size: f64) -> Result<P> {
     Ok(size * (P::splat(0.5) + focal / APERTURE * P::new(local.x, -local.y) / (-local.z)))
 }
 pub fn ball(shot: &Value, key: usize, flight_seconds: Option<f64>) -> Result<Option<V>> {
+    ball_at(shot, key as f64, flight_seconds)
+}
+pub fn ball_at(shot: &Value, key: f64, flight_seconds: Option<f64>) -> Result<Option<V>> {
     let fps = number(&shot["fps"])?;
     let p = vector(&shot["ball_m"])?;
     let v = vector(&shot["velocity_mps"])?;
-    let t = (key as f64 - number(&shot["impact"])?).max(0.) / fps;
-    if fps <= 0. || !t.is_finite() || !p.is_finite() || !v.is_finite() {
+    let t = (key - number(&shot["impact"])?).max(0.) / fps;
+    if fps <= 0. || !key.is_finite() || !t.is_finite() || !p.is_finite() || !v.is_finite() {
         return Err("invalid ball trajectory or frame rate".into());
     }
     Ok(flight_seconds

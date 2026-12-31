@@ -18,6 +18,36 @@ fn observation(c: &Lens, p: V) -> Vec<f64> {
     vec![x, y, d, 0.98]
 }
 #[test]
+fn calibrated_foam_masses_recover_speed() -> Result<()> {
+    let c = Lens::new(V::new(-2.5, 0.65, 0.9), V::new(0.2, 0., 0.4), 880., 0., 0.)?;
+    let start = V::Z * 0.023335;
+    let origin = V::from_array(c.project(start));
+    let velocity = V::new(30., 0.8, 8.);
+    let speed = velocity.length();
+    for mass in [4., 7., 9., 13.] {
+        let rate =
+            0.5 * 1.184 * 0.35 * std::f64::consts::PI * 0.0213_f64.powi(2) * 1000. / mass * speed;
+        let path = (9..27)
+            .map(|frame| {
+                let t = (frame as f64 - 7.5) / 240.;
+                let position =
+                    start + velocity * (rate * t).ln_1p() / rate - V::Z * (4.903325 * t * t);
+                Point {
+                    frame,
+                    image: V::from_array(c.project(position)),
+                    confidence: 0.99,
+                    uncertainty: None,
+                }
+            })
+            .collect::<Vec<_>>();
+        let estimated = fit(&c, origin, &path, Some(mass))?.ok_or("missing calibrated launch")?;
+        assert!((estimated[0] - speed / 0.44704).abs() < 0.0005);
+    }
+    assert!(fit(&c, origin, &[], Some(0.)).is_err());
+    Ok(())
+}
+
+#[test]
 fn static_and_moving_distractors() -> Result<()> {
     let c = lens(0.002)?;
     let rest = observation(&c, V::Z * RADIUS);

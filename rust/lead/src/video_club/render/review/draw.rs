@@ -24,7 +24,7 @@ fn paint(f: &mut Frame, a: P, b: P, r: f64, c: Rgb, alpha: f64) {
 pub(super) fn dot(f: &mut Frame, center: P, r: f64, c: Rgb) {
     paint(f, center, center, r, c, 1.)
 }
-pub(super) fn line(f: &mut Frame, path: &[P], width: f64, c: Rgb, alpha: f64) {
+pub(crate) fn line(f: &mut Frame, path: &[P], width: f64, c: Rgb, alpha: f64) {
     for v in path.windows(2) {
         paint(f, v[0], v[1], width / 2., c, alpha)
     }

@@ -72,7 +72,7 @@ fn axis(forward: V, yaw: f64, tilt: f64) -> V {
     let (s, c) = tilt.to_radians().sin_cos();
     -c * right + s * forward.cross(right)
 }
-fn normals(pitch: f64, yaw: f64) -> Vec<V> {
+pub(crate) fn normals(pitch: f64, yaw: f64) -> Vec<V> {
     let forward = direction(yaw, pitch);
     let ring = std::array::from_fn::<_, N, _>(|i| (i as f64 * TAU / N as f64).sin_cos());
     let mut values = Vec::with_capacity(TILTS * MAP);
@@ -126,7 +126,7 @@ fn texture(frame: &[u8], [_, x, y, d, _]: Track, sphere: &[V]) -> Vec<f64> {
 
 // Correlate the nine periodic rings directly. Accumulate one texture
 // value across all shifts to keep contiguous reads and skip hidden pixels.
-fn correlate(a: &[f64], b: &[f64]) -> [f64; N] {
+pub(crate) fn correlate(a: &[f64], b: &[f64]) -> [f64; N] {
     let mut out = [0.; N];
     for (left, right) in a.as_chunks::<N>().0.iter().zip(b.as_chunks::<N>().0) {
         let mut ring = [0.; 2 * N];

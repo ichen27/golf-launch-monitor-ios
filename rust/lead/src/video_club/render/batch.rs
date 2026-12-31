@@ -5,7 +5,7 @@ use crate::{rtx::kit::Service, venue::media::Frame};
 use player::Player;
 use std::{collections::BTreeSet, fmt::Write, path::PathBuf, time::Instant};
 
-pub(super) struct Job {
+pub(crate) struct Job {
     venue: String,
     size: [usize; 2],
     spp: usize,
@@ -80,6 +80,9 @@ impl Job {
         })
     }
     pub(super) fn request(&self, dir: &Path) -> Result<Value> {
+        Self::still(self.size, self.spp, dir)
+    }
+    pub(crate) fn still(size: [usize; 2], spp: usize, dir: &Path) -> Result<Value> {
         let path = dir.to_str().ok_or("expected UTF-8 render path")?;
         let mut uri = String::new();
         for b in path.bytes() {
@@ -92,7 +95,7 @@ impl Job {
         Ok(
             json!({"usd_file":format!("file:{uri}/scene.usda"),"render_settings":{
             "camera":"/World/Camera","range_type":0,"fps":30,"start_frame":0,"end_frame":0,"capture_every_nth_frames":1,
-            "res_width":self.size[0],"res_height":self.size[1],"spp_per_iteration":self.spp,"path_trace_spp":self.spp,
+            "res_width":size[0],"res_height":size[1],"spp_per_iteration":spp,"path_trace_spp":spp,
             "ptmb_subframes_per_frame":1,"ptmb_fso":0.,"ptmb_fsc":0.,"output_folder":path,"file_name":"capture","file_name_num_pattern":".####",
             "file_type":".png","save_alpha":false,"hdr_output":false,"overwrite_existing_frames":false},
             "render_start_delay":3,"bad_frame_size_threshold":0,"max_bad_frame_threshold":0}),

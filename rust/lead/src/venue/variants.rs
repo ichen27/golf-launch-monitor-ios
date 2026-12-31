@@ -23,6 +23,7 @@ pub mod orbit;
 pub mod recoil;
 pub mod response;
 pub mod rig;
+pub mod scenes;
 pub mod turf;
 type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
 const FPS: f64 = 240.;

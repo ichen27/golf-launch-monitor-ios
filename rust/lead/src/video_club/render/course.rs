@@ -224,15 +224,7 @@ fn grass(s: &mut Layer, r: &mut Rng, tint: V) {
     });
     for (i, (faces, f)) in [(a, 1.03), (b, 0.90)].into_iter().enumerate() {
         let mat = format!("Grass{i}");
-        s.paint(&mat, [0.16, 0.24, 0.067], 0.9, 0.);
-        s.texture(
-            &mat,
-            "Grass001_1K-JPG_Color.jpg",
-            false,
-            false,
-            Some(((tint * f).to_array(), [0.; 3])),
-        );
-        s.texture(&mat, "Grass001_1K-JPG_NormalGL.jpg", true, false, None);
+        matched::ground_material(s, &mat, (tint * f).to_array());
         s.mesh(&format!("Turf{i}"), &p, &faces, &mat, true, Some(&uv));
     }
     let roots = (0..16500)

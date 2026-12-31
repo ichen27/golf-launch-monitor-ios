@@ -261,7 +261,7 @@ pub(super) fn crop(frame: Frame) -> Frame {
         pixels,
     }
 }
-pub(super) fn png(path: &Path, f: &Frame) -> Result<()> {
+pub(crate) fn png(path: &Path, f: &Frame) -> Result<()> {
     let file = fs::File::create(path).map_err(error)?;
     let mut enc = png::Encoder::new(
         std::io::BufWriter::new(file),

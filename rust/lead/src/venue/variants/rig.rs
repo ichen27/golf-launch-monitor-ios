@@ -110,7 +110,7 @@ fn ticks(data: &str) -> Result<()> {
     }
     Ok(())
 }
-fn audit(path: &Path) -> Result<()> {
+pub(crate) fn audit(path: &Path) -> Result<()> {
     // All four USD layers are hash-pinned. Open the composition as well so
     // unavailable layers or incomplete skeleton and equipment clocks fail.
     let flat = usdcat(path, Some("/PlayerIron"))?;
@@ -189,7 +189,7 @@ fn placement(node: &Prim<'_>) -> Result<DMat4> {
     }
     Ok(node.transform()?)
 }
-pub(super) fn copy_tree(src: &Path, dst: &Path) -> Result<()> {
+pub(crate) fn copy_tree(src: &Path, dst: &Path) -> Result<()> {
     fs::create_dir(dst)?;
     for entry in fs::read_dir(src)? {
         let entry = entry?;

@@ -28,6 +28,12 @@ pub fn segment_energy(velocity: &[V; 21], kg: f64) -> Result<Energy> {
         }
         parts.insert(NAMES[a], 0.5 * kg * m * ms);
     };
+    segments(&mut segment);
+    Ok(parts)
+}
+
+/// Approximate adult segment mass and proximal-to-distal centre fraction.
+pub(super) fn segments(mut segment: impl FnMut(usize, usize, f64, f64)) {
     segment(0, 3, 0.497, 0.50);
     segment(3, 4, 0.081, 0.80);
     for i in [0, 4] {
@@ -38,7 +44,6 @@ pub fn segment_energy(velocity: &[V; 21], kg: f64) -> Result<Energy> {
         segment(14 + i, 15 + i, 0.0465, 0.433);
         segment(15 + i, 16 + i, 0.0145, 0.50);
     }
-    Ok(parts)
 }
 
 #[derive(Clone, Copy)]

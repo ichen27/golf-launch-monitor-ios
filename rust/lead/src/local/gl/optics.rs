@@ -8,6 +8,7 @@ unsafe extern "C" {
     fn glUniform1i(loc: i32, value: i32);
     fn glUniform2f(loc: i32, x: f32, y: f32);
     fn glUniform3fv(loc: i32, n: i32, v: *const f32);
+    fn glUniform4fv(loc: i32, n: i32, v: *const f32);
     fn glUniformMatrix3fv(loc: i32, n: i32, transpose: u8, v: *const f32);
     fn glDrawArrays(mode: u32, first: i32, count: i32);
     fn glGenTextures(n: i32, out: *mut u32);
@@ -174,6 +175,18 @@ impl Raster {
         let data = value.map(|v| v.as_vec3().to_array());
         // SAFETY: a contiguous array holds exactly N triples of f32.
         unsafe { glUniform3fv(self.location(name), N as i32, data.as_ptr().cast()) }
+    }
+    pub(crate) fn caps(&self, values: &[[f32; 4]]) {
+        self.int(c"markerCount", values.len() as i32);
+        // SAFETY: the caller caps the array at the 34 entries in optics.frag.
+        // OpenGL copies all tightly packed float4 elements before returning.
+        unsafe {
+            glUniform4fv(
+                self.location(c"markerCaps"),
+                values.len() as i32,
+                values.as_ptr().cast(),
+            )
+        }
     }
     pub(crate) fn matrices<const N: usize>(&self, name: &CStr, value: [DMat3; N]) {
         let data = value.map(|m| m.as_mat3().to_cols_array());

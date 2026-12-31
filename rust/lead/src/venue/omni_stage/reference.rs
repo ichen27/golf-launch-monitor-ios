@@ -10,9 +10,9 @@ use std::{
 };
 pub type Row = BTreeMap<String, String>;
 pub type Position = [V; 21];
-pub(super) const STREAM: &str = "pns-joint-root-relative-position/cm-values";
-pub(super) const QUATS: &str = "pns-joint-quaternion/angle-values";
-pub(super) fn manifest(path: &Path) -> Result<(PathBuf, Vec<Row>)> {
+pub(crate) const STREAM: &str = "pns-joint-root-relative-position/cm-values";
+pub(crate) const QUATS: &str = "pns-joint-quaternion/angle-values";
+pub(crate) fn manifest(path: &Path) -> Result<(PathBuf, Vec<Row>)> {
     let p = path.canonicalize()?;
     let mut reader = csv::Reader::from_path(&p)?;
     let rows = reader
@@ -23,28 +23,45 @@ pub(super) fn manifest(path: &Path) -> Result<(PathBuf, Vec<Row>)> {
         rows,
     ))
 }
-pub(super) fn field<'a>(r: &'a Row, key: &str) -> Result<&'a str> {
+pub(crate) fn field<'a>(r: &'a Row, key: &str) -> Result<&'a str> {
     r.get(key)
         .filter(|v| !v.is_empty())
         .map(String::as_str)
         .ok_or_else(|| format!("missing {key}").into())
 }
-pub(super) fn local(root: &Path, r: &Row, key: &str) -> Result<PathBuf> {
+pub(crate) fn local(root: &Path, r: &Row, key: &str) -> Result<PathBuf> {
     let p = root.join(field(r, key)?).canonicalize()?;
     if !p.starts_with(root) {
         return Err("outside_dataset".into());
     }
     Ok(p)
 }
-pub(super) struct Capture(hdf5_reader::Hdf5File);
+pub(crate) struct Capture(hdf5_reader::Hdf5File);
 impl Capture {
-    pub(super) fn open(path: &Path) -> Result<Self> {
+    pub(crate) fn open(path: &Path) -> Result<Self> {
         Ok(Self(hdf5_reader::Hdf5File::open(path)?))
     }
-    pub(super) fn values(&self, key: &str, column: &str) -> Result<(Vec<usize>, Vec<f64>)> {
+    pub(crate) fn group_exists(&self, key: &str) -> bool {
+        self.0.group(&format!("/{key}")).is_ok()
+    }
+    pub(crate) fn values(&self, key: &str, column: &str) -> Result<(Vec<usize>, Vec<f64>)> {
         let ds = self.0.dataset(&format!("/{key}/{column}"))?;
         if let Ok(data) = ds.read_array::<f64>() {
             return Ok((data.shape().to_vec(), data.iter().copied().collect()));
+        }
+        if key.starts_with("wireless-insole-") && column == "data" {
+            if let Ok(data) = ds.read_array::<u16>() {
+                return Ok((
+                    data.shape().to_vec(),
+                    data.iter().map(|&x| f64::from(x)).collect(),
+                ));
+            }
+            if let Ok(data) = ds.read_array::<i16>() {
+                return Ok((
+                    data.shape().to_vec(),
+                    data.iter().map(|&x| f64::from(x)).collect(),
+                ));
+            }
         }
         let data = ds.read_array::<f32>()?;
         Ok((
@@ -52,7 +69,7 @@ impl Capture {
             data.iter().map(|&v| f64::from(v)).collect(),
         ))
     }
-    pub(super) fn positions(&self, impact: f64) -> Result<(Vec<f64>, Vec<Position>)> {
+    pub(crate) fn positions(&self, impact: f64) -> Result<(Vec<f64>, Vec<Position>)> {
         let (_, mut t) = self.values(STREAM, "time_s")?;
         for x in &mut t {
             *x -= impact
@@ -70,12 +87,12 @@ impl Capture {
         Ok((t, rows))
     }
 }
-pub(super) fn percentile(x: &[f64], fraction: f64) -> f64 {
+pub(crate) fn percentile(x: &[f64], fraction: f64) -> f64 {
     let pos = (x.len() - 1) as f64 * fraction;
     let (i, j) = (pos.floor() as usize, pos.ceil() as usize);
     x[i] + (x[j] - x[i]) * pos.fract()
 }
-pub(super) fn median(values: impl Iterator<Item = f64>) -> f64 {
+pub(crate) fn median(values: impl Iterator<Item = f64>) -> f64 {
     let mut v = values.collect::<Vec<_>>();
     if v.is_empty() {
         return f64::NAN;
@@ -83,7 +100,7 @@ pub(super) fn median(values: impl Iterator<Item = f64>) -> f64 {
     v.sort_by(f64::total_cmp);
     percentile(&v, 0.5)
 }
-pub(super) fn linear(t: &[f64], y: &[f64], x: f64) -> f64 {
+pub(crate) fn linear(t: &[f64], y: &[f64], x: f64) -> f64 {
     let i = t.partition_point(|&v| v < x);
     if i == 0 {
         return y[0];
@@ -93,7 +110,7 @@ pub(super) fn linear(t: &[f64], y: &[f64], x: f64) -> f64 {
     }
     y[i - 1] + (x - t[i - 1]) * (y[i] - y[i - 1]) / (t[i] - t[i - 1])
 }
-pub(super) fn smooth<const N: usize>(data: &[[f64; N]], sigma: f64) -> Vec<[f64; N]> {
+pub(crate) fn smooth<const N: usize>(data: &[[f64; N]], sigma: f64) -> Vec<[f64; N]> {
     let radius = (sigma * 4. + 0.5) as isize;
     let mut weights = (-radius..=radius)
         .map(|i| (-0.5 * (i as f64 / sigma).powi(2)).exp())
@@ -115,7 +132,7 @@ pub(super) fn smooth<const N: usize>(data: &[[f64; N]], sigma: f64) -> Vec<[f64;
         })
         .collect()
 }
-pub(super) fn unique_times(t: &[f64]) -> Vec<usize> {
+pub(crate) fn unique_times(t: &[f64]) -> Vec<usize> {
     (0..t.len())
         .filter(|&i| (i == 0 || t[i] != t[i - 1]) && (i + 1 == t.len() || t[i] != t[i + 1]))
         .collect()

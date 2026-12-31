@@ -17,6 +17,7 @@ pub mod capture;
 mod command;
 pub use command::run;
 pub mod contact;
+pub mod device;
 mod equipment;
 pub use equipment::{crown, sole, tee_height, volume_cc};
 mod background;
@@ -30,6 +31,8 @@ mod outdoor;
 pub mod phone;
 pub mod pilot;
 pub mod reference;
+pub mod review;
+pub(crate) mod rigid;
 mod room;
 pub mod scenes;
 const FLIP: V = V::new(1., -1., 1.);
@@ -193,7 +196,15 @@ pub(crate) fn build_layer(plan: &Value, samples: &[(f64, Value)]) -> Result<Laye
     if plan["room_only"] == true {
         s.ball = trs([0., 0., RADIUS], None, None);
     } else {
-        [s.ball, s.head, s.shaft] = motion(samples, equipment::scale(name).is_some())?;
+        let wood = equipment::scale(name).is_some();
+        [s.ball, s.head, s.shaft] = if plan["rigid_playback"] == true {
+            if plan["smooth_grip"] != true {
+                return Err("rigid playback requires a single smooth grip".into());
+            }
+            rigid::club(samples, value(&plan["length"])?, wood)?
+        } else {
+            motion(samples, wood)?
+        };
         equipment::club(&mut s, plan)?;
     }
     s.sphere("Ball/Cover", [0.; 3], RADIUS, "Cover", None);

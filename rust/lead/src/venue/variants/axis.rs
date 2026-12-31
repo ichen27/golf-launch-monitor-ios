@@ -11,6 +11,7 @@ use crate::{
 };
 use glam::DQuat;
 use std::{array::from_fn, collections::BTreeSet};
+pub mod fidelity;
 pub mod source;
 
 fn curve<const N: usize>(t: &[f64], points: [(f64, f64); N]) -> Vec<f64> {

@@ -200,6 +200,18 @@ pub(super) fn comparison(
     extended: bool,
     fonts: &Fonts,
 ) -> Result<()> {
+    comparison_frames(out, view, extended, fonts, |venue, t| {
+        original(source, venue, view, t)
+    })
+}
+
+pub(super) fn comparison_frames(
+    out: &Path,
+    view: &str,
+    extended: bool,
+    fonts: &Fonts,
+    mut read: impl FnMut(&str, f64) -> Result<Frame>,
+) -> Result<()> {
     let native = view_size(view)?;
     let (size, [w, h], cols) = if view == "Behind" {
         ([1808, 848], [432, 768], 4)
@@ -231,7 +243,7 @@ pub(super) fn comparison(
         for (venue, x, y, clip) in &mut tiles {
             let image = match clip {
                 Some(c) => c.panel(i)?.resize([w, h]),
-                None => original(source, venue, view, (4 + 8 * i) as f64)?.resize([w, h]),
+                None => read(venue, (4 + 8 * i) as f64)?.resize([w, h]),
             };
             frame.paste(&image, *x, *y);
         }

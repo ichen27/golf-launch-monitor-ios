@@ -144,7 +144,7 @@ fn monitor_reference_is_raw_training_day_only() -> Result<()> {
     Ok(())
 }
 #[test]
-#[ignore = "requires LEAD_PACKAGE and FlightDetector bridge"]
+#[ignore = "requires LEAD_PACKAGE and LEAD_ULTRAWIDE_BRIDGE (lead-temporal.sh)"]
 fn checked_ultra_wide_batches_home_exclusion_and_one_full_decoded_burst() -> Result<()> {
     let package = PathBuf::from(std::env::var_os("LEAD_PACKAGE").unwrap());
     let root = package.join("../../../coupled-only-1222");
@@ -162,10 +162,7 @@ fn checked_ultra_wide_batches_home_exclusion_and_one_full_decoded_burst() -> Res
         .find(|v| split(&v.clip).ok() == Some("train"))
         .unwrap();
     let frames = entry.read()?;
-    let mut bridge = Bridge::open(
-        Path::new(&std::env::var_os("FLIGHT_DETECTOR").unwrap()),
-        None,
-    )?;
+    let mut bridge = Bridge::open(Path::new(&std::env::var_os("LEAD_ULTRAWIDE_BRIDGE").unwrap()), None)?;
     let rows = bridge.measure(
         &frames,
         &ticks().map(|k| k as f64 / 240.),

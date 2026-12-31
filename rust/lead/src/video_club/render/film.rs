@@ -214,14 +214,18 @@ fn archived_loops() -> Result<()> {
                 "-show_entries",
                 "stream=nb_read_frames",
                 "-of",
-                "csv=p=0",
+                "json",
             ])
             .arg(dir.join(name))
             .output()
             .map_err(error)?;
-        let count = String::from_utf8(command.stdout)
-            .map_err(error)?
-            .trim()
+        if !command.status.success() {
+            return Err(String::from_utf8_lossy(&command.stderr).into_owned());
+        }
+        let metadata: Value = serde_json::from_slice(&command.stdout).map_err(error)?;
+        let count = metadata["streams"][0]["nb_read_frames"]
+            .as_str()
+            .ok_or("missing decoded frame count")?
             .parse::<usize>()
             .map_err(error)?;
         if name.ends_with("gif") {

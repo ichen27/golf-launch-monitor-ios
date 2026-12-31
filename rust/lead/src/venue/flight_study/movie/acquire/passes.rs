@@ -9,6 +9,15 @@ pub(super) fn text(path: &Path) -> Result<&str> {
         .ok_or_else(|| "unsupported Kit path".into())
 }
 fn request(dir: &Path, view: &str, spp: u64, frames: usize, size: [usize; 2]) -> Result<Value> {
+    camera_request(dir, layer::camera_name(view)?, spp, frames, size)
+}
+pub(crate) fn camera_request(
+    dir: &Path,
+    name: &str,
+    spp: u64,
+    frames: usize,
+    size: [usize; 2],
+) -> Result<Value> {
     let file = text(dir)?
         .bytes()
         .map(|b| match b {
@@ -18,7 +27,6 @@ fn request(dir: &Path, view: &str, spp: u64, frames: usize, size: [usize; 2]) ->
             _ => format!("%{b:02X}"),
         })
         .collect::<String>();
-    let name = layer::camera_name(view)?;
     Ok(json!({
         "usd_file":format!("file:{file}/scene.usda"),
         "render_settings":{

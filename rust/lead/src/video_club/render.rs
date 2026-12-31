@@ -7,9 +7,9 @@ use crate::{
     spin_evidence::dual::calibration::eigen,
 };
 
-const RADIUS: f64 = 0.04267 / 2.;
-const TAP: f64 = 0.01123;
-const TO_STAGE: M = M::from_cols(V::X, V::Z, V::NEG_Y);
+pub const RADIUS: f64 = 0.04267 / 2.;
+pub(crate) const TAP: f64 = 0.01123;
+pub const TO_STAGE: M = M::from_cols(V::X, V::Z, V::NEG_Y);
 type Transform = (V, M);
 
 pub fn valid_id(id: &str) -> bool {
@@ -57,7 +57,7 @@ fn flight(home: V, t: f64, v: V) -> V {
     home + v * t - V::Z * (4.905 * t * t)
 }
 
-fn face_plane(grooves: &[V], (p, r): Transform, phone: bool) -> Result<(V, V)> {
+pub(super) fn face_plane(grooves: &[V], (p, r): Transform, phone: bool) -> Result<(V, V)> {
     if grooves.len() < 3 || grooves.iter().any(|v| !v.is_finite()) {
         return Err("missing score lines".into());
     }
@@ -129,13 +129,13 @@ pub fn frame_grip(view: &Value, center: V, width: f64) -> Result<(Transform, f64
     Ok(((TO_STAGE * center + r.z_axis * d, r), 36. * d / width))
 }
 
-struct Club {
-    fps: f64,
-    track: Vec<Transform>,
+pub(crate) struct Club {
+    pub(crate) fps: f64,
+    pub(super) track: Vec<Transform>,
     grooves: Vec<V>,
     triangles: Vec<[V; 3]>,
 }
-fn clock(src: &str, key: &str) -> Result<f64> {
+pub(super) fn clock(src: &str, key: &str) -> Result<f64> {
     src.lines()
         .find_map(|s| s.trim().strip_prefix(&format!("{key} = ")))
         .and_then(|s| s.parse::<f64>().ok())
@@ -143,7 +143,7 @@ fn clock(src: &str, key: &str) -> Result<f64> {
         .ok_or_else(|| format!("missing or invalid clock field {key}"))
 }
 impl Club {
-    fn open(file: &Path) -> Result<Self> {
+    pub(crate) fn open(file: &Path) -> Result<Self> {
         let src = usdcat(file, Some("/Equipment/Head"))?;
         let fps = clock(&src, "timeCodesPerSecond")?;
         let first = clock(&src, "startTimeCode").unwrap_or(0.);
@@ -271,12 +271,13 @@ pub mod course;
 pub mod pair;
 pub mod phone;
 
-mod batch;
-mod player;
+pub(super) mod batch;
+pub(super) mod player;
 pub use batch::run;
 
 pub mod comparison;
 pub mod film;
+pub mod review;
 pub mod stage;
 #[cfg(test)]
 mod tests;

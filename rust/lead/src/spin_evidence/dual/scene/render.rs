@@ -84,6 +84,13 @@ fn sharp_frames_must_have_a_single_instantaneous_sample() {
     assert!(!frame.valid_shutter(0.));
 }
 
+#[cfg(target_os = "macos")]
+enum Pass {
+    Background,
+    Sensor,
+    // An optical track near a sensor edge can need padding after JPEG.
+    Window([i32; 2]),
+}
 pub struct Renderer {
     #[cfg(target_os = "macos")]
     raster: crate::local::Raster,
@@ -132,7 +139,7 @@ impl Renderer {
         self.raster.int(c"cached", 0);
         frame.samples = 1;
         frame.marking = 0;
-        self.render(camera, swing, 0., frame, true, None)?;
+        self.render(camera, swing, 0., frame, Pass::Background, None)?;
         self.raster.cache_background()
     }
     #[cfg(not(target_os = "macos"))]
@@ -208,7 +215,45 @@ impl Renderer {
             Err("the archived ray tracer requires macOS CGL".into())
         }
         #[cfg(target_os = "macos")]
-        self.render(camera, swing, time, frame, false, None)
+        self.render(camera, swing, time, frame, Pass::Sensor, None)
+    }
+    pub fn marker_caps(&self, caps: &[[f32; 4]]) -> Result<()> {
+        if !self.detailed || caps.len() > 34 || caps.iter().flatten().any(|v| !v.is_finite()) {
+            return Err("invalid marker directions or count".into());
+        }
+        #[cfg(target_os = "macos")]
+        {
+            self.raster.bind()?;
+            self.raster.caps(caps);
+            Ok(())
+        }
+        #[cfg(not(target_os = "macos"))]
+        Err("custom marking requires macOS CGL".into())
+    }
+    /// A signed window samples outside the physical image. Its caller
+    /// blanks those pixels after blur, noise and camera compression.
+    pub(crate) fn window(
+        &self,
+        camera: &Camera,
+        swing: &Swing,
+        time: f64,
+        frame: Frame,
+        origin: [i32; 2],
+    ) -> Result<Vec<[u8; 4]>> {
+        if !self.detailed
+            || frame.crop.is_some()
+            || !time.is_finite()
+            || !frame.valid_shutter(camera.readout)
+        {
+            return Err("invalid window geometry or exposure".into());
+        }
+        #[cfg(target_os = "macos")]
+        return self.render(camera, swing, time, frame, Pass::Window(origin), None);
+        #[cfg(not(target_os = "macos"))]
+        {
+            let _ = (swing, origin);
+            Err("camera windows require macOS CGL".into())
+        }
     }
 
     /// Historical procedural player and paired camera protocol. The shared
@@ -251,7 +296,7 @@ impl Renderer {
             &swing.engine,
             time,
             frame,
-            false,
+            Pass::Sensor,
             Some(&|t| swing.pose(t)),
         )
     }
@@ -263,7 +308,7 @@ impl Renderer {
         swing: &Swing,
         time: f64,
         frame: Frame,
-        background: bool,
+        pass: Pass,
         full_motion: Option<&dyn Fn(f64) -> super::Pose>,
     ) -> Result<Vec<[u8; 4]>> {
         use glam::DVec3 as V;
@@ -278,13 +323,13 @@ impl Renderer {
         r.int(c"club", swing.club);
         r.float(c"tee", swing.origin.z - swing.radius);
         if self.detailed {
-            let [left, top] = frame.crop.unwrap_or([0; 2]);
+            let [left, top] = match pass {
+                Pass::Window(corner) => corner.map(f64::from),
+                _ => frame.crop.unwrap_or([0; 2]).map(|x| x as f64),
+            };
             r.pair(
                 c"offset",
-                [
-                    left as f64,
-                    (camera.height - top) as f64 - self.height as f64,
-                ],
+                [left, camera.height as f64 - top - self.height as f64],
             );
             r.float(c"R", swing.radius);
             r.int(c"marking", frame.marking);
@@ -320,7 +365,7 @@ impl Renderer {
             let span = (camera.readout.abs() + frame.exposure) / 2.;
             let mid = if time.abs() < span { 0. } else { time };
             r.float(c"middle", mid - time);
-            let poses = if background {
+            let poses = if matches!(pass, Pass::Background) {
                 [super::Pose {
                     ball: V::new(100., 100., 20.),
                     head: V::new(110., 110., 20.),

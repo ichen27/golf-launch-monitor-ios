@@ -96,6 +96,29 @@ impl Layer {
         projection: bool,
         grade: Option<(P, P)>,
     ) {
+        self.texture_space(name, file, normal, projection, grade, false);
+    }
+    pub(crate) fn projector(&mut self, name: &str, file: &str, gain: f64) {
+        self.texture_space(name, file, false, true, Some(([gain; 3], [0.; 3])), true);
+    }
+    pub(crate) fn emission(&mut self, name: &str, color: P) {
+        let paint = self.paints.get_mut(name).expect("missing study material");
+        writeln!(
+            paint.links,
+            "color3f inputs:emissiveColor = {}",
+            tuple(color)
+        )
+        .unwrap();
+    }
+    fn texture_space(
+        &mut self,
+        name: &str,
+        file: &str,
+        normal: bool,
+        projection: bool,
+        grade: Option<(P, P)>,
+        srgb: bool,
+    ) {
         let paint = self.paints.get_mut(name).expect("missing study material");
         let (node, slot, ty) = if normal {
             ("Normal", "normal", "normal3f")
@@ -104,7 +127,11 @@ impl Layer {
         } else {
             ("Color", "diffuseColor", "color3f")
         };
-        let space = if normal || projection { "raw" } else { "sRGB" };
+        let space = if normal || projection && !srgb {
+            "raw"
+        } else {
+            "sRGB"
+        };
         if paint.nodes.is_empty() {
             paint.nodes.push_str("def Shader \"Coordinates\" {\nuniform token info:id = \"UsdPrimvarReader_float2\"\nstring inputs:varname = \"st\"\nfloat2 outputs:result\n}\n");
         }
@@ -121,8 +148,8 @@ float3 outputs:rgb"#
         )
         .unwrap();
         let grade = if normal {
-            Some(([2.; 3], [-1.; 3]))
-        } else if projection {
+            grade.or(Some(([2.; 3], [-1.; 3])))
+        } else if projection && !srgb {
             Some(([200.; 3], [0.; 3]))
         } else {
             grade

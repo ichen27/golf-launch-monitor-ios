@@ -74,6 +74,8 @@ pub(super) fn camera_name(view: &str) -> Result<&'static str> {
         "behind" => Ok("Behind"),
         "trail" => Ok("Trail"),
         "lead" => Ok("Lead"),
+        "detail" => Ok("Detail"),
+        "follow" => Ok("Follow"),
         _ => Err("unknown camera".into()),
     }
 }

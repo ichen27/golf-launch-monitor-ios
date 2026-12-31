@@ -8,7 +8,7 @@ use super::{
     view_size, Path, PilotRooms, Result, Stage, Value, IMPACT, VENUES, VIEWS,
 };
 use serde_json::json;
-const HTML: &str = include_str!("../../../../vision/omni_swing_gallery.html");
+pub(super) const HTML: &str = include_str!("../../../../vision/omni_swing_gallery.html");
 const PASSES: [&str; 4] = ["flight", "divot", "mats", "master"];
 
 fn write(out: &Path, name: &str, value: &Value) -> Result<()> {
@@ -42,10 +42,19 @@ fn sequence(source: &Path, out: &Path, view: &str, keys: &[f64], poster: f64) ->
 }
 
 fn individual(source: &Path, out: &Path, venue: &str, view: &str) -> Result<()> {
+    individual_frames(out, venue, view, |t| original(source, venue, view, t))
+}
+
+pub(super) fn individual_frames(
+    out: &Path,
+    venue: &str,
+    view: &str,
+    mut read: impl FnMut(f64) -> Result<Frame>,
+) -> Result<()> {
     let mut previous: Option<Frame> = None;
     let mut moves = false;
     let frames = ticks(false).into_iter().map(|t| {
-        let frame = original(source, venue, view, t)?;
+        let frame = read(t)?;
         if let Some(prev) = previous.as_ref() {
             let mut n = 0;
             let mut delta = 0;
