@@ -1,5 +1,7 @@
 # From a measured club delivery to a Lead horizontal image sequence
 
+> **Historical 0.5× study.** Use [Lead Main](LEAD-MAIN.md) for new captures, generation and fitting. Reproduce this study at [the archived revision](https://github.com/ichen27/physics-informed-ml-golf-sim/tree/176896f90815bb9222203a8adfaeb4d6b4e931ce).
+
 [Generate Lead horizontal scenes from recorded TrackMan deliveries in Rust](LEAD-DELIVERIES.md). [Build a generation snapshot in Rust](RUST-IMPACT.md#fit-scenes). This page records the earlier synthetic pilot and its frozen inputs.
 
 This experiment uses a separate camera dataset for **Lead, landscape, rear 0.5× Ultra Wide, 240 Hz**. It is designed to test a change in the physical response on the same source swing. Training and scoring use different snapshots. No camera weights, app defaults or approved detector inputs are replaced.

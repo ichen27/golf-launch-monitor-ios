@@ -1,5 +1,7 @@
 # Ultra Wide Lead video generation
 
+> **Historical 0.5× study.** Use [Lead Main](LEAD-MAIN.md) for new captures, generation and fitting. Reproduce this study at [the archived revision](https://github.com/ichen27/physics-informed-ml-golf-sim/tree/176896f90815bb9222203a8adfaeb4d6b4e931ce).
+
 [Training coverage and held-out results](LEAD-RESULTS.md) · [First session on iPhone](FIELD-LIVE-3D.md#first-session-with-the-ultra-wide-camera)
 
 These are early-impact training bursts rendered from the [coupled seven-iron release](OMNI-FULL-SCENE.md). A clip covers the approaching club face, ball at rest and the first 100 ms of flight or a practice swing. There are 37 consecutive frames from tick −12 to +24 at 240 Hz. They do not measure a complete flight or rollout.

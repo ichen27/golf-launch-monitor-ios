@@ -8,11 +8,13 @@ The [physics-informed impact study](docs/IMPACT-EVIDENCE.md) describes how to co
 
 [Import TrackMan, fit the impact and flight models, and reproduce the comparisons in Rust](docs/RUST-IMPACT.md). Keep the fitted scene model separate from the evaluation split.
 
+**[Lead horizontal uses the physical 1× Main camera](docs/LEAD-MAIN.md)** at 1080p and 240 fps. Launch measurements use original image detail. The 0.5× experiments remain available for comparison.
+
 [Generate Lead horizontal scenes in Rust](docs/LEAD-DELIVERIES.md) from a recorded delivery and strike. Inspect the synthetic camera labels and keep the fitted models and shot records private.
 
-[Train and evaluate the four Lead horizontal models](docs/LEAD-FOUR.md) in Rust. This offline comparison keeps the recorded reference labels separate from predictions.
+[Train and evaluate the four Main camera models](docs/LEAD-MAIN.md#offline-reproduction) in Rust. This offline comparison keeps the recorded reference labels separate from predictions.
 
-[Calibrate Lead horizontal ball speed](docs/LEAD-CALIBRATION.md) from the resting ball, mat edges and motion blur. Compare the optical result with a separate TrackMan-assisted test.
+[Review the historical 0.5× calibration](docs/LEAD-CALIBRATION.md) from the resting ball, mat edges and motion blur. Compare the optical result with a separate TrackMan-assisted test.
 
 ![Simulated shot in flight over the course in the iPhone simulator](examples/ios/unity/course-flight.jpg)
 
@@ -24,7 +26,7 @@ The [Dimple app](iOS/README.md#brand) comes from the SwingScope research project
 
 ## Training a shot detector with NVIDIA Omniverse
 
-**[Current model environment](docs/ENVIRONMENTS.md)** · Only verified `coupled-7i-1` footage and its approved motion variants can supply synthetic camera examples. See the [four-venue reference](docs/OMNI-FULL-SCENE.md), [Main detector](docs/NATIVE-DETECTOR.md) and [Ultra Wide Lead model](docs/LEAD-TEMPORAL.md).
+**[Current model environment](docs/ENVIRONMENTS.md)** · Only verified `coupled-7i-1` footage and its approved motion variants can supply synthetic camera examples. See the [four-venue reference](docs/OMNI-FULL-SCENE.md), [Main detector](docs/NATIVE-DETECTOR.md) and [Main delivery and replay protocol](docs/LEAD-MAIN.md).
 
 ### Deprecated impact-only training experiment
 

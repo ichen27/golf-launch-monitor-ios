@@ -1,5 +1,7 @@
 # Calibrating the Lead horizontal replay
 
+> **Historical 0.5× study.** Use [Lead Main](LEAD-MAIN.md) for new captures, generation and fitting. Reproduce this study at [the archived revision](https://github.com/ichen27/physics-informed-ml-golf-sim/tree/176896f90815bb9222203a8adfaeb4d6b4e931ce).
+
 This study asks why every speed was high in the [four-model replay](LEAD-FOUR.md). It changes the measurement of the camera and ball while keeping the weights, solver, 80 clips and automatic image trigger fixed. This is an offline system comparison. The iPhone build and released models are unchanged.
 
 ## What changed

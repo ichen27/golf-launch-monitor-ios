@@ -1,5 +1,7 @@
 # Lead horizontal camera and temporal labels
 
+> **Historical 0.5× study.** Use [Lead Main](LEAD-MAIN.md) for new captures, generation and fitting. Reproduce this study at [the archived revision](https://github.com/ichen27/physics-informed-ml-golf-sim/tree/176896f90815bb9222203a8adfaeb4d6b4e931ce).
+
 This is a **review-only** capture and measurement path. It keeps the existing Dimple model inputs and detector exports unchanged. A review capture cannot satisfy the [approved environment checks](https://github.com/ichen27/physics-informed-ml-golf-sim/blob/2bbea15b6fae226dffc55dca1636b33603eebcb5/docs/ENVIRONMENTS.md). The regulation spin model still takes only real TrackMan records. Synthetic spin and club delivery stay outside the image observations.
 
 ## What the camera sees

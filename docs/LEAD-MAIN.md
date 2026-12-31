@@ -1,0 +1,64 @@
+# Lead horizontal at 1× Main
+
+New Lead recordings, rendered cameras, training and replay use the physical rear Main lens at 1920 × 1080, landscape, nominal 240 fps. A device that cannot deliver this format should report it as unavailable. Keep the [0.5× results](LEAD-RESULTS.md), recordings and temporal detector with their original lens and calibration. Cropping them cannot produce a Main benchmark. The other camera positions and stereo height measurement keep their own lens policies.
+
+## On the phone
+
+1. Select **Lead side** in **Shot Lab**. Mount the phone clear of the swing, slightly ahead of the ball, with its top edge to the left. Start at 47° down. The guide accepts 45–75° with roll within 1.5° of level.
+2. Set height with the phone in its final position. Use a white regulation ball resting on the mat, mark the target line and enter the actual tee gap. For rightward flight start with the ball about 37% across and 61% down the frame. Mirror the horizontal position for leftward flight. Check for both the approaching head and the first stretch of flight.
+3. Verify the saved burst in **Sessions**. Keep an attempt log including untriggered swings. Use **Record only** or **Camera Lab** for continuous clips when checking misses. Camera Lab's optional lower-resolution launch analysis is disabled for Lead. Use Shot Lab for measurements.
+
+The [iOS guide](../iOS/README.md#lead-at-1-and-240-fps) covers installation and capture. Stage the approved private Main proposal detector with `DIMPLE_FLIGHT_DETECTOR` and the spin model with `DIMPLE_SPIN_MODEL`. A missing ball detector blocks scored Lead games and leaves Shot Lab available for recording. The experiment below does not replace these exports. A spin estimate is not a measurement of the ball's rotation.
+
+## What gets measured
+
+The live trigger and proposals use a 960 × 540 image. The regulation Lead measurement pass refines ball and club observations on the original 1920 × 1080 brightness samples. Missing native evidence must not silently produce a native measurement. The preview, calibration and saved observations retain their existing coordinate grid. For either axis, `native = 2 × grid + 0.5` at pixel centers. Multiply lengths and focal lengths by two without the offset.
+
+A saved native burst includes `capture.json`, the existing `frames.gray` and `frames-1080.gray`. Keep all three together. Check the layout, frame timestamps, lens, frame intrinsics and distortion correction state. At 42 frames the two luma streams consume about 109 MB before any companion movie. On device, check dropped frames, memory, thermal load and write time over a full session.
+
+## Synthetic camera
+
+The [Main profile](../rust/lead/src/camera_main.rs) replaces the original pilot pose and projection in both the USD camera and the frame labels. It uses the December 20 video format's 70.65° horizontal field of view and a provisional centered rectilinear projection. The centered principal point, residual distortion, rolling readout and mount distribution still need independent measurement. Storm renders instantaneous frames. The separate rolling labels model row timing. Never score instantaneous images against those rolling labels.
+
+The [delivery generator](LEAD-DELIVERIES.md) preserves the original swing groups and date splits. The early fit through December 15 keeps the December 20 and 22 sessions out of the physical fit. The matched run has 274 scenes, including 90 retained for diagnosis. In the other 184 the median projected ball diameter rose from about 13 pixels on the previous 540p grid to 35 on the Main 1080p grid. Excluding the impact tick, median projected outgoing samples fell from 10 to 6 and approaching head samples rose from 4 to 5. This comparison changes framing, lens and resolution together. It measures visibility before occlusion and tracking errors.
+
+## Offline reproduction
+
+Use stable Rust, native OpenUSD with Storm, FFmpeg and the authorized private [research inputs](LEAD-DELIVERIES.md#run-the-checks). Set `LEAD_EVIDENCE` to the research root, `LEAD_PACKAGE` to the reviewed NativeSweep package and `RUN` to a new absolute path. From the repository root run the following commands.
+
+```sh
+cd rust/lead
+cargo test --locked -j 2
+cargo build --release --locked -j 2 --bin lead
+b="${CARGO_TARGET_DIR:-target}/release/lead"
+RUNS="$LEAD_EVIDENCE/runs"
+SHOTS="$LEAD_EVIDENCE/evidence-v1/shots.jsonl"
+export LEAD_VARIANTS="$LEAD_PACKAGE/Variants"
+mkdir "$RUN"
+"$b" early "$RUNS" "$RUN/fit"
+"$b" generate "$SHOTS" "$RUNS/dec29-04/folds.json" "$RUN/fit" \
+  "$RUNS/lead-scenes-01" "$LEAD_PACKAGE" "$RUN/scenes"
+"$b" capture "$RUN/scenes" "$RUN/captures" 4
+"$b" train "$RUN" "$RUN/freeze"
+```
+
+Inspect the capture audit, class masks and `freeze/training.json`. This small review run uses four clips per head and split, plus perturbed synthetic trajectories for training. Keep its weights private. Freeze before opening real outcomes.
+
+For the retrospective replay, set `FIELD` to a directory with the original December 20 Lead `swing.mov` and `capture.json`. Link the reviewed Lead input file as `markers.json`, the frame-rate study's inputs as `geometry.json` and its timestamps as `clocks.json`. Set `MATCHES` to that day's Shot-matches.csv and `BASELINE` to the study's report/Replays.csv. The reader verifies the pinned inputs. Only the final scoring command reads reference values.
+
+```sh
+"$b" replay "$RUN/freeze" "$FIELD" "$RUN/predictions.json"
+"$b" score "$MATCHES" "$BASELINE" "$RUN/predictions.json" "$RUN/report.json"
+```
+
+For a new regulation Shot Lab burst, point `STRIKE_DIRECTORY` at the folder containing the native files. The experimental Rust model currently requires target-right motion, a saved setup and a departure trigger. It ignores saved launch estimates. This path is separate from the pinned December 20 benchmark.
+
+```sh
+"$b" burst "$RUN/freeze" "$STRIKE_DIRECTORY" "$RUN/burst.json"
+```
+
+## Evidence needed before deployment
+
+The 32 December 20 shots share one mount and use reviewed ball locations and departure markers. Count no-reads in the denominator. A joint pass requires speed within 3 mph and elevation and direction each within 1.5° of TrackMan. Report paired errors as well as coverage. The 80 December 22 Ultra Wide shots stay in the historical benchmark.
+
+Record a known calibration target across the center and edges in the same high-speed mode. Check scale, distortion, focus, exposure, correction state and row timing across independent remounts. Then collect new matched swings across clubs and speeds, keeping complete sessions separate for evaluation. Compare native and reduced images from the same frames with one algorithm to isolate resolution. Require repeatable speed, direction, elevation and coverage on the phone before changing production weights.

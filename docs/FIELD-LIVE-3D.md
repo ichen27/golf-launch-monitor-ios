@@ -56,7 +56,13 @@ This measures coverage against a roster. It cannot determine launch error,
 detect unlogged events or establish why a trigger was missed. Keep this
 report separate from [the standard launch benchmark](LAUNCH-BENCHMARK.md).
 
+## First session with Main
+
+Use [the 1× Lead guide](LEAD-MAIN.md) and the Lead rows of the [attempt sheet](../examples/benchmark/live-3d-attempts.csv). Include an impact-free practice swing. Keep every miss and no-read in order. Recheck friction on the stand and repeat setup after any movement.
+
 ## First session with the Ultra Wide camera
+
+> Historical 0.5× procedure for the archived build. The remaining Ultra Wide instructions and checks below apply only to old recordings.
 
 Use this [24-attempt roster](../examples/benchmark/lead-ultrawide-attempts.csv)
 for a first comparison. It schedules five shots and one practice swing per

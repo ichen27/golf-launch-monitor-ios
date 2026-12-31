@@ -1,6 +1,6 @@
 # TrackMan deliveries in Lead horizontal scenes
 
-The [Rust generator](../rust/lead) reconstructs the interval from 50 ms before contact to 100 ms after it. The camera is the rear 0.5× Ultra Wide in landscape at 240 Hz. One row drives the swing, contact model, flight and ground response. The output is a private synthetic review set. Keep it separate from approved detector inputs and real camera evaluation.
+The [Rust generator](../rust/lead) reconstructs the interval from 50 ms before contact to 100 ms after it. The [Main camera](LEAD-MAIN.md) is the physical rear 1× in landscape at 1920 × 1080 and 240 Hz. The generator replaces the pilot's pose, field of view, camera transform and sensor grid before computing labels. One row drives the swing, contact model, flight and ground response. The output is a private synthetic review set. Keep it separate from approved detector inputs and real camera evaluation.
 
 ## What is measured
 
@@ -58,7 +58,9 @@ The review gate flags a strike outside the visual proxy, more than 1 mm of penet
 
 The last capture argument caps clips per head and split. Selection spans the sorted toe offsets, with one clip taking the median. To render all candidates, use a cap at least as large as the largest group. Check `audit.json` and open `gallery/Review.html`. Supply only the unsigned 8-bit `frames` array in each `pixels.npz` to a tracker. Shape is 37 × 540 × 960. Each hashed `targets.json` belongs to the same clip. Review MP4s play at 12 fps. Keep `review_only` active pending rolling-shutter rendering, independent strike marks and matched real phone sequences.
 
-## Reference checks
+## Historical reference checks at 0.5×
+
+These results describe [the earlier revision](https://github.com/ichen27/physics-informed-ml-golf-sim/tree/176896f90815bb9222203a8adfaeb4d6b4e931ce). Use [the Main comparison](LEAD-MAIN.md) for new captures.
 
 - The Rust response reproduced 24 prior pilot impacts to within 0.000001 in each native unit. On 13 outdoor pilot flights the maximum center difference across 32,092 samples was below 0.000001 m.
 - Both tee profiles generated all requested scenarios. The baseline run reproduced exactly. Group checks found zero shot or source motion overlaps across the three splits.

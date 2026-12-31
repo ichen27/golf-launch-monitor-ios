@@ -1,5 +1,9 @@
 # SwingScope research
 
+## Lead horizontal camera
+
+Use the physical rear **1× Main** at **1920 × 1080, nominal 240 fps** across new Lead capture, rendered views, training and evaluation. Read [the Main protocol](docs/LEAD-MAIN.md) first. Preserve original sensor samples for measurement. A coarse trigger, a proposal or a coordinate convention never substitutes for the native observation. Use the same Main projection for USD and frame labels. Validate time, optics, resolution and lens when loading data. Keep Ultra Wide 0.5× movies, pilots, weights and calibration scores as historical evidence, separate from new captures and exports. Keep Main weights private until independently validated and approved. Other camera positions retain their own policies.
+
 Use Rust for new implementations, experiments, scripts, data processing and tests. Port every remaining Python component to Rust, verify equivalent behavior and switch its active entry point. Pass this direction to all contributors. Keep historical studies reproducible and do not add Python wrappers. Use the [Rust delivery pipeline](docs/LEAD-DELIVERIES.md) for Lead horizontal generation.
 
 Use the [Rust studies](docs/RUST-IMPACT.md) for flight, screening, fitting and scoring. The [historical baseline](https://github.com/ichen27/physics-informed-ml-golf-sim/tree/77756451ead212a5d65e93346433d28a6ab7e60d) preserves the previous commands. Keep the browser chart numerically consistent with the integrator. The image pipeline lives under vision/. Separate pixels, camera calibration and labels. Read [the environment policy](docs/ENVIRONMENTS.md) and [vision guide](docs/VISION.md) before training or scoring.
