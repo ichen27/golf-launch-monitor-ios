@@ -20,6 +20,7 @@ pub mod launch;
 pub mod local;
 pub mod motion;
 pub mod npz;
+pub mod observations;
 pub mod package;
 pub mod pilot;
 pub mod portrait;

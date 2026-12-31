@@ -1,4 +1,5 @@
 //! Three separate phases. Only scoring accepts the TrackMan results.
+pub mod observed;
 mod sensor;
 use super::{
     generate::{checked, sha, string},
@@ -552,6 +553,7 @@ fn predict(weights: &Weights, w: &field::Window) -> Result<Value> {
     pred["club_track"] = json!(club);
     pred["rest_diagnostic"] = lead::rest_main::inspect(w);
     pred["address"] = json!(w.address);
+    pred["observations"] = lead::observations::inspect(w, &ball, &club, &input.geometry, &p);
     Ok(pred)
 }
 

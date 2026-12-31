@@ -13,6 +13,8 @@ The [iOS guide](../iOS/README.md#lead-at-1-and-240-fps) covers installation and 
 
 ## What gets measured
 
+[Inspect the flight measurements](LEAD-OBSERVATIONS.md) for native ball and club tracks, shaft motion, attack angle, club path, launch and the limits of a single camera. Offline replay and burst reports preserve the underlying observations even when a metric estimate is unavailable.
+
 The live trigger and proposals use a 960 × 540 image. The regulation Lead measurement pass refines ball and club observations on the original 1920 × 1080 brightness samples. Missing native evidence must not silently produce a native measurement. The preview, calibration and saved observations retain their existing coordinate grid. For either axis, `native = 2 × grid + 0.5` at pixel centers. Multiply lengths and focal lengths by two without the offset.
 
 A saved native burst includes `capture.json`, the existing `frames.gray` and `frames-1080.gray`. Keep all three together. Check the layout, frame timestamps, lens, frame intrinsics and distortion correction state. At 42 frames the two luma streams consume about 109 MB before any companion movie. On device, check dropped frames, memory, thermal load and write time over a full session.

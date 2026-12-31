@@ -9,12 +9,100 @@ const BASELINE: &str = "120be8536490ae4f8434134e32e6269850fd4d9d477d088748fb9a2c
 struct Label {
     stroke: usize,
     camera: String,
+    reduced_accuracy: String,
     tm_club_mph: Option<f64>,
     tm_spin_rpm: Option<f64>,
     tm_ball_mph: Option<f64>,
     tm_launch_deg: Option<f64>,
     tm_direction_deg: Option<f64>,
+    tm_path_deg: Option<f64>,
+    tm_attack_deg: Option<f64>,
+    tm_face_deg: Option<f64>,
+    tm_face_to_path_deg: Option<f64>,
+    tm_dynamic_loft_deg: Option<f64>,
+    tm_impact_height_mm: Option<f64>,
+    tm_impact_offset_mm: Option<f64>,
+    tm_spin_axis_deg: Option<f64>,
+    tm_smash: Option<f64>,
 }
+impl Label {
+    fn targets(&self) -> [(&'static str, Option<f64>); 14] {
+        [
+            ("ball_mph", self.tm_ball_mph),
+            ("launch_deg", self.tm_launch_deg),
+            ("direction_deg", self.tm_direction_deg),
+            ("club_mph", self.tm_club_mph),
+            ("attack_deg", self.tm_attack_deg),
+            ("path_deg", self.tm_path_deg),
+            ("face_deg", self.tm_face_deg),
+            ("dynamic_loft_deg", self.tm_dynamic_loft_deg),
+            ("toe_mm", self.tm_impact_offset_mm),
+            ("high_mm", self.tm_impact_height_mm),
+            ("spin_rpm", self.tm_spin_rpm),
+            ("spin_axis_deg", self.tm_spin_axis_deg),
+            ("face_to_path_deg", self.tm_face_to_path_deg),
+            ("smash_factor", self.tm_smash),
+        ]
+    }
+}
+/// Score the saved predictor arrays. Diagnostic outputs and synthetic pose
+/// labels are deliberately ignored here.
+fn flight_features(labels: &[Label], predictions: &Value) -> Result<Value, String> {
+    let mut final_stats = BTreeMap::<&str, Metric>::new();
+    let mut raw = BTreeMap::<&str, Metric>::new();
+    let mut paired_raw = BTreeMap::<&str, Metric>::new();
+    let mut paired_final = BTreeMap::<&str, Metric>::new();
+    let mut unflagged_spin = BTreeMap::<&str, Metric>::new();
+    for v in labels {
+        let p = &predictions["shots"][v.stroke.to_string()]["marked"];
+        let final_pred: crate::fusion::Prediction =
+            serde_json::from_value(p.clone()).map_err(|e| e.to_string())?;
+        let named = crate::observations::outputs(&final_pred);
+        let g = &p["solve"];
+        let motion = [
+            &g["launch"][0],
+            &g["launch"][1],
+            &g["launch"][2],
+            &g["delivery"][0],
+            &g["delivery"][1],
+            &g["delivery"][2],
+        ];
+        for (i, (key, target)) in v.targets().into_iter().enumerate() {
+            let estimate = named[key].as_f64();
+            final_stats.entry(key).or_default().add(estimate, target);
+            if let Some(z) = motion.get(i) {
+                let fitted = z.as_f64();
+                raw.entry(key).or_default().add(fitted, target);
+                if estimate.is_some() && fitted.is_some() && target.is_some() {
+                    paired_raw.entry(key).or_default().add(fitted, target);
+                    paired_final.entry(key).or_default().add(estimate, target);
+                }
+            }
+            // Retain all comparisons above. Give the same metric separately
+            // without the monitor's property-specific quality warning.
+            let flag = match key {
+                "spin_rpm" => "SpinRate",
+                "spin_axis_deg" => "SpinAxis",
+                _ => continue,
+            };
+            if !v.reduced_accuracy.contains(flag) {
+                unflagged_spin.entry(key).or_default().add(estimate, target);
+            }
+        }
+    }
+    let report = |stats: BTreeMap<&str, Metric>| {
+        json!(stats
+            .into_iter()
+            .map(|(k, m)| (k, m.report(None)))
+            .collect::<BTreeMap<_, _>>())
+    };
+    Ok(
+        json!({"schema":"lead-main-features-v1","prediction":report(final_stats),"geometry":report(raw),
+        "paired_prediction":report(paired_final),"paired_geometry":report(paired_raw),
+        "spin_without_flag":report(unflagged_spin)}),
+    )
+}
+
 #[derive(Deserialize)]
 struct Baseline {
     shot_number: usize,
@@ -36,6 +124,7 @@ fn csv_input(path: &Path, expected: &str) -> Result<csv::Reader<std::io::Cursor<
 
 pub fn score_main(matches: &Path, baseline: &Path, predictions: &Value) -> Result<Value, String> {
     let mut labels = BTreeMap::new();
+    let mut lead = vec![];
     for row in csv_input(matches, MATCHES)?.deserialize::<Label>() {
         let v = row.map_err(|e| e.to_string())?;
         if v.camera == "Lead"
@@ -53,6 +142,9 @@ pub fn score_main(matches: &Path, baseline: &Path, predictions: &Value) -> Resul
                 .is_some()
         {
             return Err("duplicate Main label".into());
+        }
+        if v.camera == "Lead" {
+            lead.push(v);
         }
     }
     let mut old = BTreeMap::new();
@@ -77,7 +169,9 @@ pub fn score_main(matches: &Path, baseline: &Path, predictions: &Value) -> Resul
             return Err("duplicate Main baseline".into());
         }
     }
-    compare(labels, old, predictions)
+    let mut result = compare(labels, old, predictions)?;
+    result["flight_features"] = flight_features(&lead, predictions)?;
+    Ok(result)
 }
 
 fn compare(
@@ -131,6 +225,48 @@ fn compare(
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn feature_report_uses_signed_arrays_and_ignores_unpaired_labels() {
+        let labels = vec![Label {
+            stroke: 20,
+            camera: "Lead".into(),
+            reduced_accuracy: "SpinAxis".into(),
+            tm_ball_mph: Some(120.),
+            tm_launch_deg: Some(16.),
+            tm_direction_deg: Some(2.),
+            tm_club_mph: Some(80.),
+            tm_spin_rpm: None,
+            tm_attack_deg: Some(-3.),
+            tm_path_deg: Some(4.),
+            tm_face_deg: Some(1.),
+            tm_dynamic_loft_deg: Some(21.),
+            tm_face_to_path_deg: Some(-3.),
+            tm_impact_height_mm: None,
+            tm_impact_offset_mm: Some(-4.),
+            tm_spin_axis_deg: Some(-7.),
+            tm_smash: Some(1.5),
+        }];
+        let input = json!({"shots":{"20":{"marked":{
+            "launch":[120.,16.,2.],"club":[80.,-4.,5.,2.,22.,-4.,0.],"spin":[4100.,-5.],
+            "solve":{"delivery":[81.,-6.,4.]},
+            "observations":{"estimates":{"attack_deg":100.}}
+        }}}});
+        let s = flight_features(&labels, &input).unwrap();
+        let pred = &s["prediction"];
+        assert_eq!(pred["attack_deg"]["bias"], -1.);
+        assert_eq!(pred["path_deg"]["bias"], 1.);
+        assert_eq!(pred["face_to_path_deg"]["bias"], 0.);
+        assert_eq!(pred["toe_mm"]["mae"], 0.);
+        assert_eq!(pred["spin_axis_deg"]["bias"], 2.);
+        assert_eq!(pred["spin_rpm"]["estimates"], 1);
+        assert_eq!(pred["spin_rpm"]["n"], 0);
+        assert!(pred["high_mm"]["mae"].is_null());
+        assert_eq!(s["geometry"]["attack_deg"]["bias"], -3.);
+        assert_eq!(s["paired_geometry"]["attack_deg"]["bias"], -3.);
+        assert_eq!(s["paired_prediction"]["attack_deg"]["bias"], -1.);
+        assert!(s["spin_without_flag"]["spin_axis_deg"].is_null());
+    }
+
     #[test]
     fn main_pairs_and_misses_stay_distinct() {
         let labels: BTreeMap<usize, Measures> = (20..=51)
