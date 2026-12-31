@@ -27,7 +27,7 @@ lead fit-impact "$SHOTS" "$RUN/folds.json" clubhead tsi3 speed "$RUN/driver.json
 lead predict-impact "$RUN/driver.json" "$SHOTS" "$RUN/driver-predictions.jsonl"
 ```
 
-`split` groups whole dates into at most 24 development folds. Fold −1 contains every attempt from the transfer boundary onward. `fit-impact` pools the earlier folds and leaves −1 out. Each training row must have a complete impact mask and supported right-handed delivery. Its bundle records both input hashes and row counts. Inference accepts one JSON object per line with `hand`, `club` and the seven [delivery fields](../rust/lead/src/source.rs). It discards all other inputs. Each output line maps variant names to either null or five values in order, speed in mph, elevation and direction in degrees, spin in rpm and axis in degrees. Scoring training rows cannot establish transfer accuracy.
+`split` groups whole dates into at most 24 development folds. Fold −1 contains every attempt from the transfer boundary onward. `fit-impact` pools the earlier folds and leaves −1 out. Each training row must have a complete impact mask and supported right-handed delivery. Its bundle records both input hashes, row counts and the number of unsupported right-handed training candidates. A hand-edited split must still contain at least one later date, and every transfer date must come after the training dates. Inference accepts one JSON object per line with `hand`, `club` and the seven [delivery fields](../rust/lead/src/source.rs). It discards all other inputs. Each output line maps variant names to either null or five values in order, speed in mph, elevation and direction in degrees, spin in rpm and axis in degrees. Scoring training rows cannot establish transfer accuracy.
 
 | Family | Head | Variant examples | Number of fits |
 | --- | --- | --- | --- |
@@ -48,6 +48,17 @@ done
 ```
 
 The [loader](../rust/lead/src/impact/study.rs) checks the manifest, every recorded output, source order, shot identity, dates and folds before fitting. Raw and normalized measurements join by source and row. Warnings can disable a flight target without changing the original launch. Development fits exclude the whole validation fold. Each family writes development, frozen, transfer, folds and manifest JSON files. Only the response comparison selects variants and writes choices. The archived flight control is shared on transfer. First-landing error includes both forward and lateral miss. Normalized landing remains a simulator target.
+
+## Score a later date
+
+Keep the previous generation fit untouched. Put only new exports in `NEW_PATHS`. Create a separate inventory and evaluate it before adding the new measurements to your training inputs.
+
+```sh
+lead evidence "$NEW_PATHS" "$RUN/new-recordings"
+lead score-new "$PREVIOUS_FIT" "$RUN/new-recordings" "$RUN/new-report.json"
+```
+
+The [scorer](../rust/lead/src/impact/prospective.rs) checks the receipt and source hashes and rejects any date on or before the inclusive training cutoff. It compares the generic control, speed correction and chosen response on the same observations. The air law stays frozen. A new date after model selection can measure generalization. Replaying a familiar historical date is a regression check.
 
 ## Fit scenes
 

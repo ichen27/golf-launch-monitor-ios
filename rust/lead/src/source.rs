@@ -35,7 +35,7 @@ struct Row {
     hand: Option<String>,
     delivery_complete: bool,
     delivery: serde_json::Value,
-    flags: Vec<String>,
+    flags: Option<Vec<String>>,
 }
 
 #[derive(Debug)]
@@ -90,7 +90,13 @@ pub fn read(text: &str, folds: &Folds) -> Result<(Vec<Shot>, Counts), String> {
                 continue;
             }
         };
-        if row.flags.iter().any(|f| {
+        // The raw reader preserves absent quality metadata as null. Keep the
+        // attempt in the inventory without treating its delivery as trusted.
+        let Some(flags) = row.flags else {
+            counts.delivery_warning += 1;
+            continue;
+        };
+        if flags.iter().any(|f| {
             !matches!(
                 f.as_str(),
                 "SpinRate" | "SpinAxis" | "LaunchAngle" | "LaunchDirection" | "BallSpeed"
@@ -112,7 +118,7 @@ pub fn read(text: &str, folds: &Folds) -> Result<(Vec<Shot>, Counts), String> {
             _ => "train",
         };
         counts.selected += 1;
-        counts.with_outcome_warning += usize::from(!row.flags.is_empty());
+        counts.with_outcome_warning += usize::from(!flags.is_empty());
         shots.push(Shot {
             group: row.key,
             fold: *fold,
@@ -152,6 +158,20 @@ mod tests {
         );
         assert_eq!(first[0].heads.len(), 2);
         assert_eq!(first[0].split, "test");
+    }
+    #[test]
+    fn unknown_quality_does_not_discard_the_batch() {
+        let (mut row, mut folds) = fixture();
+        let trusted = row.to_string();
+        row["key"] = json!("ungraded");
+        row["flags"] = json!(null);
+        folds.insert("ungraded".into(), ("date".into(), -1));
+        let (shots, counts) = read(&format!("{row}\n{trusted}"), &folds).unwrap();
+        assert_eq!(
+            (counts.total, counts.delivery_warning, counts.selected),
+            (2, 1, 1)
+        );
+        assert_eq!(shots[0].group, "id");
     }
     #[test]
     fn reject_leaking_or_malformed_groups() {

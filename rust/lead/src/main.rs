@@ -6,6 +6,9 @@ type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
 fn main() -> Result<()> {
     let args: Vec<_> = std::env::args().skip(1).collect();
     match args.as_slice() {
+        [op, fit, evidence, out] if op == "score-new" => {
+            impact::prospective::run(fit.as_ref(), evidence.as_ref(), out.as_ref())
+        }
         [op, folder, paths, through, choices, new_dir] if op == "fit-scenes" => {
             impact::scene_fit::fit(folder.as_ref(), paths.as_ref(), through, choices.as_ref(), new_dir.as_ref())
         }
@@ -56,7 +59,11 @@ fn main() -> Result<()> {
             )
         }
         _ => Err(concat!(
-            "expected fit-scenes EVIDENCE PATHS THROUGH CHOICES NEW_DIR, evidence PATHS NEW_DIR [SURVEYS], verify-evidence DIR, split SHOTS TRANSFER_FROM NEW_FOLDS, impact-study FAMILY SHOTS SOURCES REFERENCE MANIFEST_SHA256 NEW_DIR, fit-impact SHOTS FOLDS FAMILY HEAD VARIANT NEW_BUNDLE, predict-impact BUNDLE ROWS NEW_OUTPUT, generate[-raised] SHOTS FOLDS FIT_DIR PILOT PACKAGE NEW_OUTPUT",
+            "expected score-new FIT_DIR NEW_EVIDENCE NEW_REPORT, fit-scenes EVIDENCE PATHS THROUGH CHOICES NEW_DIR, ",
+            "evidence PATHS NEW_DIR [SURVEYS], verify-evidence DIR, split SHOTS TRANSFER_FROM NEW_FOLDS, ",
+            "impact-study FAMILY SHOTS SOURCES REFERENCE MANIFEST_SHA256 NEW_DIR, ",
+            "fit-impact SHOTS FOLDS FAMILY HEAD VARIANT NEW_BUNDLE, predict-impact BUNDLE ROWS NEW_OUTPUT, ",
+            "generate[-raised] SHOTS FOLDS FIT_DIR PILOT PACKAGE NEW_OUTPUT",
             " or capture COLLECTION NEW_OUTPUT PER_GROUP, early RUNS FIT_DIR, pack CAPTURES, train RUN NEW_MODEL, replay MODEL FIELD NEW_PREDICTIONS, score CSV SHOTS FIT PREDICTIONS NEW_REPORT"
         )
         .into()),

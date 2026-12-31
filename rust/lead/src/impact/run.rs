@@ -36,6 +36,8 @@ struct Bundle {
     evidence_sha256: String,
     folds_sha256: String,
     training_rows: usize,
+    #[serde(default)]
+    unsupported_training_candidates: usize,
     held_out_candidates: usize,
     fit: Fit,
 }
@@ -44,6 +46,7 @@ struct Bundle {
 struct Training {
     rows: Vec<Value>,
     labels: Vec<Launch>,
+    unsupported: usize,
     held_out: usize,
 }
 
@@ -63,10 +66,10 @@ fn read(text: &str, folds: &Folds) -> Result<Training> {
             .filter(|k| !k.is_empty())
             .ok_or("missing shot key")?;
         let (date, fold) = folds.get(key).ok_or("unmapped shot")?;
-        if date.is_empty()
-            || r["date"] != *date
+        let day = date.parse::<jiff::civil::Date>()?;
+        if r["date"] != *date
             || !seen.insert(key.to_owned())
-            || dates.insert(date, *fold).is_some_and(|prev| prev != *fold)
+            || dates.insert(day, *fold).is_some_and(|prev| prev != *fold)
             || *fold < -1
         {
             return Err(format!("inconsistent date, fold or duplicate at row {}", i + 1).into());
@@ -84,7 +87,8 @@ fn read(text: &str, folds: &Folds) -> Result<Training> {
         }
         let input = project(&r);
         if clubhead::read(&input).is_none() {
-            return Err(format!("unsupported delivery marked for fitting at row {}", i + 1).into());
+            data.unsupported += 1;
+            continue;
         }
         let mut y = [0.; 5];
         for (v, k) in y.iter_mut().zip(FIELDS) {
@@ -97,6 +101,12 @@ fn read(text: &str, folds: &Folds) -> Result<Training> {
     }
     if seen.len() != folds.len() || data.rows.is_empty() {
         return Err("incomplete evidence or empty training set".into());
+    }
+    // A caller may supply its own fold map. Require one chronological
+    // holdout suffix even when some of its rows have no launch labels.
+    let mut remaining = dates.values().skip_while(|&&fold| fold >= 0);
+    if remaining.next().is_none() || remaining.any(|&fold| fold >= 0) {
+        return Err("expected transfer dates strictly after training".into());
     }
     Ok(data)
 }
@@ -158,6 +168,7 @@ pub fn fit(
         evidence_sha256: format!("{:x}", Sha256::digest(text.as_bytes())),
         folds_sha256: format!("{:x}", Sha256::digest(&folds)),
         training_rows: data.rows.len(),
+        unsupported_training_candidates: data.unsupported,
         held_out_candidates: data.held_out,
         fit: data.fit(family, head, variant)?,
     };
@@ -266,6 +277,31 @@ pub fn split(shots: &Path, transfer_from: &str, out: &Path) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn unsupported_club_and_untrusted_fold_map() {
+        let driver = json!({"key":"a","date":"2026-01-02","club":"Driver","hand":"Right","impact_full_candidate":true,
+            "delivery":{"club_mph":85.,"loft_deg":13.,"attack_deg":2.,"path_deg":0.,"face_deg":1.,"toe_mm":-3.,"high_mm":1.},
+            "launch":{"speed_mph":119.,"direction_deg":0.,"elevation_deg":11.,"spin_rpm":3100.,"axis_deg":1.}});
+        let mut wood = driver.clone();
+        wood["key"] = json!("b");
+        wood["club"] = json!("7Wood");
+        let mut folds = Folds::from([
+            ("a".into(), ("2026-01-02".into(), 0)),
+            ("b".into(), ("2026-01-02".into(), 0)),
+        ]);
+        let pair = format!("{driver}\n{wood}");
+        assert!(read(&pair, &folds).is_err());
+        for (day, valid) in [("2026-01-01", false), ("2026-01-03", true)] {
+            folds.insert("c".into(), (day.into(), -1));
+            let later = json!({"key":"c","date":day,"impact_full_candidate":false});
+            let result = read(&format!("{pair}\n{later}"), &folds);
+            assert_eq!(result.is_ok(), valid);
+            if let Ok(data) = result {
+                assert_eq!((data.rows.len(), data.unsupported), (1, 1));
+            }
+        }
+    }
 
     #[test]
     fn development_only_and_no_leakage() {

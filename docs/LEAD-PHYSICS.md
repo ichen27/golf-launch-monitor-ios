@@ -41,10 +41,11 @@ The final command is a **proposal check** with the unweighted [Swift bridge](htt
 
 ## New data
 
-Use the original [prospective comparison](ARCHITECTURE-STUDY.md) first. Next, keep the head state frozen and supply a file listing only new exports from later dates.
+Use the original [prospective comparison](ARCHITECTURE-STUDY.md) first. Next, use the [Rust scorer](RUST-IMPACT.md#score-a-later-date), keep the head state frozen and supply a file listing only new exports from later dates.
 
 ```sh
-python -m vision.lead_physics.score "$RUN/fit" "$NEW_PATHS" "$RUN/score-next.json"
+lead evidence "$NEW_PATHS" "$RUN/new-recordings"
+lead score-new "$RUN/fit" "$RUN/new-recordings" "$RUN/score-next.json"
 ```
 
 The second comparison holds the flight law fixed, includes no-reads and reports landing only for paired launches. Read the two driver scenarios on the same set of observations. An unlogged club is never assumed to match the named head. Record club model, loft, movable weights, ball, camera calibration, strike marks and conditions independently. After scoring, append the newly verified evidence and refit into a new directory. Never overwrite an earlier evaluation snapshot.
