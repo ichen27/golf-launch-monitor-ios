@@ -418,12 +418,12 @@ pub fn build_scene(plan: &Value, assets: &Path, samples: &[(f64, Value)]) -> Res
     body.emit(&mut layer.world, true)?;
     clothes.emit(&mut layer.world, true)?;
     if use_hands {
-        let motion = if plan["rigid_playback"]==true {
-            omni_stage::rigid::hand_motion(samples,number(&plan["length"])?)?
+        let motion = if plan["rigid_playback"] == true {
+            omni_stage::rigid::hand_motion(samples, number(&plan["length"])?)?
         } else {
             format!("matrix4d xformOp:transform.timeSamples = {{\n{transforms}}}\nuniform token[] xformOpOrder = [\"xformOp:transform\"]\n")
         };
-        writeln!(layer.world,"def Xform \"Hands\" {{\n{motion}{static_hold}")?;
+        writeln!(layer.world, "def Xform \"Hands\" {{\n{motion}{static_hold}")?;
         cuffs.emit(&mut layer.world, true)?;
         layer.world.push_str("}\n");
     }

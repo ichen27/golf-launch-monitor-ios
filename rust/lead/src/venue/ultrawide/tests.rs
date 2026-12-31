@@ -162,7 +162,10 @@ fn checked_ultra_wide_batches_home_exclusion_and_one_full_decoded_burst() -> Res
         .find(|v| split(&v.clip).ok() == Some("train"))
         .unwrap();
     let frames = entry.read()?;
-    let mut bridge = Bridge::open(Path::new(&std::env::var_os("LEAD_ULTRAWIDE_BRIDGE").unwrap()), None)?;
+    let mut bridge = Bridge::open(
+        Path::new(&std::env::var_os("LEAD_ULTRAWIDE_BRIDGE").unwrap()),
+        None,
+    )?;
     let rows = bridge.measure(
         &frames,
         &ticks().map(|k| k as f64 / 240.),
