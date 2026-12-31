@@ -164,16 +164,33 @@ fn voice(folder: &Path, out: &mut BTreeMap<PathBuf, Vec<u8>>) -> Result<()> {
         "missing offline Ready prompt",
     )
 }
+fn app_resources(resources: &Path) -> bool {
+    if resources.is_symlink() {
+        return false;
+    }
+    if resources.ends_with("Contents/Resources") {
+        // Catalyst puts assets two levels below the bundle root. Validate
+        // both components before removing any obsolete staged models.
+        let Some(contents) = resources.parent() else {
+            return false;
+        };
+        return !contents.is_symlink()
+            && contents.parent().is_some_and(|app| {
+                app.extension() == Some(OsStr::new("app")) && !app.is_symlink()
+            });
+    }
+    resources.file_name().is_some_and(|n| {
+        n == OsStr::new("App")
+            || n == OsStr::new("app")
+            || Path::new(n).extension() == Some(OsStr::new("app"))
+    })
+}
+
 pub fn stage(root: &Path, resources: &Path, env: &Settings) -> Result<()> {
     let fixtures = root.join("Fixtures");
     let target = resources.join("Fixtures");
     require(
-        resources.file_name().is_some_and(|n| {
-            n == OsStr::new("App")
-                || n == OsStr::new("app")
-                || Path::new(n).extension() == Some(OsStr::new("app"))
-        }) && !resources.is_symlink()
-            && !target.is_symlink(),
+        app_resources(resources) && !target.is_symlink(),
         "expected separate app resources and source fixtures",
     )?;
     fs::create_dir_all(&target)?;

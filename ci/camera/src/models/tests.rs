@@ -333,6 +333,46 @@ fn stale_models_never_survive_an_incremental_build() -> Result<()> {
     Ok(())
 }
 #[test]
+fn catalyst_staging_is_confined_to_bundle_resources() -> Result<()> {
+    let tmp = Scratch::new();
+    let resources = tmp.app().join("Contents/Resources");
+    fs::create_dir_all(&resources)?;
+    fs::write(resources.join("FlightDetector.json"), "obsolete")?;
+    fs::write(tmp.app().join("FlightDetector.json"), "outside")?;
+    stage(&tmp.0, &resources, &Settings::new())?;
+    assert!(resources.join("Fixtures").is_dir());
+    assert!(!resources.join("FlightDetector.json").exists());
+    assert_eq!(fs::read(tmp.app().join("FlightDetector.json"))?, b"outside");
+    for path in [
+        "Contents/Resources",
+        "Dimple.app/Resources",
+        "Data/Contents/Resources",
+    ] {
+        assert!(stage(&tmp.0, &tmp.0.join(path), &Settings::new()).is_err());
+    }
+    Ok(())
+}
+
+#[test]
+#[cfg(unix)]
+fn catalyst_staging_rejects_redirected_bundle_and_contents() -> Result<()> {
+    let tmp = Scratch::new();
+    for folder in ["Redirect.app", "Other.app/Contents"] {
+        let link = tmp.0.join(folder);
+        fs::create_dir_all(link.parent().unwrap())?;
+        std::os::unix::fs::symlink(&tmp.0, link)?;
+        let resources = tmp
+            .0
+            .join(folder.split('/').next().unwrap())
+            .join("Contents/Resources");
+        assert!(stage(&tmp.0, &resources, &Settings::new()).is_err());
+    }
+    assert!(!tmp.0.join("Resources").exists());
+    assert!(!tmp.0.join("Contents").exists());
+    Ok(())
+}
+
+#[test]
 #[cfg(unix)]
 fn fixture_links_rejected_without_touching_sources() -> Result<()> {
     let tmp = Scratch::new();
