@@ -8,13 +8,13 @@ use std::io::{Cursor, Write};
 use std::path::Path;
 use zip::{write::SimpleFileOptions, CompressionMethod, ZipWriter};
 
-const COUNT: usize = 37;
-const WIDTH: usize = 960;
-const HEIGHT: usize = 540;
-const HZ: f64 = 240.0;
-const IMPACT: usize = 12;
+pub(crate) const COUNT: usize = 37;
+pub(crate) const WIDTH: usize = 960;
+pub(crate) const HEIGHT: usize = 540;
+pub(crate) const HZ: f64 = 240.0;
+pub(crate) const IMPACT: usize = 12;
 
-fn identifier(field: &Value) -> Result<&str, String> {
+pub(crate) fn identifier(field: &Value) -> Result<&str, String> {
     let id = field.as_str().ok_or("missing capture ID")?;
     if !id.as_bytes().first().is_some_and(u8::is_ascii_alphanumeric)
         || !id
@@ -26,7 +26,7 @@ fn identifier(field: &Value) -> Result<&str, String> {
     Ok(id)
 }
 
-fn check_split(motion: &str, split: &Value) -> Result<(), String> {
+pub(crate) fn check_split(motion: &str, split: &Value) -> Result<(), String> {
     let split = split.as_str().ok_or("missing split")?;
     if !matches!(split, "train" | "dev" | "test") {
         return Err("unsupported split".into());
@@ -49,8 +49,21 @@ fn check_split(motion: &str, split: &Value) -> Result<(), String> {
 }
 
 fn check_frames(scene: &Value) -> Result<(bool, f64), String> {
+    validate(scene, true)
+}
+
+/// The original pilot used finite exposures and fractional trigger phase.
+/// The current Storm writer still requires an instantaneous, centered clock.
+pub(crate) fn review_frames(scene: &Value) -> Result<(bool, f64), String> {
+    validate(scene, false)
+}
+
+fn validate(scene: &Value, instantaneous: bool) -> Result<(bool, f64), String> {
     let cam = Camera::new(&scene["camera"])?;
     if scene["camera"]["world_axes"] != json!(["forward_m", "right_m", "up_m"])
+        || !scene["camera"]["matrix"]
+            .as_array()
+            .is_some_and(|m| m.len() == 3)
         || scene["camera"]["horizontal_fov_deg"].as_f64() != Some(106.20069885253906)
     {
         return Err("unexpected Lead axes or field of view".into());
@@ -64,18 +77,31 @@ fn check_frames(scene: &Value) -> Result<(bool, f64), String> {
     if !wall.is_null() && !wall.as_f64().is_some_and(|w| w > 0.) {
         return Err("invalid first contact".into());
     }
+    let readout = frames[0]["readout_s"].as_f64().ok_or("missing readout")?;
+    let exposure = frames[0]["exposure_s"].as_f64().ok_or("missing exposure")?;
+    let phase = frames[IMPACT]["time_s"].as_f64().ok_or("missing trigger")?;
+    if phase.abs() > 0.5 / HZ + 1e-10
+        || readout.abs() > 1. / HZ
+        || !(0.0..=1. / HZ).contains(&exposure)
+        || (instantaneous && (readout != 0. || exposure != 0.))
+    {
+        return Err("invalid Lead phase or exposure".into());
+    }
+    let mut previous: Option<f64> = None;
     for (i, f) in frames.iter().enumerate() {
         let tick = i as i64 - IMPACT as i64;
         let t = f["time_s"].as_f64().ok_or("missing frame clock")?;
         if f["tick"] != tick
-            || (t - tick as f64 / HZ).abs() > 1e-10
-            || f["exposure_s"].as_f64() != Some(0.)
-            || f["readout_s"].as_f64() != Some(0.)
+            || (instantaneous && (t - tick as f64 / HZ).abs() > 1e-10)
+            || previous.is_some_and(|prev| (t - prev - 1. / HZ).abs() > 1e-10)
+            || f["exposure_s"].as_f64() != Some(exposure)
+            || f["readout_s"].as_f64() != Some(readout)
             || f["hit"] != hit
             || f.get("first_contact_s") != Some(wall)
         {
-            return Err("expected consecutive instantaneous 240 Hz exposures".into());
+            return Err("expected consecutive consistent 240 Hz exposures".into());
         }
+        previous = Some(t);
         for (name, n) in [("ball", 3), ("club", 2)] {
             let field = |suffix: &str| {
                 f.get(format!("{name}_{suffix}"))
@@ -90,6 +116,7 @@ fn check_frames(scene: &Value) -> Result<(bool, f64), String> {
                 *v = x.as_f64().ok_or("expected finite world position")?;
             }
             let projection = cam.project(pos);
+            let mid = t + readout * (((projection[1] + 0.5) / HEIGHT as f64).clamp(0., 1.) - 0.5);
             let px = field("px")?
                 .as_array()
                 .filter(|p| p.len() == n)
@@ -100,7 +127,7 @@ fn check_frames(scene: &Value) -> Result<(bool, f64), String> {
                 .all(|(q, e)| q.as_f64().is_some_and(|x| (x - e).abs() <= 1e-5))
                 || !field("row_s")?
                     .as_f64()
-                    .is_some_and(|v| (t - v).abs() <= 1e-9)
+                    .is_some_and(|v| (mid - v).abs() <= 1e-9)
             {
                 return Err("landmark projection or clock mismatch".into());
             }
@@ -116,10 +143,7 @@ fn check_frames(scene: &Value) -> Result<(bool, f64), String> {
             }
         }
     }
-    Ok((
-        hit,
-        -frames[IMPACT]["time_s"].as_f64().ok_or("missing trigger")? * HZ,
-    ))
+    Ok((hit, -phase * HZ))
 }
 
 pub(crate) fn npz(luma: &[u8]) -> Result<Vec<u8>, String> {
@@ -282,6 +306,38 @@ mod tests {
             let mut s = scene();
             s["frames"][4][key] = value;
             assert!(check_frames(&s).is_err());
+        }
+    }
+
+    #[test]
+    fn pilot_phase_and_rolling_shutter_are_checked_without_relaxing_the_writer() {
+        let mut pilot = scene();
+        let readout = 0.003;
+        let row = 0.25;
+        for f in pilot["frames"].as_array_mut().unwrap() {
+            let t = f["time_s"].as_f64().unwrap() - 0.25 / HZ;
+            f["time_s"] = json!(t);
+            f["exposure_s"] = json!(0.0008);
+            f["readout_s"] = json!(readout);
+            // The projection moves from the mid-line to the quarter sensor row.
+            let dy = (269.5 - (row * HEIGHT as f64 - 0.5)) / 360.38961669234845;
+            for name in ["ball", "club"] {
+                f[format!("{name}_m")][1] = json!(1. - dy);
+                f[format!("{name}_px")][1] = json!(row * HEIGHT as f64 - 0.5);
+                f[format!("{name}_row_s")] = json!(t + readout * (row - 0.5));
+            }
+        }
+        assert!(check_frames(&pilot).is_err());
+        assert_eq!(review_frames(&pilot).unwrap(), (true, 0.25));
+        for (key, value) in [
+            ("club_row_s", json!(0.)),
+            ("readout_s", json!(0.01)),
+            ("time_s", json!(0.01)),
+            ("ball_target", json!(true)),
+        ] {
+            let mut changed = pilot.clone();
+            changed["frames"][8][key] = value;
+            assert!(review_frames(&changed).is_err());
         }
     }
 

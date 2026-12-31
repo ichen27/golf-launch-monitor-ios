@@ -50,7 +50,7 @@ struct Training {
     held_out: usize,
 }
 
-fn project(r: &Value) -> Value {
+pub(super) fn project(r: &Value) -> Value {
     let delivery = Delivery::deserialize(&r["delivery"]).ok();
     json!({"club":r["club"].as_str(),"hand":r["hand"].as_str(),"delivery":delivery})
 }
@@ -236,12 +236,22 @@ pub fn predict(bundle: &Path, input: &Path, out: &Path) -> Result<()> {
 /// All observations and derivatives from a date have the same role.
 /// Round-robin development folds are bounded as the archive grows.
 pub fn split(shots: &Path, transfer_from: &str, out: &Path) -> Result<()> {
+    let rows = fs::read_to_string(shots)?
+        .lines()
+        .map(serde_json::from_str)
+        .collect::<serde_json::Result<Vec<_>>>()?;
+    save(
+        out,
+        &serde_json::to_vec_pretty(&partition(&rows, transfer_from)?)?,
+    )
+}
+
+pub(super) fn partition(rows: &[Value], transfer_from: &str) -> Result<Folds> {
     let start = transfer_from.parse::<jiff::civil::Date>()?;
     let mut folds = Folds::new();
     let mut days = std::collections::BTreeSet::new();
     let mut transfer = false;
-    for line in fs::read_to_string(shots)?.lines() {
-        let r: Value = serde_json::from_str(line)?;
+    for r in rows {
         let key = r["key"]
             .as_str()
             .filter(|s| !s.is_empty())
@@ -272,7 +282,7 @@ pub fn split(shots: &Path, transfer_from: &str, out: &Path) -> Result<()> {
             *id = *f
         }
     }
-    save(out, &serde_json::to_vec_pretty(&folds)?)
+    Ok(folds)
 }
 #[cfg(test)]
 mod tests {

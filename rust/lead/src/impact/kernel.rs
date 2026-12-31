@@ -1,17 +1,17 @@
 //! Bounded kernel ridge fit for the velocity and spin impulse residuals.
 //! Each prediction is a fixed-order reduction, independent of batch size.
-use super::{Block, Delivery, Kernel, Launch};
+use super::{contact::random::Rng, Block, Delivery, Kernel, Launch};
 
 type Coordinates = [f64; 12];
-const MAX_CENTERS: usize = 384;
+pub(super) const MAX_CENTERS: usize = 384;
 
-struct Spec {
+pub(super) struct Spec {
     smooth: bool,
     iterations: usize,
 }
 
 impl Spec {
-    fn new(name: &str) -> Result<Self, String> {
+    pub(super) fn new(name: &str) -> Result<Self, String> {
         let iterations = match name {
             "contact_local" | "contact_smooth" => 1,
             "contact_robust" | "contact_gear" => 4,
@@ -23,7 +23,11 @@ impl Spec {
         })
     }
 
-    fn coordinates(&self, delivery: Delivery, family: usize) -> Result<Coordinates, String> {
+    pub(super) fn coordinates(
+        &self,
+        delivery: Delivery,
+        family: usize,
+    ) -> Result<Coordinates, String> {
         if family >= 5 || !delivery.iter().all(|v| v.is_finite()) {
             return Err("invalid contact family or delivery".into());
         }
@@ -52,80 +56,13 @@ impl Spec {
     }
 }
 
-// The archived dictionary uses default_rng(42).choice(..., replace=False).
-// Initial PCG64 state and stream are fixed for that seed. Keep the 32-bit
-// draw order and rejection step so the same sorted centers are retained.
-struct Sampler {
-    state: u128,
-    spare: Option<u32>,
-}
-
-impl Sampler {
-    fn new() -> Self {
-        Self {
-            state: 274674114334540486603088602300644985544,
-            spare: None,
-        }
-    }
-
-    fn draw(&mut self) -> u32 {
-        if let Some(high) = self.spare.take() {
-            return high;
-        }
-        self.state = self
-            .state
-            .wrapping_mul(47026247687942121848144207491837523525)
-            .wrapping_add(332724090758049132448979897138935081983);
-        let bits = ((self.state >> 64) as u64 ^ self.state as u64)
-            .rotate_right((self.state >> 122) as u32);
-        self.spare = Some((bits >> 32) as u32);
-        bits as u32
-    }
-
-    fn below(&mut self, n: u32) -> usize {
-        if n == 1 {
-            return 0;
-        }
-        let cutoff = n.wrapping_neg() % n;
-        loop {
-            let p = self.draw() as u64 * n as u64;
-            if p as u32 >= cutoff {
-                return (p >> 32) as usize;
-            }
-        }
-    }
-
-    fn sample(&mut self, n: usize, count: usize) -> Result<Vec<usize>, String> {
-        if count > n || n > u32::MAX as usize {
-            return Err("unsupported contact dictionary size".into());
-        }
-        if n > 10_000 && count > n / 50 {
-            // The large, high-sampling-fraction path shuffles only the tail.
-            let mut indices: Vec<_> = (0..n).collect();
-            for i in (n - count..n).rev() {
-                indices.swap(i, self.below((i + 1) as u32));
-            }
-            return Ok(indices.split_off(n - count));
-        }
-        let mut out = Vec::with_capacity(count);
-        for i in n - count..n {
-            let j = self.below((i + 1) as u32);
-            out.push(if out.contains(&j) { i } else { j });
-        }
-        for i in (1..count).rev() {
-            out.swap(i, self.below((i + 1) as u32));
-        }
-        Ok(out)
-    }
-}
-
 fn dictionary(mut x: Vec<Coordinates>) -> Result<Vec<Coordinates>, String> {
     // Features are finite. Partial ordering makes positive and negative
     // zero equivalent when removing duplicates.
     x.sort_by(|a, b| a.partial_cmp(b).expect("finite contact features"));
     x.dedup();
     if x.len() > MAX_CENTERS {
-        let indices = Sampler::new().sample(x.len(), MAX_CENTERS)?;
+        let indices = Rng::new(42).sample(x.len(), MAX_CENTERS)?;
         return Ok(indices.into_iter().map(|i| x[i]).collect());
     }
     Ok(x)
@@ -133,8 +70,16 @@ fn dictionary(mut x: Vec<Coordinates>) -> Result<Vec<Coordinates>, String> {
 
 // Solve L Lᵀ C = B in place, using only the lower triangle of the
 // regularized normal matrix. One factorization serves all output columns.
-pub(super) fn solve<const N: usize>(
+pub(crate) fn solve<const N: usize>(
     mut a: Vec<Vec<f64>>,
+    rhs: &mut [[f64; N]],
+) -> Result<(), String> {
+    factor(&mut a, rhs)
+}
+
+// Also expose the lower Cholesky factor for the GP log determinant and gradient.
+pub(super) fn factor<const N: usize>(
+    a: &mut [Vec<f64>],
     rhs: &mut [[f64; N]],
 ) -> Result<(), String> {
     for i in 0..a.len() {
@@ -209,13 +154,29 @@ fn block<const N: usize>(
         return Err("missing contact labels".into());
     }
     let centers = dictionary(rows.iter().map(|(x, _)| **x).collect())?;
-    let n = centers.len();
     let factor = if spec.smooth { 0.3 } else { 0.03 };
+    let coef = ridge(&rows, &centers, factor, spec.iterations, |a, b| {
+        spec.weight(a, b)
+    })?;
+    Ok(Block {
+        centers,
+        coef: coef.into_iter().map(Vec::from).collect(),
+    })
+}
+
+pub(super) fn ridge<const N: usize, X>(
+    rows: &[(&X, [f64; N])],
+    centers: &[X],
+    factor: f64,
+    iterations: usize,
+    weight: impl Fn(&X, &X) -> f64,
+) -> Result<Vec<[f64; N]>, String> {
+    let n = centers.len();
     let mut penalty = Vec::with_capacity(n);
     for (i, center) in centers.iter().enumerate() {
         let mut row: Vec<_> = centers[..=i]
             .iter()
-            .map(|other| factor * spec.weight(center, other))
+            .map(|other| factor * weight(center, other))
             .collect();
         row[i] += 1e-8;
         penalty.push(row);
@@ -223,13 +184,13 @@ fn block<const N: usize>(
     let mut weights = vec![1.; rows.len()];
     let mut k = vec![0.; n];
     let mut coef = vec![[0.; N]; n];
-    for iteration in 0..spec.iterations {
+    for iteration in 0..iterations {
         let mut lhs = penalty.clone();
         coef.fill([0.; N]);
         // Stream rows so memory stays O(samples + centers²).
         for ((x, y), w) in rows.iter().zip(&weights) {
-            for (v, center) in k.iter_mut().zip(&centers) {
-                *v = spec.weight(x, center);
+            for (v, center) in k.iter_mut().zip(centers) {
+                *v = weight(x, center);
             }
             for (i, row) in lhs.iter_mut().enumerate() {
                 let wk = k[i] * w;
@@ -242,13 +203,13 @@ fn block<const N: usize>(
             }
         }
         solve(lhs, &mut coef)?;
-        if iteration + 1 < spec.iterations {
+        if iteration + 1 < iterations {
             let errors: Vec<_> = rows
                 .iter()
                 .map(|(x, y)| {
                     let mut pred = [0.; N];
                     for (center, c) in centers.iter().zip(&coef) {
-                        let w = spec.weight(x, center);
+                        let w = weight(x, center);
                         for (p, v) in pred.iter_mut().zip(c) {
                             *p += w * v;
                         }
@@ -259,10 +220,7 @@ fn block<const N: usize>(
             reweight(&errors, &mut weights);
         }
     }
-    Ok(Block {
-        centers,
-        coef: coef.into_iter().map(Vec::from).collect(),
-    })
+    Ok(coef)
 }
 
 pub(super) fn fit(
@@ -326,15 +284,15 @@ mod tests {
 
     #[test]
     fn sample_matches_seeded_reference_and_caps_after_deduplication() {
-        assert_eq!(Sampler::new().draw(), 383329928);
-        assert_eq!(Sampler::new().sample(10, 5).unwrap(), [5, 3, 7, 0, 4]);
+        assert_eq!(Rng::new(42).draw(), 383329928);
+        assert_eq!(Rng::new(42).sample(10, 5).unwrap(), [5, 3, 7, 0, 4]);
         let mut points: Vec<_> = (0..400).map(|i| [i as f64; 12]).collect();
         let chosen = dictionary(points.clone()).unwrap();
         assert_eq!(chosen.len(), MAX_CENTERS);
         points.reverse();
         points.push(points[0]);
         assert_eq!(dictionary(points).unwrap(), chosen);
-        let mut tail = Sampler::new().sample(12_000, MAX_CENTERS).unwrap();
+        let mut tail = Rng::new(42).sample(12_000, MAX_CENTERS).unwrap();
         tail.sort_unstable();
         tail.dedup();
         assert_eq!(tail.len(), MAX_CENTERS);

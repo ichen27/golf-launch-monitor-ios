@@ -18,7 +18,7 @@ type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
 const SCHEMA: &str = "dimple-lead-fit-v1";
 const HEADS: [&str; 3] = ["tsi3", "stealth_plus", "pro241"];
 
-fn partial(r: &Value) -> Result<Launch> {
+pub(super) fn partial(r: &Value) -> Result<Launch> {
     let mut y = [f64::NAN; 5];
     for (k, v) in ["speed_mph", "elevation_deg", "direction_deg"]
         .into_iter()
@@ -73,6 +73,39 @@ fn subset(rows: &mut Vec<Value>, through: &str) -> Result<Plan> {
     Ok(plan)
 }
 
+/// Refit only the airborne and ground maps for a standalone trajectory.
+/// A missing total excludes a shot from ground fitting only. Select recording
+/// dates before reading labels, including when the cutoff falls between dates.
+pub fn fit_flight(rows: &[Value], through: &str) -> Result<Value> {
+    let end: Date = through.parse()?;
+    let mut plan = Plan::new();
+    let mut history = vec![];
+    for row in rows {
+        let day = row["date"].as_str().ok_or("missing recording date")?;
+        if day.parse::<Date>()? <= end {
+            plan.insert(day.to_owned(), 0);
+            history.push(json!({"date":day,"normalized":row["normalized"]}));
+        }
+    }
+    let samples = history
+        .iter()
+        .map(|r| Attempt::parse(r, &plan))
+        .collect::<std::result::Result<Vec<_>, _>>()?;
+    flight_models(&history, &samples, through)
+}
+
+fn flight_models(history: &[Value], rows: &[Attempt<'_>], through: &str) -> Result<Value> {
+    let law = response_study::fit_air(&rows.iter().collect::<Vec<_>>())?;
+    let air_days: Vec<_> = rows
+        .iter()
+        .filter(|r| r.air.is_some_and(|(launch, _)| air::valid_launch(launch)))
+        .map(|r| r.date)
+        .collect();
+    let turf = ground::fit(history, &law)?;
+    let airborne = json!({"variant":"rbf_ridge","state":law,"rows":air_days.len(),"dates":air_days.into_iter().collect::<BTreeSet<_>>()});
+    Ok(json!({"air":airborne,"ground":turf,"through":through}))
+}
+
 fn train(history: &[Value], plan: &Plan, through: &str, choices: &Value) -> Result<Value> {
     if choices.as_object().is_none_or(|m| m.len() != HEADS.len()) {
         return Err("expected three head choices".into());
@@ -92,22 +125,12 @@ fn train(history: &[Value], plan: &Plan, through: &str, choices: &Value) -> Resu
         let name = choices[key].as_str().ok_or("missing head choice")?;
         heads[key] = serde_json::to_value(response::fit(key, name, &x, &y)?)?;
     }
-    let law = response_study::fit_air(&all)?;
-    let air_days: Vec<_> = rows
-        .iter()
-        .filter(|r| r.air.is_some_and(|(launch, _)| air::valid_launch(launch)))
-        .map(|r| r.date)
-        .collect();
-    let turf = ground::fit(history, &law)?;
-    if turf["state"]["converged"] != true {
-        return Err("ground response failed to converge".into());
-    }
-    let airborne = json!({"variant":"rbf_ridge","state":law,"rows":air_days.len(),"dates":air_days.into_iter().collect::<BTreeSet<_>>()});
+    let flight = flight_models(history, &rows, through)?;
     Ok(
         json!({"schema":SCHEMA,"through":through,"generation_only":true,"coverage":response_study::coverage(&all),
         "supported_by_club":counts,"choices":choices,"heads":heads,
         "control":control(&rows,false)?,"partial":control(&rows,true)?,
-        "flight":{"air":airborne,"ground":turf,"through":through}}),
+        "flight":flight}),
     )
 }
 
