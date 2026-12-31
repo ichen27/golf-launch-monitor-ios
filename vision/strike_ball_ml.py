@@ -4,6 +4,9 @@ Inference uses only a 28 x 28 luma patch. The renderer supplies synthetic
 labels for training and evaluation. Nothing here opens a held-out test split.
 """
 
+if __name__ == "__main__":
+    raise SystemExit("Deprecated. Use coupled-7i-1. See docs/ENVIRONMENTS.md.")
+
 import argparse
 import json
 from pathlib import Path

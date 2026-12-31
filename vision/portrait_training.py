@@ -1,5 +1,8 @@
 """Train contact spin on extra engine shots with errors learned from portrait video."""
 
+if __name__ == "__main__":
+    raise SystemExit("Deprecated. Use coupled-7i-1. See docs/ENVIRONMENTS.md.")
+
 import argparse
 import json
 from pathlib import Path
@@ -118,6 +121,12 @@ def loss(estimate, reference):
 
 
 def fit(folder, events, destination):
+    from vision.scene_policy import deprecated
+
+    deprecated("portrait_training.fit")
+
+
+def _fit_archived(folder, events, destination):
     models, blend, flight = load(folder / "models", "portrait")
     x, y = examples(folder, "train")
     dev, reference = examples(folder, "dev")

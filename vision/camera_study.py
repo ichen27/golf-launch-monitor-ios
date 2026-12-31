@@ -1,5 +1,8 @@
 """Freeze camera refits on training and development runs, then compare a reserved replay."""
 
+if __name__ == "__main__":
+    raise SystemExit("Deprecated. Use coupled-7i-1. See docs/ENVIRONMENTS.md.")
+
 import argparse
 import hashlib
 import json
@@ -133,6 +136,12 @@ def choose(train, dev):
 
 
 def fit(train, dev, output):
+    from vision.scene_policy import deprecated
+
+    deprecated("camera_study.fit")
+
+
+def _fit_archived(train, dev, output):
     audit = inventory(dict(train=train, dev=dev))
     fit_rows = training_rows(train, train / "geometry", "train")
     select_rows = training_rows(dev, dev / "geometry", "dev")

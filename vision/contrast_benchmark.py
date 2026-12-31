@@ -1,4 +1,4 @@
-"""Run the contrast tracker on sanitized launch-v1 bursts."""
+"""Deprecated archive. Run the contrast tracker on sanitized launch-v1 bursts."""
 
 import argparse
 import hashlib

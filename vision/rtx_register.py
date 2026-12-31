@@ -4,6 +4,9 @@ All arms get the same known window relative to nominal contact. This measures
 strike versus practice or whiff classification, not continuous acquisition.
 """
 
+if __name__ == "__main__":
+    raise SystemExit("Deprecated. Use coupled-7i-1. See docs/ENVIRONMENTS.md.")
+
 import argparse
 import shutil
 from pathlib import Path
@@ -52,6 +55,12 @@ def targets(truth, ids):
 
 
 def fit(values, y):
+    from vision.scene_policy import deprecated
+
+    deprecated("rtx_register.fit")
+
+
+def _fit_archived(values, y):
     """Use the original L2 penalty of four with the actual per-attempt labels."""
     mean = values.mean(axis=0)
     scale = np.maximum(values.std(axis=0), 0.02)
@@ -93,6 +102,12 @@ def choose_threshold(y, probability):
 
 
 def train(root, baseline=None):
+    from vision.scene_policy import deprecated
+
+    deprecated("rtx_register.train")
+
+
+def _train_archived(root, baseline=None):
     from vision.rtx_data import indoor, labels
 
     dest = root / "register"
@@ -121,7 +136,7 @@ def train(root, baseline=None):
     for view in VIEWS:
         # One extra synthetic indoor swing shared across all three models.
         sample = vector(indoor(root, view)[0], indoor=True)
-        model = fit(np.vstack([train_x[view], sample]), np.r_[y, True])
+        model = _fit_archived(np.vstack([train_x[view], sample]), np.r_[y, True])
         p = probabilities(model, dev_x[view])
         threshold, grid = choose_threshold(dev_y, p)
         path = dest / (view + ".npz")

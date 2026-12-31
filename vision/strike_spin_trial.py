@@ -5,6 +5,9 @@ Simulator club identity, delivery and spin are supervision and scoring data only
 The shot estimator consumes only Swift measurements in the prediction object.
 """
 
+if __name__ == "__main__":
+    raise SystemExit("Deprecated. Use coupled-7i-1. See docs/ENVIRONMENTS.md.")
+
 import argparse
 import json
 from pathlib import Path

@@ -32,6 +32,8 @@ enum PracticeFixture {
           yards: distance, range: true, path: path))
       }
     }
+    if CommandLine.arguments.contains("-practiceEmpty") { return [] }
+    if CommandLine.arguments.contains("-practiceThreeShots") { return Array(samples.prefix(3)) }
     return samples
   }()
 }

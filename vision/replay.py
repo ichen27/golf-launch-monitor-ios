@@ -1,5 +1,8 @@
 """Render a side view and replay actual CNN detections from a set of benchmark clips."""
 
+if __name__ == "__main__":
+    raise SystemExit("Deprecated. Use coupled-7i-1. See docs/ENVIRONMENTS.md.")
+
 import argparse
 import subprocess
 from functools import lru_cache

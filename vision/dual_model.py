@@ -115,6 +115,12 @@ def spin_guess(models, label, features):
 
 
 def train(x, y, dev, reference):
+    from vision.scene_policy import deprecated
+
+    deprecated("dual_model.train")
+
+
+def _train_archived(x, y, dev, reference):
     """Stack on cross-fitted predictions. Never give spin a reference delivery."""
     if x.shape[1] != 99 or y.shape != (len(x), 14) or len(x) < 32:
         raise ValueError("Insufficient or malformed training data")

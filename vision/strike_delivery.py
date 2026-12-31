@@ -5,6 +5,9 @@ very small, making the angle unstable. Compare direct angle regression with
 regression of the two spin components, and score both on the same dev shots.
 """
 
+if __name__ == "__main__":
+    raise SystemExit("Deprecated. Use coupled-7i-1. See docs/ENVIRONMENTS.md.")
+
 import argparse
 import json
 from pathlib import Path
@@ -84,6 +87,12 @@ def arrays(rows, task):
 
 
 def train(x, target, widths, seed):
+    from vision.scene_policy import deprecated
+
+    deprecated("strike_delivery.train")
+
+
+def _train_archived(x, target, widths, seed):
     import torch
     from torch import nn
 

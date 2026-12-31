@@ -1,5 +1,7 @@
 # Does the visible club improve portrait predictions?
 
+> **Deprecated for model use.** The historical environments, model exports and commands below are archived. Use the [current model sources and build instructions](ENVIRONMENTS.md).
+
 Open **Sessions → Clips → Play swing → Motion** and tap the shaft and wrist readout. For a qualifying regulation swing with launch-inferred delivery, the sheet compares the original analysis with two experimental estimates. The shot, stored analysis and gameplay trajectory stay unchanged. Nothing runs during live capture.
 
 ## How an estimate qualifies

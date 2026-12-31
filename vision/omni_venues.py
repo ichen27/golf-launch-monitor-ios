@@ -1,5 +1,6 @@
 """Compose four RTX stages over one swing and three Dimple cameras.
 
+Deprecated gravity-only scaffold. Never use directly for model inputs.
 Run python -m vision.omni_venues SHARED STUDY/Scenes after exporting the
 indoor and fairway sets into that folder. The rig is pinned by shared_rig.
 """
@@ -170,4 +171,5 @@ if __name__ == "__main__":
     parser.add_argument("shared", type=Path)
     parser.add_argument("root", type=Path)
     args = parser.parse_args()
+    print("Deprecated gravity-only scaffold. Not approved for model use.")
     print(build(args.shared, args.root)["rig_id"])

@@ -91,7 +91,7 @@ class RegistrationTests(unittest.TestCase):
                 scale=np.ones(width),
                 weights=np.zeros(width + 1),
             )
-            reg.train(root, prior)
+            reg._train_archived(root, prior)
             self.assertEqual(accessed, ["train", "dev"])
             reg.predict(root)
             self.assertEqual(accessed, ["train", "dev"])

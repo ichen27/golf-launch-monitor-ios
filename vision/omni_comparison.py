@@ -1,5 +1,8 @@
 """Build a private visual comparison. No source pixels, identity or labels in plans."""
 
+if __name__ == "__main__":
+    raise SystemExit("Deprecated. Use coupled-7i-1. See docs/ENVIRONMENTS.md.")
+
 import argparse
 import csv
 import json

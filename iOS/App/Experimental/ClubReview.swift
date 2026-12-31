@@ -24,6 +24,19 @@ struct ClubReplay {
           return (line.top, line.bottom)
         })) ?? window.delivery
     }
+    #if os(iOS)
+      if let live = shot.analysis?.live3D {
+        guard let space = live.verifiedSpace(for: shot.id, at: .trail, mount: shot.capture.stereo),
+          let address = space.project(space.rest) else {
+          return Self(samples: [], reading: nil, failure: "No calibrated club origin.")
+        }
+        let impact = live.launch?.impactSeconds ?? live.event
+        guard let window = try? await ClubTrack.decode(shot.movie, ball: address, impact: impact) else {
+          return Self(samples: [], reading: nil, failure: "No supported club approach.")
+        }
+        return Self(samples: await expanded(window), reading: nil, failure: nil)
+      }
+    #endif
     guard let launch else {
       // A partial ball track can bound a visual search, but cannot establish
       // the time of contact for a delivery estimate.

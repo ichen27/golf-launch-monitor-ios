@@ -1,5 +1,8 @@
 """Train a small correction on RGB-derived tracks and audit it against geometry."""
 
+if __name__ == "__main__":
+    raise SystemExit("Deprecated. Use coupled-7i-1. See docs/ENVIRONMENTS.md.")
+
 import argparse
 import json
 from concurrent.futures import ProcessPoolExecutor
@@ -95,6 +98,12 @@ def require_coverage(rows, split):
 
 
 def train(rows):
+    from vision.scene_policy import deprecated
+
+    deprecated("launch_study.train")
+
+
+def _train_archived(rows):
     require_coverage(rows, "residual")
     inputs = []
     targets = []

@@ -1,5 +1,8 @@
 """Train a stationary-ball refiner specifically for the trail-arm portrait camera."""
 
+if __name__ == "__main__":
+    raise SystemExit("Deprecated. Use coupled-7i-1. See docs/ENVIRONMENTS.md.")
+
 import argparse
 import hashlib
 import json
@@ -121,6 +124,12 @@ def valid(prediction):
 
 
 def train(pilot, root, output, count=5000, epochs=10, device="cpu"):
+    from vision.scene_policy import deprecated
+
+    deprecated("portrait_detector.train")
+
+
+def _train_archived(pilot, root, output, count=5000, epochs=10, device="cpu"):
     import cv2
     import torch
 

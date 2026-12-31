@@ -30,35 +30,37 @@ struct PracticeDashboard: View {
       let available = geometry.size.height - geometry.safeAreaInsets.bottom
       let compact = available < 705
       let gap: CGFloat = compact ? 7 : 11
-      ScrollView {
-        VStack(alignment: .leading, spacing: 0) {
-          header.padding(.bottom, compact ? 2 : 7)
-          if tab == .play {
-            greeting.padding(.bottom, gap)
-            Divider()
-            week(stats).padding(.vertical, gap)
-            Divider()
-            if let club {
-              highlights(club, stats: stats).padding(.vertical, gap)
-            } else {
-              welcome.padding(.vertical, gap + 6)
-            }
-            Divider()
-            if let resume {
-              continuation(resume).padding(.vertical, compact ? 6 : 10)
+      ScrollViewReader { scroll in
+        ScrollView {
+          VStack(alignment: .leading, spacing: 0) {
+            header.padding(.bottom, compact ? 2 : 7).id("dashboardTop")
+            if tab == .play {
+              greeting.padding(.bottom, gap)
               Divider()
+              week(stats).padding(.vertical, gap)
+              Divider()
+              if let club {
+                highlights(club, stats: stats).padding(.vertical, gap)
+              } else {
+                welcome.padding(.vertical, gap + 6)
+              }
+              Divider()
+              if let resume {
+                continuation(resume).padding(.vertical, compact ? 6 : 10)
+                Divider()
+              }
+              Text("NEW SESSION").font(.caption.weight(.medium)).tracking(2)
+                .foregroundStyle(quiet).padding(.top, gap + 4).padding(.bottom, gap)
+              let reserved: CGFloat = (compact ? 409 : 455) + (resume == nil ? 0 : 65)
+              modes(height: min(138, max(85, (available - reserved) / 2)))
+            } else {
+              progress(stats, club: club, scroll: scroll)
             }
-            Text("NEW SESSION").font(.caption.weight(.medium)).tracking(2)
-              .foregroundStyle(quiet).padding(.top, gap + 4).padding(.bottom, gap)
-            let reserved: CGFloat = (compact ? 409 : 455) + (resume == nil ? 0 : 65)
-            modes(height: min(138, max(85, (available - reserved) / 2)))
-          } else {
-            progress(stats, club: club)
-          }
-        }.frame(maxWidth: 560, alignment: .leading)
-          .padding(.horizontal, geometry.size.width < 375 ? 17 : 24)
-          .padding(.top, 3).padding(.bottom, 8).frame(maxWidth: .infinity)
-      }.scrollBounceBehavior(.basedOnSize)
+          }.frame(maxWidth: 560, alignment: .leading)
+            .padding(.horizontal, geometry.size.width < 375 ? 17 : 24)
+            .padding(.top, 3).padding(.bottom, 8).frame(maxWidth: .infinity)
+        }.scrollBounceBehavior(.basedOnSize).id(tab)
+      }
     }.foregroundStyle(.white).background(Color.black.ignoresSafeArea())
       .onAppear {
         now = Date()
@@ -87,6 +89,13 @@ struct PracticeDashboard: View {
     HStack(spacing: 8) {
       Lockup(height: 19)
       Spacer()
+      if tab == .progress, let handicap = golfer?.handicap, !handicap.isEmpty {
+        Button(action: profile) {
+          Text("\(handicap) HCP").font(.footnote).foregroundStyle(quiet)
+            .lineLimit(1).minimumScaleFactor(0.65).frame(minHeight: 44)
+        }.accessibilityLabel("Self-reported handicap \(handicap)")
+          .accessibilityIdentifier("progressHandicap")
+      }
       #if !targetEnvironment(macCatalyst)
         Button(action: more) {
           Image(systemName: "ellipsis").frame(width: 44, height: 44).contentShape(Rectangle())
@@ -237,14 +246,7 @@ struct PracticeDashboard: View {
     }.buttonStyle(.plain).accessibilityIdentifier(id)
   }
 
-  private func metric(_ value: String, _ title: String) -> some View {
-    VStack(alignment: .leading, spacing: 4) {
-      Text(value).font(.title.bold()).monospacedDigit().lineLimit(1).minimumScaleFactor(0.65)
-      Text(title).font(.footnote).foregroundStyle(quiet)
-    }.frame(maxWidth: .infinity, alignment: .leading)
-  }
-
-  @ViewBuilder private func progress(_ stats: PracticeProgress, club: ClubCarry?) -> some View {
+  @ViewBuilder private func progress(_ stats: PracticeProgress, club: ClubCarry?, scroll: ScrollViewProxy) -> some View {
     row {
       Text("Progress").font(.largeTitle.bold()).tracking(-1).frame(maxWidth: .infinity, alignment: .leading)
       Menu {
@@ -257,80 +259,97 @@ struct PracticeDashboard: View {
       }.accessibilityIdentifier("dateWindow")
     }.padding(.bottom, 12)
     Divider()
-    row {
-      metric("\(stats.played.count)", "Days played")
-      metric("\(stats.streak) wk", "Streak")
-      metric(golfer.flatMap { $0.handicap.isEmpty ? nil : $0.handicap } ?? "–", "Handicap")
-    }.padding(.vertical, 20)
-    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 7), spacing: 10) {
-      ForEach(stats.week.indices, id: \.self) { i in
-        Text(stats.week[i].formatted(.dateTime.weekday(.narrow))).font(.caption).foregroundStyle(quiet)
-      }
-      ForEach(stats.days, id: \.self) { day in
-        Capsule().fill(stats.played.contains(day) ? orange : Color(white: 0.19))
-          .frame(height: 10).opacity(day > now ? 0.35 : 1)
-          .accessibilityLabel(day.formatted(date: .abbreviated, time: .omitted)
-            + (stats.played.contains(day) ? ", played" : ""))
-      }
-    }.padding(.bottom, 22)
-    Divider()
-    Text("Average carry").font(.title2.bold()).padding(.top, 20).padding(.bottom, 8)
-    if stats.clubs.isEmpty {
-      welcome.padding(.vertical, 15)
+    if let club {
+      ProgressSummary(club: club, clubs: stats.clubs) { selection = $0 }
     } else {
-      ForEach(stats.clubs) { item in
-        Button { selection = item.id } label: {
-          HStack(spacing: 12) {
-            Text(item.id.label).frame(width: 94, alignment: .leading)
-            GeometryReader { geo in
-              Capsule().fill(item.id == club?.id ? orange : linen)
-                .frame(width: geo.size.width * item.average / (stats.clubs.first?.average ?? 1))
-            }.frame(height: 6)
-            Text("\(Int(item.average.rounded())) yd").monospacedDigit().frame(minWidth: 58, alignment: .trailing)
-          }.font(.subheadline.weight(.medium)).frame(minHeight: 44).contentShape(Rectangle())
-        }.buttonStyle(.plain).accessibilityAddTraits(item.id == club?.id ? .isSelected : [])
-      }
-      if let club {
-        Text("\(club.id.label) · \(club.shots.count) qualifying shots").font(.footnote).foregroundStyle(quiet)
-      }
+      emptyProgress
     }
-    Divider().padding(.vertical, 18)
     if let challenge {
-      let score = challenge.score(shots)
-      challengeHeading(challenge.club)
-      Text(challenge.goal).foregroundStyle(quiet)
-      Text("\(score.hits) on target · \(score.attempts) of 10 taken").font(.headline).padding(.top, 8)
+      activeChallenge(challenge).padding(.top, 16)
+    } else if let club {
+      challengeOffer(club).padding(.top, 16)
+    }
+    if let club {
+      ProgressDistances(clubs: stats.clubs, selected: club.id) { chosen in
+        selection = chosen
+        withAnimation { scroll.scrollTo("dashboardTop", anchor: .top) }
+      }.padding(.top, 21)
+    }
+    ProgressPractice(stats: stats, now: now).padding(.top, 12)
+  }
+
+  private var emptyProgress: some View {
+    VStack(spacing: 12) {
+      ChallengeGreen().frame(width: 280, height: 190).offset(x: -36)
+      if shots.isEmpty {
+        Text("Find your carry").font(.title.bold())
+        Text("Start with a few swings in Range. Your first estimated carry will appear here.")
+          .foregroundStyle(quiet).multilineTextAlignment(.center)
+      } else {
+        Text("No qualifying shots in the last \(weeks) weeks").font(.title2.bold()).multilineTextAlignment(.center)
+        if weeks < 12 { Button("Show the last 12 weeks") { weeks = 12 }.frame(minHeight: 44) }
+      }
+      Button { open(.range) } label: {
+        Label("Open Range", systemImage: "arrow.up.right")
+      }.buttonStyle(GoButton()).padding(.top, 8).accessibilityIdentifier("firstPractice")
+      Text("Only qualifying shots count. Foam carries are projections and stay separate.")
+        .font(.footnote).foregroundStyle(quiet).multilineTextAlignment(.center)
+    }.padding(.bottom, 16)
+  }
+
+  @ViewBuilder private func challengeOffer(_ club: ClubCarry) -> some View {
+    let count = club.shots.count
+    if count < 5 {
+      VStack(alignment: .leading, spacing: 8) {
+        Text(count == 4 ? "1 more swing" : "\(5 - count) more swings").font(.title3.bold())
+        Text("Record five qualifying \(club.id.label) shots to unlock your carry challenge.")
+          .font(.subheadline).foregroundStyle(quiet)
+        HStack(spacing: 6) {
+          ForEach(0..<5, id: \.self) { index in
+            Capsule().fill(index < count ? accent : raised).frame(height: 5)
+          }
+        }.padding(.top, 6).accessibilityHidden(true)
+      }.padding(18).surface(radius: 19)
+    } else {
+      let target = Int(club.average.rounded())
+      let showFlag = type <= .large
+      Button { confirm = true } label: {
+        VStack(alignment: .leading, spacing: 5) {
+          Text("\(club.id.label) challenge").font(.title3.bold()).tracking(-0.5)
+          Text("8 of 10 carries at \(target - 5)–\(target + 5) yd")
+            .font(.subheadline).foregroundStyle(quiet)
+          HStack(spacing: 6) {
+            Text("Start challenge")
+            Image(systemName: "arrow.up.right")
+          }.font(.subheadline.bold()).foregroundStyle(accent).padding(.top, 7)
+        }.multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+          .frame(maxWidth: .infinity, alignment: .leading)
+          .padding(.vertical, 16).padding(.horizontal, 18).padding(.trailing, showFlag ? 80 : 0)
+          .background(alignment: .trailing) {
+            if showFlag { ChallengeGreen().frame(width: 138, height: 115) }
+          }
+          .background(LinearGradient(colors: [Color(white: 0.11), panel], startPoint: .leading, endPoint: .trailing))
+          .surface(radius: 19).contentShape(Rectangle())
+      }.buttonStyle(.plain).accessibilityIdentifier("startChallenge")
+    }
+  }
+
+  private func activeChallenge(_ goal: CarryChallenge) -> some View {
+    let score = goal.score(shots)
+    return VStack(alignment: .leading, spacing: 8) {
+      Label("\(goal.club.label) challenge", systemImage: "target").font(.title3.bold())
+      Text(goal.goal).font(.subheadline).foregroundStyle(quiet)
+      Text("\(score.hits) on target · \(score.attempts) of 10 taken").font(.headline)
       if score.attempts < 10 {
-        Button("Continue in Range") { open(.range) }.frame(minHeight: 44)
+        Button("Continue in Range") { open(.range) }.buttonStyle(GoButton())
       } else {
         Text(score.hits >= 8 ? "Goal reached" : "Challenge complete").foregroundStyle(orange)
       }
       Button(score.attempts < 10 ? "End challenge" : "Done") {
-        self.challenge = nil
+        challenge = nil
         UserDefaults.standard.removeObject(forKey: key)
       }.foregroundStyle(quiet).frame(minHeight: 44)
-    } else if let club {
-      challengeHeading(club.id)
-      if club.shots.count >= 5 {
-        Text(CarryChallenge(club: club.id, target: Int(club.average.rounded()), started: now).goal)
-          .foregroundStyle(quiet)
-        Button { confirm = true } label: {
-          HStack { Text("Start challenge"); Image(systemName: "arrow.up.right") }
-            .font(.headline).frame(minHeight: 48)
-        }.buttonStyle(.plain).accessibilityIdentifier("startChallenge")
-      } else {
-        Text("Record five valid shots with this club to set your target.").foregroundStyle(quiet)
-      }
-    }
-    Text("Activity counts days with qualifying shots. Streaks count consecutive weeks played. Carry is estimated. Foam distances are projections. Handicap is self-reported.")
-      .font(.caption).foregroundStyle(quiet).padding(.top, 16)
-  }
-
-  private func challengeHeading(_ club: PracticeShot.Club) -> some View {
-    HStack {
-      Image(systemName: "target").foregroundStyle(orange)
-      Text("\(club.label) challenge")
-    }.font(.title2.bold()).padding(.bottom, 8)
+    }.frame(maxWidth: .infinity, alignment: .leading).padding(18).surface(radius: 19)
   }
 }
 

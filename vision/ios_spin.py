@@ -1,4 +1,4 @@
-"""Compatibility imports for vision.models.active.ios_spin."""
+"""Export a real-only launch prior. The v1 optical ranker is deprecated."""
 
 from vision.models.active.ios_spin import export, main
 

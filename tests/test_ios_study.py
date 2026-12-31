@@ -10,7 +10,7 @@ from pathlib import Path
 
 from vision.ios_dual import checkpoints
 
-STAGE = Path(__file__).resolve().parents[1] / "iOS/Tools/stage-models.sh"
+STAGE = Path(__file__).resolve().parents[1] / "tests/archived-stage-fixtures.sh"
 
 
 class StudyKitTests(unittest.TestCase):

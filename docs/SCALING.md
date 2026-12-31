@@ -1,5 +1,7 @@
 # Does a bigger model improve launch accuracy?
 
+> **Deprecated for model use.** The historical environments, model exports and commands below are archived. Use the [current model sources and build instructions](ENVIRONMENTS.md).
+
 See [training coverage](TRAINING-COVERAGE.md) for current split requirements. Published results and archives use their original generators.
 
 **The 37M hybrid returned the most accurate launches on fresh synthetic shots.** Model D passed 102 of 180 regulation strikes (56.7%). BallNet alone passed 88 (48.9%). The largest transformer passed 95. The hybrid improved 16 of the baseline failures and lost two passes. Its paired 95% bootstrap interval for the improvement was 3.3 to 12.2 percentage points. These results measure one short training run per design on one simulator.

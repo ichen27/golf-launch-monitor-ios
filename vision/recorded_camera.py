@@ -45,6 +45,7 @@ def _point(p):
 
 def _pose(view, record):
     """Resolve the saved setup in metres. X downrange, Y right, Z up."""
+    line = setup = None
     if view == "behind":
         if record["mount"] != "portrait" or record.get("mountChanged"):
             raise ValueError("Need a fixed portrait mount")
@@ -69,12 +70,18 @@ def _pose(view, record):
         ball = _point(setup["ball"])
     else:
         raise ValueError("Expected behind or trail")
+    if record.get("foam") is not None:
+        raise ValueError("Invalid regulation camera geometry")
+    return _resolve_pose(view, up, focal, height, tee, configured, ball, line, setup)
+
+
+def _resolve_pose(view, up, focal, height, tee, configured, ball, line, setup=None):
+    """Use ordered mat marks or a standard Trail calibration in the raw raster."""
     if (
         not np.isfinite([focal, height, tee]).all()
         or focal <= 0
         or not 0 <= tee <= 0.102
-        or not tee + BALL_RADIUS < height <= 2
-        or record.get("foam") is not None
+        or not tee + BALL_RADIUS < height <= (2.5 if view == "lead" else 2)
     ):
         raise ValueError("Invalid regulation camera geometry")
     n = np.asarray(up, dtype=float)
@@ -90,10 +97,12 @@ def _pose(view, record):
         return ray * ((elevation - height) / (ray @ n)) - n * elevation
 
     origin = floor(ball, tee + BALL_RADIUS)
-    if view == "behind":
+    if setup is None:
         if line:
             direction = floor(_point(line["farRaw"])) - floor(_point(line["nearRaw"]))
             heading = "marked_floor_line"
+        elif view != "behind":
+            raise ValueError("A continuous side view needs ordered floor marks")
         else:
             direction = np.array([0, 0, 1]) - n[2] * n
             heading = "assumed_optical_heading"
@@ -106,7 +115,8 @@ def _pose(view, record):
         if setup.get("screenEdge"):
             direction = np.cross(direction, n)
             heading = "saved_screen_edge"
-    if np.linalg.norm(direction) < 1e-6 or direction @ origin <= 0:
+    # Lead can sit ahead of the ball, with downrange crossing the sensor.
+    if np.linalg.norm(direction) < 1e-6 or (view != "lead" and direction @ origin <= 0):
         raise ValueError("Invalid target heading")
     forward = direction / np.linalg.norm(direction)
     matrix = np.column_stack([forward, np.cross(n, forward), n])
@@ -143,6 +153,18 @@ def _pose(view, record):
 
 def measure(view, record, probe, expected_times=None):
     """Check decoded metadata against Dimple. Keep the integer packet clock."""
+    if view not in ("behind", "trail"):
+        raise ValueError("Use the Lead burst for impact geometry")
+    timing = video_clock(view, record, probe, expected_times)
+    pose = _pose(view, record)
+    readout = pose["configured_readout_s"]
+    if readout is not None and not abs(readout) <= 1 / timing["fps"]:
+        raise ValueError("Invalid configured sensor readout")
+    return dict(**timing, **pose)
+
+
+def video_clock(view, record, probe, expected_times=None):
+    """Check the encoded packet clock independently of camera pose."""
     if len(probe["streams"]) != 1:
         raise ValueError("Expected exactly one silent video stream")
     s = probe["streams"][0]
@@ -152,7 +174,7 @@ def measure(view, record, probe, expected_times=None):
     )
     fps = c["fps"]
     if (
-        view not in ("behind", "trail")
+        view not in ("behind", "trail", "lead")
         or s["codec_type"] != "video"
         or s["codec_name"] != "h264"
         or s["has_b_frames"] != 0
@@ -166,10 +188,6 @@ def measure(view, record, probe, expected_times=None):
         or not 0 < c["iso"] < math.inf
     ):
         raise ValueError("MOV or setup does not match Dimple capture")
-    pose = _pose(view, record)
-    readout = pose["configured_readout_s"]
-    if readout is not None and not abs(readout) <= 1 / fps:
-        raise ValueError("Invalid configured sensor readout")
     base = Fraction(s["time_base"])
     if base.numerator != 1:
         raise ValueError("Expected ticks per second")
@@ -197,7 +215,6 @@ def measure(view, record, probe, expected_times=None):
         raise ValueError("Missing initial keyframe or bitrate")
     return dict(
         view=view,
-        **pose,
         **{key: s.get(key) for key in FORMAT},
         rotation_deg=rotation,
         fps=fps,
@@ -216,6 +233,11 @@ def measure(view, record, probe, expected_times=None):
 
 def extract(view, movie, record, expected_times=None):
     """Read packet headers only. Camera values describe the saved snapshot."""
+    return measure(view, record, probe_movie(movie), expected_times)
+
+
+def probe_movie(movie):
+    """Read packet headers only, leaving image data on the original device."""
     fields = ",".join((*FORMAT, "codec_type", "time_base", "bit_rate", "nb_frames"))
     entries = f"stream={fields}:stream_side_data=rotation:packet=pts,flags"
     data = subprocess.check_output(
@@ -230,7 +252,7 @@ def extract(view, movie, record, expected_times=None):
             str(Path(movie).resolve()),
         ]
     )
-    return measure(view, record, json.loads(data), expected_times)
+    return json.loads(data)
 
 
 def summarize(clips):

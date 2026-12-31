@@ -1,5 +1,7 @@
 # Phone acquisition for sharp renders
 
+> **Deprecated for model use.** The historical environments, model exports and commands below are archived. Use the [current model sources and build instructions](ENVIRONMENTS.md).
+
 [vision/omni_phone.py](../vision/omni_phone.py) combines separately rendered poses into one RGB frame. It approximates a phone camera. The optical response, scan timing and noise still need independent measurements. This module does no fitting or training.
 
 ## Quickstart

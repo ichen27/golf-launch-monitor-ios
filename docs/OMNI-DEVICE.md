@@ -1,5 +1,7 @@
 # Match a private iPhone recording to a virtual camera
 
+> **Deprecated for model use.** The historical environments, model exports and commands below are archived. Use the [current model sources and build instructions](ENVIRONMENTS.md).
+
 [vision/omni_device.py](../vision/omni_device.py) reconstructs a rear-camera setup and locates the impact window of a verified development 7-iron strike. Use it for private side-by-side inspection. The shot report contains timing and scene landmarks, so keep it out of blind inference and public artifacts.
 
 ## Input and usage

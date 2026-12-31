@@ -7,6 +7,9 @@ In particular, spin is inferred from appearance and motion, not resolved
 from markings. Landing labels come from the simulated flight model.
 """
 
+if __name__ == "__main__":
+    raise SystemExit("Deprecated. Use coupled-7i-1. See docs/ENVIRONMENTS.md.")
+
 import argparse
 from collections import Counter, defaultdict
 from pathlib import Path
@@ -253,6 +256,12 @@ def residuals(model, x):
 
 
 def fit(x, y):
+    from vision.scene_policy import deprecated
+
+    deprecated("rtx_metrics.fit")
+
+
+def _fit_archived(x, y):
     """Pack fitted trees into plain numeric arrays without executable pickles."""
     from sklearn.ensemble import ExtraTreesRegressor
 
@@ -294,6 +303,12 @@ def fit(x, y):
 
 
 def train(root):
+    from vision.scene_policy import deprecated
+
+    deprecated("rtx_metrics.train")
+
+
+def _train_archived(root):
     from vision.rtx_data import labels
 
     dest = root / "metrics"

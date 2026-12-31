@@ -10,6 +10,9 @@ Use both alongside the matching existing portrait detector assets.
 No renderer, field data, Swift toolchain or Node runtime is required to train.
 """
 
+if __name__ == "__main__":
+    raise SystemExit("Deprecated. Use coupled-7i-1. See docs/ENVIRONMENTS.md.")
+
 import argparse
 import hashlib
 from pathlib import Path
@@ -152,6 +155,12 @@ def fit_zone_delivery(sim):
 
 
 def fit(folder, events, destination):
+    from vision.scene_policy import deprecated
+
+    deprecated("portrait_boost.fit")
+
+
+def _fit_archived(folder, events, destination):
     """Use only training strikes. Keep the existing detector and flight settings."""
     source = folder / "models"
     models, _, flight = load(source, "portrait")

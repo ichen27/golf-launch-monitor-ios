@@ -1,12 +1,8 @@
 import Foundation
 
 extension RTXPack {
-  static let impact: SharedImpact.Model? = {
-    guard let dir = installed,
-      let data = try? Data(contentsOf: dir.appendingPathComponent("SharedImpact.json"))
-    else { return nil }
-    return SharedImpact.Model.load(data)
-  }()
+  // Archived RTX readings can still decode without loading a legacy predictor.
+  static let impact: SharedImpact.Model? = nil
 }
 
 extension RTXReading {
@@ -40,6 +36,9 @@ extension Shot {
   /// The original camera readings remain available for comparison. Commit
   /// projection, model identity and selected metrics together, before scoring.
   mutating func applyRTX(_ evidence: RTXReading?, model: SharedImpact.Model? = RTXPack.impact) {
+    #if os(iOS)
+      guard analysis?.live3D == nil else { return }
+    #endif
     guard var evidence, let model, rtx == nil, evidence.method == nil,
       let view = SharedImpact.View(rawValue: evidence.view), view != .close,
       !capture.demo, !capture.slowShutter, calibration.foam == nil,

@@ -3,24 +3,10 @@ import Accelerate
 import Foundation
 
 enum RTXPack {
-  private struct Manifest: Decodable {
-    let version: Int
-    let files: [String: String]
-  }
-  // The build validates each digest before code signing the immutable resources.
-  static let installed: URL? = {
-    guard let url = Bundle.main.resourceURL?.appendingPathComponent("RTX"),
-      let data = try? Data(contentsOf: url.appendingPathComponent("manifest.json")),
-      let manifest = try? JSONDecoder().decode(Manifest.self, from: data),
-      manifest.version == 1, manifest.files.count == 32,
-      manifest.files.keys.allSatisfy({ FileManager.default.fileExists(atPath:
-        url.appendingPathComponent($0).path) })
-    else { return nil }
-    return url
-  }()
-  static var directory: URL? {
-    UserDefaults.standard.bool(forKey: "DimpleRTXDisabled") ? nil : installed
-  }
+  // Deprecated. The cropped three-camera pack cannot supply observations
+  // or a fallback for any position, even if an old file survives on disk.
+  static let directory: URL? = nil
+  static let temporalDirectory: URL? = nil
 }
 
 enum RTXCrop {

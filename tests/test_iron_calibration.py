@@ -10,7 +10,7 @@ from pathlib import Path
 from iOS.Tools.shared_schema import fingerprint, validate_iron
 from vision.iron_calibration import export
 
-STAGE = Path(__file__).resolve().parents[1] / "iOS/Tools/stage-models.sh"
+STAGE = Path(__file__).resolve().parents[1] / "tests/archived-stage-fixtures.sh"
 
 
 class IronCalibrationTests(unittest.TestCase):

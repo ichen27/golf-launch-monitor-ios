@@ -1,5 +1,7 @@
 # Real camera benchmark for continuous detection
 
+> **Deprecated for model use.** The historical environments, model exports and commands below are archived. Use the [current model sources and build instructions](ENVIRONMENTS.md).
+
 Keep historical replay and the prospective field test separate. The replay checks the temporal detector when given a previously saved ball position. Only a new, independently counted recording session can measure continuous capture from a cold start with automatic placement.
 
 ## Historical replay

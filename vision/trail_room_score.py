@@ -1,4 +1,4 @@
-"""Join sealed detections to independently stored Trail references."""
+"""Deprecated archive. Join sealed detections to independently stored Trail references."""
 
 import argparse
 from collections import Counter, defaultdict

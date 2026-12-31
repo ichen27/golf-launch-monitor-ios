@@ -1,4 +1,4 @@
-"""Attribute first-landing errors on a frozen portrait replay, without fitting.
+"""Deprecated archive. Attribute first-landing errors on a frozen portrait replay, without fitting.
 
 Replay every combination of measured and reference launch, spin rate and spin
 axis through the same still-air Physics Lab engine. Reference substitutions

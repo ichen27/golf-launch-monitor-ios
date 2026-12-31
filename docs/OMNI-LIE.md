@@ -1,5 +1,7 @@
 # Club clearance and alternative tee lies
 
+> **Deprecated for model use.** The historical environments, model exports and commands below are archived. Use the [current model sources and build instructions](ENVIRONMENTS.md).
+
 **166 of 252 synthetic attempts pass the ground check on their original lies.** The earlier equipment passed 125. For the other 86 attempts, the scene builder can render separate shots off a tee in a recessed mat strip. These variants all pass this geometry check. They change the setup and must stay separate in comparisons that require the original lie.
 
 The check uses the [published schedule](../examples/omniverse/scenes/schedule.jsonl), the [fitted equipment](SCENE-FIDELITY.md) and the grouped [measured motion profile](OMNI-MOTION.md) for seven irons. It does not establish real contact accuracy, a correct launch model or eligibility for training.

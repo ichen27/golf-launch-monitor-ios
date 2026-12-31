@@ -1,5 +1,8 @@
 """Compare delivery heads on identical pre-impact tracks."""
 
+if __name__ == "__main__":
+    raise SystemExit("Deprecated. Use coupled-7i-1. See docs/ENVIRONMENTS.md.")
+
 import argparse
 import json
 from pathlib import Path
@@ -65,6 +68,12 @@ def data(n, seed):
 
 
 def fit(net, x, y, epochs, delivery=False):
+    from vision.scene_policy import deprecated
+
+    deprecated("club_study.fit")
+
+
+def _fit_archived(net, x, y, epochs, delivery=False):
     require_count(len(x))
     opt = torch.optim.AdamW(net.parameters(), lr=0.003)
     for epoch in range(epochs):
@@ -121,6 +130,12 @@ def constant_direction_score(d):
 
 
 def train_club(out):
+    from vision.scene_policy import deprecated
+
+    deprecated("club_study.train_club")
+
+
+def _train_club_archived(out):
     train = data(*PAIRS["delivery-train"][:2])
     models = {}
     for kind in ("tcn", "transformer"):

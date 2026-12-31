@@ -26,7 +26,7 @@ unset STRIKE_NETWORK_DIR TRAIL_FIT STRIKE_FIT
 smoke=$PWD/iOS/Tools/check-horizontal.py
 (
   cd "$work"
-  swift test -c release
+  swift test -c release --jobs 2
   bin=$(swift build -c release --show-bin-path)
   python3 -E "$smoke" "$bin/SwingScope"
 )

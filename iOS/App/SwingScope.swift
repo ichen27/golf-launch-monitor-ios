@@ -32,7 +32,10 @@ import SwiftUI
 
 @main struct SwingScope: App {
   @UIApplicationDelegateAdaptor(DimpleOrientation.self) private var orientation
-  init() { Brand.prepare() }
+  init() {
+    Brand.prepare()
+    _ = SwingArchive.shared
+  }
   var body: some Scene {
     WindowGroup {
       #if targetEnvironment(simulator)
@@ -111,6 +114,13 @@ struct SideLensHeight: Equatable {
     self.feet = feet
   }
 
+  /// A measured mount is transient. Keep the full measurement for geometry.
+  init?(stereoMeters: Double, position: PhonePosition) {
+    let bounds = position == .lead ? 0.4998...2.5 : 0.10...1.6003
+    guard position != .behind, bounds.contains(stereoMeters) else { return nil }
+    feet = stereoMeters / PortraitLensHeight.metersPerFoot
+  }
+
   init?(_ input: String, position: PhonePosition) {
     let text = input.trimmingCharacters(in: .whitespacesAndNewlines)
       .replacingOccurrences(of: ",", with: ".")
@@ -119,13 +129,19 @@ struct SideLensHeight: Equatable {
     self.init(feet: feet, position: position)
   }
 
-  static func load(_ position: PhonePosition, defaults: UserDefaults = .standard) -> Self? {
-    Self(feet: defaults.double(forKey: "Dimple.\(position.rawValue)LensFeet"), position: position)
+  private static func key(_ position: PhonePosition, ultraWide: Bool) -> String {
+    let lens = position == .lead && ultraWide ? "UltraWide" : ""
+    return "Dimple.\(position.rawValue)\(lens)LensFeet"
   }
 
-  func save(_ position: PhonePosition, defaults: UserDefaults = .standard) {
+  static func load(_ position: PhonePosition, defaults: UserDefaults = .standard,
+    ultraWide: Bool = false) -> Self? {
+    Self(feet: defaults.double(forKey: key(position, ultraWide: ultraWide)), position: position)
+  }
+
+  func save(_ position: PhonePosition, defaults: UserDefaults = .standard, ultraWide: Bool = false) {
     guard Self(feet: feet, position: position) != nil else { return }
-    defaults.set(feet, forKey: "Dimple.\(position.rawValue)LensFeet")
+    defaults.set(feet, forKey: Self.key(position, ultraWide: ultraWide))
   }
 }
 
@@ -261,8 +277,11 @@ struct RecorderView: View {
         }.buttonStyle(ToolButton()).lineLimit(1).minimumScaleFactor(0.72)
         HStack(alignment: .center, spacing: 12) {
           AlignmentView(step: startGame == nil ? nil : step, aimStage: $aimStage, state: state)
+            .allowsHitTesting(state.ballSetupActive || !state.trailStereoBlocking)
           Group {
-            if let startGame {
+            if !state.demo && state.trailStereoBlocking {
+              stereoSetup
+            } else if let startGame {
               if state.demo { exampleSetup(startGame) } else { trailSetup(startGame) }
             } else {
               controls
@@ -283,9 +302,22 @@ struct RecorderView: View {
     }
     .handsFree(
       assist, active: !state.demo && !library && !height && !ballSheet && !help
-        && !enteringHeight && !leaveMenu,
+        && !enteringHeight && !leaveMenu && !state.showingTrailScan,
       canSelect: state.phase == .setup && state.selected == nil, club: state.reference.club
     ) { state.selectDetectedClub($0) }
+    // Keep the recorder and course mounted while AR owns the camera.
+    // A full-screen cover would trigger the game's camera teardown.
+    .allowsHitTesting(!state.showingTrailScan)
+    .accessibilityHidden(state.showingTrailScan)
+    .overlay {
+      if state.showingTrailScan {
+        MatScanView(position: .trail, closeTrail: false, onFinish: { scan in
+          state.finishTrailScan(scan)
+        }, onSkip: { state.finishTrailScan(nil) })
+          .onAppear { DimpleOrientation.apply(nil) }
+          .onDisappear { DimpleOrientation.apply(state.round?.camera) }
+      }
+    }
     .onChange(of: state.newRecordingID) { _, id in
       if startGame == nil, courseReturn == nil, !state.demo, let shot = state.selected, id == shot.id {
         assist.shot(shot)
@@ -303,17 +335,9 @@ struct RecorderView: View {
       // Ground marks stay fixed as the box moves to a different hitting spot.
       if !state.demo && stage == .aligned { step = .zone }
     }
-    .onChange(of: state.calibration.height) { _, _ in
-      guard height && !state.demo else { return }
-      // The optional ball-outline tool and legacy centimetre slider change the same setting.
-      let feet = state.calibration.height / PortraitLensHeight.metersPerFoot
-      if let entry = SideLensHeight(String(format: "%.3f", max(0.33, feet)), position: .trail) {
-        trailHeight = entry
-        entry.save(.trail)
-      }
-    }
     .onDisappear { if startGame == nil { state.leave() } }
     .onChange(of: scene) { _, value in
+      guard !state.showingTrailScan else { return }
       if value == .active {
         state.enter()
       } else if value == .background {
@@ -341,12 +365,14 @@ struct RecorderView: View {
       NavigationStack { SessionDetail(state: state, round: state.round) }
     }
     .sheet(isPresented: $ballSheet) { BallSettings(state: state) }
-    .sheet(isPresented: $height) { Heights(state: state) }
+    .sheet(isPresented: $height, onDismiss: {
+      trailHeight = SideLensHeight.load(.trail)
+    }) { Heights(state: state) }
     .sheet(isPresented: $help) { Help() }
     .sideHeightEntry(.trail, presented: $enteringHeight, input: $lensFeet) { entry in
       trailHeight = entry
       entry.save(.trail)
-      state.calibration.height = Double(entry.centimeters) / 100
+      state.useTrailManualHeight(Double(entry.centimeters) / 100)
     }
     .alert(
       Brand.name,
@@ -374,7 +400,6 @@ struct RecorderView: View {
     if state.demo {
       aimStage = state.calibration.matStart == nil ? .example : .aligned
     } else {
-      if let trailHeight { state.calibration.height = Double(trailHeight.centimeters) / 100 }
       state.calibration.screenEdge = false
       clearAim()
     }
@@ -385,7 +410,81 @@ struct RecorderView: View {
     state.beginTrailAim(nil)
   }
 
+  private var displayedTrailHeight: SideLensHeight? {
+    if let meters = state.trailStereo?.heightMeters {
+      return SideLensHeight(stereoMeters: meters, position: .trail)
+    }
+    return trailHeight
+  }
+
+  private var trailARButton: some View {
+    Button {
+      step = .zone
+      aimStage = .first
+      state.rescanTrail()
+    } label: {
+      Label(state.trailCheckingAR ? "Rescan mat with AR" : "Try AR mat scan", systemImage: "viewfinder")
+        .frame(minHeight: 44)
+    }.accessibilityIdentifier("trailARScan")
+  }
+
+  private var stereoSetup: some View {
+    let waiting = state.trailStereoState == .waiting
+    let checking = state.trailStereoState == .checking
+    return ScrollView {
+      VStack(alignment: .leading, spacing: 12) {
+        if state.ballSetupActive {
+          Label("Automatic ball setup", systemImage: "scope").font(.headline)
+          Text(state.trailMountIssue ?? state.ballSetupNote).fixedSize(horizontal: false, vertical: true)
+          Menu("Other ways to set height") {
+            Button("Use stereo") { state.retryTrailStereo() }
+            trailARButton
+            if let trailHeight {
+              Button("Use saved " + trailHeight.display + " ft") {
+                state.useTrailManualHeight(Double(trailHeight.centimeters) / 100)
+              }
+            }
+            Button("Enter camera height", action: editTrailHeight)
+          }.frame(minHeight: 44).foregroundStyle(accent).accessibilityIdentifier("trailHeightOptions")
+        } else {
+          Label("Camera height", systemImage: "camera.metering.center.weighted").font(.headline)
+        }
+        if state.ballSetupActive {
+          Text("Keep the phone still. Align the target after height locks.")
+            .font(.caption).foregroundStyle(quiet)
+        } else if waiting {
+          Text(state.trailMountIssue ?? "Leave the mat clear and steady the stand. Height is checked automatically.")
+        } else {
+          Text(state.trailStereoNote)
+        }
+        if checking {
+          ProgressView().tint(accent)
+        } else if !state.ballSetupActive {
+          if state.calibration.foam == nil {
+            Button("Calibrate with ball", action: state.checkBallSetup).frame(minHeight: 44)
+          }
+          trailARButton
+          if !waiting {
+            Button("Retry stereo") {
+              clearAim()
+              step = .zone
+              state.retryTrailStereo()
+            }.buttonStyle(GoButton()).accessibilityIdentifier("trailRetryStereo")
+          }
+          if let trailHeight {
+            Button("Use saved " + trailHeight.display + " ft") {
+              state.useTrailManualHeight(Double(trailHeight.centimeters) / 100)
+            }.frame(minHeight: 44)
+          }
+          Button("Enter camera height", action: editTrailHeight)
+            .frame(minHeight: 44).accessibilityIdentifier("trailLensHeight")
+        }
+      }.font(.subheadline).frame(maxWidth: .infinity, alignment: .leading)
+    }.scrollBounceBehavior(.basedOnSize)
+  }
+
   private func editTrailHeight() {
+    state.pauseTrailStereo()
     lensFeet = trailHeight?.display ?? ""
     enteringHeight = true
   }
@@ -395,13 +494,13 @@ struct RecorderView: View {
       if state.calibration.screenEdge == true {
         return "Tap the left end of the screen’s level bottom edge."
       }
-      return "Tap the near end of a mat edge parallel to play."
+      return "Tap the near end of a long mat edge parallel to the shot."
     }
     if aimStage == .second {
       if let issue = state.trailMarkIssue { return issue }
       return state.calibration.screenEdge == true
         ? "Tap the right end of the same physical edge below the horizon."
-        : "Tap the far end toward the target."
+        : "Tap the far end of that same edge toward the target."
     }
     guard let setup = state.gameSetup else { return "Move the box over the hitting spot." }
     do {
@@ -426,8 +525,14 @@ struct RecorderView: View {
     }
   }
 
+  // The address scan uses contrast and disk geometry. Live regulation
+  // scoring depends on the verified Main detector, never the old BallNet pack.
+  private var missingTrailModel: Bool {
+    state.calibration.foam == nil && FlightDetector.installed == nil
+  }
+
   private func trailIssue(correction: PlacementZone.Correction?) -> String? {
-    if !Assets.hasDetector { return "Ball detector missing. Use Record only for video." }
+    if missingTrailModel { return "3D ball detector missing. Use Record only for video." }
     if state.preview == nil || state.format == nil { return "Starting camera…" }
     if state.busy { return "Finishing the previous capture…" }
     if let issue = state.trailScoringIssue { return issue }
@@ -436,8 +541,8 @@ struct RecorderView: View {
   }
 
   private func trailHint(issue: String?, correction: PlacementZone.Correction?) -> String {
-    if !Assets.hasDetector, let issue { return issue }
-    if trailHeight == nil { return "Measure from the mat to the rear lens in feet." }
+    if missingTrailModel, let issue { return issue }
+    if displayedTrailHeight == nil { return "Measure from the mat to the rear lens in feet." }
     if let issue = state.trailMountIssue { return issue }
     if let correction { return correction.message }
     if step == .aim { return aimIssue ?? "Drag either point to adjust." }
@@ -467,6 +572,21 @@ struct RecorderView: View {
       Button("Ball settings") { ballSheet = true }
         .accessibilityIdentifier("ballProfile")
       Button("Lens / tee") { height = true }
+      if state.trailStereoState == .verified || state.trailStereoState == .manual {
+        if state.calibration.foam == nil {
+          Button(state.ballCalibrated ? "Recheck ball" : "Calibrate with ball") {
+            clearAim()
+            step = .zone
+            state.checkBallSetup()
+          }
+        }
+        trailARButton
+        Button("Check stereo height again") {
+          clearAim()
+          step = .zone
+          state.retryTrailStereo()
+        }
+      }
       if aimStage == .aligned {
         Menu("Adjust point 2") {
           nudge("left", -1, 0)
@@ -534,10 +654,13 @@ struct RecorderView: View {
             }
           } else {
             ballPicker.accessibilityIdentifier("trailQuickBall")
-            if let trailHeight {
+            if let displayedTrailHeight {
               HStack {
                 Button(action: editTrailHeight) {
-                  Label(trailHeight.display + " ft", systemImage: "ruler")
+                  let measured = state.trailStereoState == .verified
+                  Label((measured ? state.trailSourceName + " " : "") + displayedTrailHeight.display + " ft",
+                    systemImage: measured ? "camera" : "ruler")
+                    .lineLimit(1).minimumScaleFactor(0.75)
                 }.frame(minHeight: 44).accessibilityIdentifier("trailLensHeight")
                 Spacer()
                 if aligned {
@@ -558,7 +681,7 @@ struct RecorderView: View {
       if state.stripPreview != nil {
         Button("Use strip aim") { state.useTrailStrip() }
           .buttonStyle(GoButton()).accessibilityIdentifier("trailUseStrip")
-      } else if trailHeight == nil {
+      } else if displayedTrailHeight == nil {
         Button("Enter camera height", action: editTrailHeight)
           .buttonStyle(GoButton()).accessibilityIdentifier("trailLensHeight")
       } else if let issue = state.trailMountIssue, !marking {
@@ -653,7 +776,7 @@ struct RecorderView: View {
         }.frame(maxWidth: .infinity, alignment: .leading)
       }
       if !Assets.hasDetector {
-        Text("Capture only · BallNet unavailable").font(.caption).foregroundStyle(caution)
+        Text("Capture only · Example scoring retired").font(.caption).foregroundStyle(caution)
       }
       if step == .aim && !lab { ShotDelayMenu() }
       Button {
@@ -767,8 +890,10 @@ struct RecorderView: View {
               nudge("down", 0, 1)
             }.buttonStyle(.plain)
           }
-          if !Assets.hasDetector {
-            Text("Capture only · BallNet unavailable").font(.caption).foregroundStyle(caution)
+          if state.demo {
+            Text("Capture only · Example scoring retired").font(.caption).foregroundStyle(caution)
+          } else if missingTrailModel {
+            Text("Capture only · 3D detector unavailable").font(.caption).foregroundStyle(caution)
           }
           if !state.demo && !locked {
             Button("Reset ball zone") { state.findBall() }.font(.caption).foregroundStyle(
@@ -829,7 +954,16 @@ struct AlignmentView: View {
         } else {
           ProgressView()
         }
-        if !state.busy && step != .camera {
+        if state.ballSetupActive {
+          SideBallGuide(level: state.preview == nil ? nil : MountLevel(trailUp: state.calibration.up),
+            zone: state.zone.center, ball: state.ballSetupPoint,
+            stableCount: state.ballSetupCount, mark: state.markSetupBall)
+        } else if !state.demo && state.trailStereoBlocking {
+          StereoMountGuide(
+            level: state.preview == nil ? nil : MountLevel(trailUp: state.calibration.up),
+            checking: state.trailStereoState == .checking, retry: state.trailStereoState == .unavailable,
+            ar: state.trailCheckingAR)
+        } else if !state.busy && step != .camera {
           if let step {
             Color.clear.contentShape(Rectangle())
               .accessibilityElement().accessibilityIdentifier("setupFrame")
@@ -895,25 +1029,27 @@ struct AlignmentView: View {
             marker(b, ball: false, scale: scale)
           }
         }
-        VStack {
-          HStack {
-            HStack(spacing: 6) {
-              Circle().fill(state.phase == .recording ? live : accent).frame(width: 7, height: 7)
-              Text(
-                state.demo
-                  ? "Synthetic replay" : state.phase == .recording ? "Recording" : "Live")
-            }.padding(.horizontal, 11).frame(height: 28).frost()
-            Spacer()
-            if !state.demo && step != .camera {
-              SurfaceLabel(found: state.surface.visible)
+        if !state.ballSetupActive {
+          VStack {
+            HStack {
+              HStack(spacing: 6) {
+                Circle().fill(state.phase == .recording ? live : accent).frame(width: 7, height: 7)
+                Text(
+                  state.demo
+                    ? "Synthetic replay" : state.phase == .recording ? "Recording" : "Live")
+              }.padding(.horizontal, 11).frame(height: 28).frost()
               Spacer()
-            }
-            if let info = state.format {
-              Text("\(info.fps) fps").padding(.horizontal, 11).frame(height: 28).frost()
-            }
-          }.font(.caption.weight(.semibold).monospacedDigit()).padding(10)
-          Spacer()
-        }.allowsHitTesting(false)
+              if !state.demo && step != .camera {
+                SurfaceLabel(found: state.surface.visible)
+                Spacer()
+              }
+              if let info = state.format {
+                Text("\(info.fps) fps").padding(.horizontal, 11).frame(height: 28).frost()
+              }
+            }.font(.caption.weight(.semibold).monospacedDigit()).padding(10)
+            Spacer()
+          }.allowsHitTesting(false)
+        }
       }.frame(width: w, height: h).coordinateSpace(name: "viewfinder")
         .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
         .overlay(

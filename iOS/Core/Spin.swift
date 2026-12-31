@@ -13,7 +13,6 @@ struct SpinReading: Codable, Equatable {
 
 struct SpinModels: Decodable {
   let version: Int
-  let optical: Ranker
   let lower, upper: [Double]
   let trees: [[Node]]
   struct Node: Decodable {
@@ -34,7 +33,9 @@ struct SpinModels: Decodable {
       }
     }
   }
-  struct Ranker: Decodable {
+  // Deprecated. The historical correlation experiment is retained for replay
+  // research only. No ranker can be decoded from a current model.
+  struct Ranker {
     let mean, scale: [Double]
     let layers: [Layer]
     func score(_ hints: [Double]) -> Double {
@@ -50,9 +51,27 @@ struct SpinModels: Decodable {
       return 1 / (1 + exp(-x[0]))
     }
   }
+  private enum CodingKeys: String, CodingKey {
+    case version, trainingSource = "training_source", lower, upper, trees, optical, curriculum
+  }
+
+  init(from decoder: Decoder) throws {
+    let data = try decoder.container(keyedBy: CodingKeys.self)
+    version = try data.decode(Int.self, forKey: .version)
+    guard version == 2, !data.contains(.optical), !data.contains(.curriculum),
+      try data.decode(String.self, forKey: .trainingSource) == "trackman-real-only-v1"
+    else {
+      throw DecodingError.dataCorruptedError(
+        forKey: .version, in: data, debugDescription: "Expected the real-only spin prior.")
+    }
+    lower = try data.decode([Double].self, forKey: .lower)
+    upper = try data.decode([Double].self, forKey: .upper)
+    trees = try data.decode([[Node]].self, forKey: .trees)
+  }
+
   static let current: SpinModels? = {
     guard let data = try? Data(contentsOf: Assets.file("SpinModels.json")),
-      let models = try? JSONDecoder().decode(SpinModels.self, from: data), models.version == 1
+      let models = try? JSONDecoder().decode(SpinModels.self, from: data)
     else { return nil }
     return models
   }()
@@ -141,6 +160,6 @@ enum AutomaticSpin {
     if opticalOnly { return .none("Marked ball · rotation unclear. Launch saved without scoring.") }
     guard let models else { return .none("Spin models are unavailable.") }
     return models.estimate(launch)
-      ?? .none("No optical match and launch outside the estimate range.")
+      ?? .none("Launch outside the spin estimate range.")
   }
 }

@@ -4,6 +4,9 @@ Interleave whole ordered clips across folds. One phone session is exploratory.
 Do not treat model selection or adaptation on that session as field validation.
 """
 
+if __name__ == "__main__":
+    raise SystemExit("Deprecated. Use coupled-7i-1. See docs/ENVIRONMENTS.md.")
+
 import argparse
 import csv
 import hashlib

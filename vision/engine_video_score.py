@@ -1,4 +1,4 @@
-"""Score blind Dimple replay JSON against a single engine-video answer split."""
+"""Deprecated archive. Score blind Dimple replay JSON against a single engine-video answer split."""
 
 import argparse
 import json

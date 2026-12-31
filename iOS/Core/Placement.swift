@@ -221,7 +221,8 @@ struct GroundGuide {
   func contains(_ p: Pixel) -> Bool { footprint.contains(p) }
 
   init?(calibration c: Calibration, center: Pixel, half: Double, forward: V3,
-        ball: Pixel?, length: Double, wallHeight: Double) {
+        ball: Pixel?, length: Double, wallHeight: Double,
+        intrinsics: (fx: Double, fy: Double, cx: Double, cy: Double)? = nil) {
     let lift = c.ballRadius + c.tee
     guard (100...4000).contains(c.focal), (0.1...3).contains(c.height),
       (0.001...0.2).contains(lift), lift + 0.02 < c.height, c.k1.isFinite,
@@ -235,8 +236,14 @@ struct GroundGuide {
     let heading = simd_normalize(flat)
     let across = simd_cross(up, heading)
     let drop = c.height - lift
+    // Measured sensor intrinsics describe the actual preview. Keep the centered
+    // calibration and its radial model for cameras without a matrix.
+    func project(_ p: V3) -> Pixel {
+      guard let k = intrinsics else { return c.project(p) }
+      return Pixel(k.cx + k.fx * p.x / p.z, k.cy - k.fy * p.y / p.z)
+    }
     func intersect(_ p: Pixel) -> V3? {
-      let ray = c.ray(p)
+      let ray = intrinsics.map { V3((p.x - $0.cx) / $0.fx, ($0.cy - p.y) / $0.fy, 1) } ?? c.ray(p)
       let slope = -simd_dot(ray, up)
       guard slope > 0.01 else { return nil }
       let point = ray * (drop / slope)
@@ -248,7 +255,7 @@ struct GroundGuide {
     // Follow the horizon even on a rolled or portrait device. Each end of the
     // zone is back-projected to the ball plane. Limit the far edge near a
     // grazing horizon rather than drawing an unbounded patch above the floor.
-    let level = SIMD2(up.y, up.x)
+    let level = SIMD2(up.y, up.x * (intrinsics.map { $0.fy / $0.fx } ?? 1))
     let x = simd_length(level) > 0.001 ? simd_normalize(level) : SIMD2(1.0, 0)
     let y = SIMD2(x.y, -x.x)
     let span = half / (abs(x.x) + abs(x.y))
@@ -272,19 +279,19 @@ struct GroundGuide {
     guard let d = intersect(pixel(-farWidth, far)), let e = intersect(pixel(farWidth, far))
     else { return nil }
     let volume = [a, b, e, d]
-    let mask = GroundFootprint(corners: volume.map(c.project))
+    let mask = GroundFootprint(corners: volume.map(project))
     guard mask.contains(center) else { return nil }
     let base = volume.map { $0 - up * lift }
     let height = min(c.height * 0.34, max(lift + c.ballRadius, min(0.18, simd_distance(a, b) * 0.25)))
     let top = base.map { $0 + up * height }
     guard (base + top).allSatisfy({ $0.z > 0.025 }) else { return nil }
     self.footprint = mask
-    self.floor = base.map(c.project)
-    self.roof = top.map(c.project)
+    self.floor = base.map(project)
+    self.roof = top.map(project)
     var lines = [[Pixel]]()
     for t in [0.25, 0.5, 0.75] {
       func blend(_ i: Int, _ j: Int) -> Pixel {
-        c.project(base[i] + (base[j] - base[i]) * t)
+        project(base[i] + (base[j] - base[i]) * t)
       }
       lines.append([blend(0, 1), blend(3, 2)])
       lines.append([blend(0, 3), blend(1, 2)])
@@ -295,7 +302,8 @@ struct GroundGuide {
     let actual = ball.flatMap { mask.contains($0) ? $0 : nil }
     self.ball = actual
     let anchor = actual.flatMap(intersect) ?? center3
-    self.diameter = 2 * c.ballRadius * c.focal / anchor.z
+    let focal = intrinsics.map { sqrt($0.fx * $0.fy) } ?? c.focal
+    self.diameter = 2 * c.ballRadius * focal / anchor.z
     let origin = anchor - up * lift
     let width = min(0.30, max(0.09, simd_distance(a, b) * 0.42))
     // At overhead mounts a tall near panel can cover the arrows. Bound its
@@ -312,32 +320,32 @@ struct GroundGuide {
     guard run > 0.05 else { return nil }
     func wall(_ p: V3) -> [Pixel] {
       let end = p + heading * run
-      return [p, end, end + rise, p + rise].map(c.project)
+      return [p, end, end + rise, p + rise].map(project)
     }
     self.left = wall(start)
     self.right = wall(finish)
-    self.axis = [origin, origin + heading * run].map(c.project)
+    self.axis = [origin, origin + heading * run].map(project)
     // Project equally spaced cross-sections in metres. Their uprights
     // distinguish a side-on view of two walls from flat parallel stripes.
     let spacing = length > 3 ? 1.0 : (length > 2 ? 0.5 : 0.25)
     self.sections = stride(from: spacing, to: run, by: spacing).map { distance in
       let offset = heading * distance
       let a = start + offset, b = finish + offset
-      return [a + rise, a, b, b + rise].map(c.project)
+      return [a + rise, a, b, b + rise].map(project)
     }
     var arrows = [[Pixel]]()
     // Space arrows along the visible part of the projected line. A close
     // camera often sees only the first few decimetres after impact.
     var visible = run
     for _ in 0..<16 {
-      let end = c.project(origin + heading * visible)
+      let end = project(origin + heading * visible)
       if (6...953).contains(end.x), (6...533).contains(end.y) { break }
       visible *= 0.80
     }
     for fraction in [0.23, 0.50, 0.82] {
       let base = origin + heading * (visible * fraction)
       let arm = min(width * 0.35, visible * 0.095)
-      arrows.append([base - across * arm, base + heading * arm, base + across * arm].map(c.project))
+      arrows.append([base - across * arm, base + heading * arm, base + across * arm].map(project))
     }
     self.chevrons = arrows
   }

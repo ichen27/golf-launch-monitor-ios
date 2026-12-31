@@ -5,6 +5,9 @@ competing registration scores come from pixels. Only training and development
 scoring use simulated truth. Neither head predicts a new spin value.
 """
 
+if __name__ == "__main__":
+    raise SystemExit("Deprecated. Use coupled-7i-1. See docs/ENVIRONMENTS.md.")
+
 import argparse
 import json
 from pathlib import Path
@@ -107,6 +110,12 @@ def good(row):
 
 
 def train(rows, hidden):
+    from vision.scene_policy import deprecated
+
+    deprecated("strike_optical_ml.train")
+
+
+def _train_archived(rows, hidden):
     """Full-batch cross entropy. Training includes ambiguous registration peaks."""
     import torch
     from torch import nn

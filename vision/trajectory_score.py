@@ -1,4 +1,4 @@
-"""Score all attempts after pixel inference. Report uncertainty and abstentions."""
+"""Deprecated archive. Score all attempts after pixel inference. Report uncertainty and abstentions."""
 
 import argparse
 import json

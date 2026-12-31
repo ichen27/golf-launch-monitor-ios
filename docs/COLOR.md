@@ -1,5 +1,7 @@
 # Ball color and lighting
 
+> **Deprecated for model use.** The historical environments, model exports and commands below are archived. Use the [current model sources and build instructions](ENVIRONMENTS.md).
+
 See [training coverage](TRAINING-COVERAGE.md) for current split requirements. Published results and archives use their original generators.
 
 SwingScope looks for white highlights and local color contrast. No color selection is required. On Mac choose **Range → Outdoor iron → Orange foam** or **Yellow foam** and then **Play example swing**. These clips share the same synthetic 9 g EVA iron delivery and alignment with the white foam replay. Orange uses warm light and yellow uses cool light. Both are 1080p clips at 240 fps.

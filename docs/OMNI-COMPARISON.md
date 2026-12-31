@@ -1,5 +1,7 @@
 # An indoor 7-iron swing beside an iPhone recording
 
+> **Deprecated for model use.** The historical environments, model exports and commands below are archived. Use the [current model sources and build instructions](ENVIRONMENTS.md).
+
 The comparison shows two golfers at the same camera angle, with the two clips aligned at estimated contact. Start by watching how the club sits behind the ball. On the quarter-speed pass, compare the backswing, elbow bend and the height of the hands. The final pass slows the 133 ms contact window to 1/16 speed and holds on impact. Dimple crops both panels to the same left two thirds of the sensor. The upper part of the backswing leaves that field of view.
 
 This is a private visual evaluation. The same recording helped set up the scene, so it cannot establish accuracy on unseen golfers or rooms. Nothing from the comparison enters a training set. The [previous synthetic study](OMNI-RTX.md) has publicly viewable examples of the earlier rig.

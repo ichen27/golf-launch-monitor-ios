@@ -1,5 +1,8 @@
 """Correct dense detections with a high-resolution crop and estimate scale of error."""
 
+if __name__ == "__main__":
+    raise SystemExit("Deprecated. Use coupled-7i-1. See docs/ENVIRONMENTS.md.")
+
 import argparse
 import json
 import time
@@ -18,6 +21,12 @@ from vision.trajectory_detect import read_frames
 
 
 def train(root, device, epochs):
+    from vision.scene_policy import deprecated
+
+    deprecated("trajectory_precision.train")
+
+
+def _train_archived(root, device, epochs):
     torch.manual_seed(842)
     inputs, targets, seeds = [], [], []
     for path in sorted((root / "detail").glob("*.npz")):

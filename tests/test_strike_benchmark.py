@@ -1,6 +1,7 @@
 import unittest
 
-from vision.strike_benchmark import fit, scores
+from vision.strike_benchmark import _fit_archived as fit
+from vision.strike_benchmark import scores
 
 
 class StrikeEvaluationTests(unittest.TestCase):

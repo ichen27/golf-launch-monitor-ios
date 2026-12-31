@@ -1,5 +1,8 @@
 """Lock the complete RTX refit before inference and all returns before scoring."""
 
+if __name__ == "__main__":
+    raise SystemExit("Deprecated. Use coupled-7i-1. See docs/ENVIRONMENTS.md.")
+
 import argparse
 import importlib.metadata
 import subprocess

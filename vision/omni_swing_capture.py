@@ -1,6 +1,6 @@
 """Render a single synchronized iron swing through three RTX camera products.
 
-Use Isaac Sim Python. Place this file beside video_club_render.py and
+Use Isaac Sim Python. Place this file beside video_club_render.py, omni_eval.py and
 shared_rig.py, or invoke it as a module. No source footage is required.
 """
 
@@ -13,10 +13,10 @@ from pathlib import Path
 import numpy as np
 
 if __package__:
-    from .shared_rig import verify
+    from .omni_eval import preflight
     from .video_club_render import png, prepare
 else:
-    from shared_rig import verify
+    from omni_eval import preflight
     from video_club_render import png, prepare
 
 VENUES = ("Range", "Home", "Bay", "Fairway")
@@ -40,8 +40,11 @@ def frame_name(t):
     return f"{int(t):03d}.png" if int(t) == t else f"{t:07.3f}.png"
 
 
-def load_scene(stage, root, name):
+def load_scene(stage, root, name, *, ball_keys=None):
     """Keep the saved cameras and set. Use explicit skinned points for RTX."""
+    preflight(root)
+    if name not in VENUES:
+        raise ValueError("Expected a coupled venue")
     from pxr import Usd, UsdGeom
 
     source = root / name / "Views.usda"
@@ -60,6 +63,15 @@ def load_scene(stage, root, name):
     src = Usd.Stage.Open(str(source.resolve()))
     original = UsdGeom.Sphere.Get(src, "/World/ShotBall")
     path = original.GetPrim().GetAttribute("xformOp:translate")
+    if ball_keys is not None:
+        # Session-only overrides leave the shared venue files unchanged.
+        # The anonymous session otherwise defaults to 24 Hz and the 240 Hz
+        # root layer stretches its samples by a factor of ten.
+        src.GetSessionLayer().timeCodesPerSecond = src.GetTimeCodesPerSecond()
+        with Usd.EditContext(src, src.GetSessionLayer()):
+            original.GetVisibilityAttr().Set(UsdGeom.Tokens.inherited)
+            for tick, center in ball_keys:
+                path.Set(tuple(center), float(tick))
     follow = src.GetPrimAtPath("/World/Follow")
     if follow:
         moving = follow.GetAttribute("xformOp:transform")
@@ -80,8 +92,9 @@ def load_scene(stage, root, name):
                 )
     stage.GetPrimAtPath("/World/Actor").SetActive(False)
     over = root / name / "Swing.usdc"
-    opts = {"override": over} if over.is_file() else {}
-    model, update, count = prepare(stage, root / "Rig", "Iron", **opts)
+    if not over.is_file():
+        raise ValueError(f"Missing coupled swing for {name}")
+    model, update, count = prepare(stage, root / "Rig", "Iron", override=over)
     if count != 593 or abs(ball.GetRadiusAttr().Get() - 0.021335) > 1e-8:
         raise ValueError("Unexpected swing or ball diameter")
 
@@ -234,6 +247,7 @@ def main():
     p.add_argument("--probe", action="store_true")
     p.add_argument("--spp", type=int, default=12)
     args = p.parse_args()
+    receipt = preflight(args.root)
     args.out.mkdir(exist_ok=True, parents=True)
     if (
         any(args.out.iterdir())
@@ -251,8 +265,6 @@ def main():
     info = json.loads((args.root / "venues.json").read_text())
     if any(view.lower() not in info["cameras"] for view in args.views):
         p.error("Camera missing from scene package")
-    if verify(args.root / "Rig")["id"] != info["rig_id"]:
-        raise ValueError("Actor identity mismatch")
     from isaacsim import SimulationApp
 
     app = SimulationApp(
@@ -270,6 +282,7 @@ def main():
     )
     try:
         result = run(args, app, info)
+        result["scene"] = receipt
         (args.out / "complete.json").write_text(
             json.dumps(result, indent=2, allow_nan=False)
         )

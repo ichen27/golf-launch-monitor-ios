@@ -3,10 +3,11 @@ import SwiftUI
 #if !targetEnvironment(macCatalyst) && !targetEnvironment(simulator)
   import ARKit
   import AVFoundation
+  import CoreMotion
   import simd
 #endif
 
-/// This screen owns the camera until skip or handoff. Only geometry leaves it.
+/// This screen owns the camera until skip or handoff. One temporary reference checks the camera transition.
 struct MatScanView: View {
   let onFinish: (MatScanSnapshot) -> Void
   let onSkip: () -> Void
@@ -42,7 +43,8 @@ struct MatScanView: View {
       }.frame(width: geo.size.width, height: geo.size.height)
     }
     .onChange(of: scene, initial: true) { _, phase in
-      if phase == .active { scan.start() } else { scan.stop() }
+      if phase == .active { scan.activate() }
+      if phase == .background { scan.stop() }
     }
     .onDisappear { scan.stop() }
     .foregroundStyle(linen).tint(accent).background(ink.ignoresSafeArea())
@@ -119,7 +121,8 @@ struct MatScanView: View {
         }
       }
       Text(g.hint).font(.subheadline).foregroundStyle(g.issue == nil ? linen : caution)
-        .fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("matScanHint")
+        .fixedSize(horizontal: false, vertical: true)
+        .frame(minHeight: 42, alignment: .topLeading).accessibilityIdentifier("matScanHint")
       HStack(spacing: 10) {
         ProgressView(value: g.progress).tint(g.ready ? .green : accent)
           .accessibilityLabel(g.showHold ? "Mount stability" : "Scan movement")
@@ -154,12 +157,96 @@ struct MatScanView: View {
   }
 }
 
-private struct MatScanMesh {
+struct MatScanMesh {
   var outline = Path()
   var lines = Path()
+
+  /// Never change pitch when the detected floor expands. Bound the work on
+  /// large floors by drawing the nearest 61 lines along each plane axis.
+  static func gridLines(low: Float, high: Float, camera: Float) -> [Float] {
+    let pitch: Float = 0.18
+    let first = ceil(low / pitch)
+    let last = floor(high / pitch)
+    let start = max(first, min(round(camera / pitch) - 30, last - 60))
+    var lines = [Float]()
+    for i in 0...60 {
+      let index = start + Float(i)
+      guard index <= last else { break }
+      lines.append(index * pitch)
+    }
+    return lines
+  }
 }
 
-private struct MatScanGuide {
+/// Only the display may bridge brief gaps. Selection and handoff always
+/// require a fresh AR hit or a verified snapshot from the current frame.
+struct MatScanFeedback {
+  private var lastGrid = -Double.infinity
+  private var lastCenter = -Double.infinity
+  private var lostAt: Double?
+  private var recoveredAt: Double?
+  private var recoveryHint: String?
+  private var lastMountIssue: (text: String, time: Double)?
+
+  mutating func pause(_ visible: MatScanGuide, time: Double, message: String) -> MatScanGuide? {
+    recoveredAt = nil
+    if lostAt == nil { lostAt = time }
+    var next = visible
+    next.ready = false
+    next.still = 0
+    if let lostAt, time - lostAt >= 0.35 {
+      if recoveryHint == nil { recoveryHint = message }
+      next.issue = recoveryHint
+      next.paused = true
+    }
+    guard
+      visible.ready || visible.still != 0 || visible.issue != next.issue
+        || visible.paused != next.paused
+    else { return nil }
+    return next
+  }
+
+  mutating func present(_ sample: MatScanGuide, previous: MatScanGuide, time: Double)
+    -> MatScanGuide
+  {
+    var next = sample
+    // Near a mount angle limit, one good frame shouldn't replace a useful
+    // warning with "hold still". Readiness is always the live value.
+    if sample.showHold && !sample.ready {
+      if let issue = sample.issue {
+        lastMountIssue = (issue, time)
+      } else if let lastMountIssue, time - lastMountIssue.time < 0.3 {
+        next.issue = lastMountIssue.text
+      }
+    } else {
+      lastMountIssue = nil
+    }
+    if lostAt != nil {
+      if recoveredAt == nil { recoveredAt = time }
+      if sample.ready || time - (recoveredAt ?? time) >= 0.35 {
+        lostAt = nil
+        recoveryHint = nil
+        recoveredAt = nil
+      } else if let recoveryHint {
+        next.issue = recoveryHint
+        next.paused = true
+      }
+    }
+    if !sample.meshes.isEmpty {
+      lastGrid = time
+    } else if time - lastGrid < 0.35, previous.selected == sample.selected {
+      next.meshes = previous.meshes
+    }
+    if sample.centered {
+      lastCenter = time
+    } else if time - lastCenter < 0.25, !sample.mounted, !next.meshes.isEmpty {
+      next.centered = true
+    }
+    return next
+  }
+}
+
+struct MatScanGuide {
   var meshes = [MatScanMesh]()
   var a: CGPoint?
   var b: CGPoint?
@@ -167,6 +254,7 @@ private struct MatScanGuide {
   var sweep = 0.0
   var still = 0.0
   var ready = false
+  var paused = false
   var sideways = false
   var turnLeft = false
   var roll: Double?
@@ -192,9 +280,7 @@ private struct MatScanGuide {
           ? "Reach forward and back. Slowly sweep across the mat."
           : "Turn toward a bright mat edge. A blue grid shows detected ground."
       }
-      return centered
-        ? "Check the crosshair is on the mat, clear of the surrounding floor."
-        : "Tap the blue grid on the mat or move it under the crosshair."
+      return "Tap the blue grid on the mat or center the crosshair and use the button."
     }
     if !mounted { return "Pick a distinct spot on the same mat at least 16 in from A." }
     if sweep < 1 {
@@ -207,7 +293,7 @@ private struct MatScanGuide {
   var overlay: some View {
     ZStack {
       Canvas { context, _ in
-        let tint = selected ? accent : clubColor
+        let tint = (selected ? accent : clubColor).opacity(paused ? 0.45 : 1)
         for mesh in meshes {
           context.fill(mesh.outline, with: .color(tint.opacity(0.23)))
           context.stroke(mesh.outline, with: .color(tint), lineWidth: 2)
@@ -224,7 +310,7 @@ private struct MatScanGuide {
       }
       if !mounted {
         ZStack {
-          Circle().strokeBorder(centered ? accent : linen, lineWidth: 3).frame(
+          Circle().strokeBorder(centered && !paused ? accent : linen, lineWidth: 3).frame(
             width: 40, height: 40)
           Image(systemName: "plus").font(.headline)
         }.shadow(color: .black, radius: 2)
@@ -290,6 +376,7 @@ private struct MatScanGuide {
     @Published var guide = MatScanGuide()
     @Published var failure: String?
     init(position: MatScanPosition, closeTrail: Bool) { self.position = position }
+    func activate() { start() }
     func start() {
       #if targetEnvironment(simulator)
         if CommandLine.arguments.contains("-matScanGuideFixture") {
@@ -363,7 +450,12 @@ private struct MatScanGuide {
     @Published private(set) var failure: String?
     private var permission: Task<Void, Never>?
     private var watchdog: Task<Void, Never>?
+    private let motion = CMMotionManager()
+    private var motionSamples = MatScanMotion()
     private var tracker = MatScanTracker()
+    private var feedback = MatScanFeedback()
+    private var continuity = MatScanContinuity()
+    private var rotation = MatScanRotation()
     private var planeID: UUID?
     private var marks = [SIMD3<Float>]()
     private var lastUpdate = -Double.infinity
@@ -374,6 +466,11 @@ private struct MatScanGuide {
     init(position: MatScanPosition, closeTrail: Bool) {
       self.position = position
       self.closeTrail = closeTrail
+    }
+
+    func activate() {
+      guard camera == nil, permission == nil, failure == nil else { return }
+      start()
     }
 
     func start() {
@@ -394,6 +491,23 @@ private struct MatScanGuide {
         camera = view
         let config = ARWorldTrackingConfiguration()
         config.planeDetection = [.horizontal]
+        // Keep the physical lens fixed across AR and high-speed capture.
+        let wide = ARWorldTrackingConfiguration.supportedVideoFormats.filter {
+          $0.captureDeviceType == .builtInWideAngleCamera
+        }
+        guard let format = wide.first(where: {
+          $0.imageResolution.width == 1920 && $0.imageResolution.height == 1440
+        }) ?? wide.first else {
+          failure = "AR needs the rear Main lens. Skip the scan to use camera setup."
+          camera = nil
+          permission = nil
+          return
+        }
+        config.videoFormat = format
+        if motion.isDeviceMotionAvailable {
+          motion.deviceMotionUpdateInterval = 1.0 / 60
+          motion.startDeviceMotionUpdates()
+        }
         view.session.delegateQueue = .main
         view.session.delegate = self
         view.session.run(config)
@@ -418,24 +532,27 @@ private struct MatScanGuide {
       permission = nil
       watchdog?.cancel()
       watchdog = nil
+      motion.stopDeviceMotionUpdates()
       camera?.session.delegate = nil
       camera?.session.pause()
       camera?.isPlaying = false
       camera = nil
-      reset()
-    }
-
-    func reset() {
-      tracker = MatScanTracker()
-      clearSurface()
-      notice = nil
+      continuity = MatScanContinuity()
+      rotation = MatScanRotation()
       lastUpdate = -.infinity
+      reset(keepRotation: false)
     }
 
-    private func clearSurface() {
+    private func reset(keepRotation: Bool = true) {
+      motionSamples = MatScanMotion()
+      tracker = MatScanTracker()
+      feedback = MatScanFeedback()
+      notice = nil
       planeID = nil
       marks = []
-      guide = MatScanGuide()
+      var next = MatScanGuide()
+      if keepRotation { next.sideways = guide.sideways }
+      guide = next
     }
 
     private func warn(_ message: String) {
@@ -455,23 +572,33 @@ private struct MatScanGuide {
       failure = "Camera interrupted. Start a new scan."
     }
 
-    func session(_ session: ARSession, cameraDidChangeTrackingState camera: ARCamera) {
-      guard session === self.camera?.session else { return }
-      if case .normal = camera.trackingState { return }
-      trackingLost()
+    private func pause(at time: Double, message: String) {
+      motionSamples = MatScanMotion()
+      tracker.pause()
+      if let next = feedback.pause(guide, time: time, message: message) {
+        guide = next
+      }
     }
 
-    private func trackingLost() {
-      let side = guide.sideways
-      reset()
-      guide.sideways = side
-      warn("Move the phone forward and back over a well-lit edge to start tracking.")
+    private func sampleMotion() {
+      guard guide.mounted, let reading = motion.deviceMotion else { return }
+      let g = reading.gravity
+      motionSamples.observe(gravity: V3(g.x, g.y, g.z), time: reading.timestamp)
     }
 
     func session(_ session: ARSession, didUpdate frame: ARFrame) {
-      guard session === camera?.session, frame.timestamp - lastUpdate >= 1.0 / 15,
-        (0...0.3).contains(now - frame.timestamp)
-      else { return }
+      guard session === camera?.session else { return }
+      sampleMotion()
+      // A short tracking interruption between two displayed frames must
+      // invalidate authorization, even when the overlay is rate limited.
+      if frame.timestamp >= lastUpdate, frame.timestamp - lastUpdate < 1.0 / 15 {
+        switch frame.camera.trackingState {
+        case .normal: return
+        case .limited(.relocalizing): break
+        default: guard guide.ready || guide.still > 0 else { return }
+        }
+      }
+      guard (0...0.3).contains(now - frame.timestamp) else { return }
       update(frame)
     }
 
@@ -491,6 +618,7 @@ private struct MatScanGuide {
       guard !guide.mounted else { return }
       guard let camera, let frame = camera.session.currentFrame,
         case .normal = frame.camera.trackingState,
+        MatScanPose(frame.camera.transform) != nil,
         (0...0.3).contains(now - frame.timestamp)
       else {
         warn("Wait for tracking. Keep a bright mat edge in view.")
@@ -527,29 +655,67 @@ private struct MatScanGuide {
     }
 
     func finish() -> MatScanSnapshot? {
-      guard let frame = camera?.session.currentFrame, frame.timestamp >= lastUpdate,
-        case .normal = frame.camera.trackingState
-      else {
-        trackingLost()
+      guard let frame = camera?.session.currentFrame, frame.timestamp >= lastUpdate else {
         return nil
       }
       if frame.timestamp > lastUpdate { update(frame) }
-      guard guide.ready, let snapshot = tracker.snapshot(now: now),
+      guard case .normal = frame.camera.trackingState,
+        guide.ready, let snapshot = tracker.snapshot(now: now),
         snapshot.hasPair == guide.pair
       else {
         guide.ready = false
         warn("Hold the phone still until the bar fills.")
         return nil
       }
+      guard let image = referenceImage(frame) else {
+        warn("Couldn’t read the mat view. Hold still and try again.")
+        return nil
+      }
       stop()
-      return snapshot
+      return snapshot.withReference(image)
+    }
+
+    private func referenceImage(_ frame: ARFrame) -> MatScanImage? {
+      sampleMotion()
+      let reference = motionSamples.reference(at: frame.timestamp)
+      let buffer = frame.capturedImage
+      let w = CVPixelBufferGetWidth(buffer), h = CVPixelBufferGetHeight(buffer)
+      let format = CVPixelBufferGetPixelFormatType(buffer)
+      guard format == kCVPixelFormatType_420YpCbCr8BiPlanarFullRange
+          || format == kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange,
+        frame.camera.imageResolution == CGSize(width: w, height: h),
+        CVPixelBufferGetPlaneCount(buffer) == 2, CVPixelBufferGetWidthOfPlane(buffer, 0) == w,
+        CVPixelBufferGetHeightOfPlane(buffer, 0) == h,
+        CVPixelBufferLockBaseAddress(buffer, .readOnly) == kCVReturnSuccess else { return nil }
+      defer { CVPixelBufferUnlockBaseAddress(buffer, .readOnly) }
+      guard let base = CVPixelBufferGetBaseAddressOfPlane(buffer, 0) else { return nil }
+      let stride = CVPixelBufferGetBytesPerRowOfPlane(buffer, 0)
+      var luma = [UInt8](repeating: 0, count: w * h)
+      luma.withUnsafeMutableBytes { bytes in
+        for row in 0..<h { memcpy(bytes.baseAddress! + row * w, base + row * stride, w) }
+      }
+      return MatScanImage(width: w, height: h, luma: luma,
+        intrinsics: frame.camera.intrinsics, time: frame.timestamp,
+        motionUp: reference?.up, motionTime: reference?.time)
     }
 
     private func update(_ frame: ARFrame) {
       guard let camera, !camera.bounds.isEmpty else { return }
-      guard case .normal = frame.camera.trackingState else {
-        trackingLost()
-        return
+      let time = frame.timestamp
+      lastUpdate = time
+      var hardLoss = false
+      var message: String?
+      switch frame.camera.trackingState {
+      case .normal: break
+      case .limited(.relocalizing):
+        hardLoss = true
+        message = "Tracking restarted. Find the mat again."
+      case .limited(.excessiveMotion):
+        message = "Slow down. Keep a mat edge in view."
+      case .limited(.insufficientFeatures):
+        message = "Aim at a well-lit mat edge or a floor seam."
+      default:
+        message = "Move slowly along a well-lit mat edge."
       }
       let pose = frame.camera.transform
       let planes = frame.anchors.compactMap { $0 as? ARPlaneAnchor }.filter {
@@ -557,17 +723,28 @@ private struct MatScanGuide {
           && (planeID == nil
             ? pose.columns.3.y - $0.transform.columns.3.y > 0.05 : $0.identifier == planeID)
       }
-      if planeID != nil && planes.isEmpty {
-        clearSurface()
-        warn("Surface changed. Choose the mat again.")
+      if planeID != nil && planes.isEmpty && message == nil {
+        message = "Keep the selected mat in view while tracking recovers."
+      }
+      switch continuity.step(time: time, camera: pose, tracking: message == nil, hardLoss: hardLoss)
+      {
+      case .pause:
+        pause(at: time, message: message ?? "Hold still as tracking recovers.")
+        return
+      case .reset:
+        reset()
+        warn("Tracking restarted. Move slowly along the mat edge.")
+        return
+      case .accept: break
       }
       let viewport = camera.bounds
       let lens = frame.camera
       let projector = MatScanProjector(lens: lens, viewport: viewport)
       var next = MatScanGuide()
       next.sideways =
-        position != .behind && pose.columns.1.y > (guide.sideways ? 0.1 : 0.18)
-        && pose.columns.1.y > -pose.columns.0.y
+        position != .behind
+        && rotation.sideways(
+          upX: Double(pose.columns.0.y), upY: Double(pose.columns.1.y), time: time)
       next.turnLeft = position != .behind && !next.sideways
       next.roll =
         position == .behind
@@ -576,7 +753,6 @@ private struct MatScanGuide {
       next.pair = guide.pair
       next.selected = planeID != nil
       next.second = marks.count == 2
-      if let notice, notice.until > now { next.issue = notice.text }
       var a: SIMD3<Float>?
       var b: SIMD3<Float>?
       for plane in planes.prefix(8) {
@@ -618,11 +794,13 @@ private struct MatScanGuide {
         warn("Tracking restarted. Move over the mat again.")
         return
       }
-      lastUpdate = frame.timestamp
       next.sweep = tracker.sweepProgress
       next.still = tracker.stillProgress
       next.ready = next.mounted && next.issue == nil && tracker.snapshot(now: now) != nil
-      guide = next
+      if !next.ready, next.issue == nil, let notice, notice.until > now {
+        next.issue = notice.text
+      }
+      guide = feedback.present(next, previous: guide, time: time)
     }
   }
 
@@ -676,10 +854,7 @@ private struct MatScanGuide {
       guard mesh.outline.boundingRect.intersects(viewport) else { return nil }
       let lower = outline.reduce(outline[0], simd_min)
       let upper = outline.reduce(outline[0], simd_max)
-      // Keep the same world grid as the boundary grows. For a very large
-      // plane, retain every other line rather than stretching the spacing.
-      var spacing: Float = 0.18
-      while spacing * 30 < max(upper.x - lower.x, upper.z - lower.z) { spacing *= 2 }
+      let camera = simd_inverse(plane.transform) * lens.transform.columns.3
       func line(_ start: SIMD3<Float>, _ end: SIMD3<Float>) {
         let points = clip([world(start), world(end)], closed: false)
         if points.count == 2 {
@@ -687,11 +862,11 @@ private struct MatScanGuide {
           mesh.lines.addLine(to: points[1])
         }
       }
-      for i in 0...30 {
-        let x = (ceil(lower.x / spacing) + Float(i)) * spacing
-        let z = (ceil(lower.z / spacing) + Float(i)) * spacing
-        if x < upper.x { line(SIMD3(x, 0, lower.z), SIMD3(x, 0, upper.z)) }
-        if z < upper.z { line(SIMD3(lower.x, 0, z), SIMD3(upper.x, 0, z)) }
+      for x in MatScanMesh.gridLines(low: lower.x, high: upper.x, camera: camera.x) {
+        line(SIMD3(x, 0, lower.z), SIMD3(x, 0, upper.z))
+      }
+      for z in MatScanMesh.gridLines(low: lower.z, high: upper.z, camera: camera.z) {
+        line(SIMD3(lower.x, 0, z), SIMD3(upper.x, 0, z))
       }
       return mesh
     }

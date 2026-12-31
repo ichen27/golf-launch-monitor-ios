@@ -849,23 +849,24 @@ def main():
     action.add_argument("--movie", type=Path)
     parser.add_argument("--renders", type=Path)
     args = parser.parse_args()
+    if args.maps:
+        from vision.scene_policy import deprecated
+
+        deprecated("gravity-only phone rendering")
     data = json.loads(args.device.read_text())
     if args.output.exists():
         parser.error("Choose a new private output folder")
     args.output.mkdir(parents=True, mode=0o700)
-    if args.maps:
-        build_room(data, args.maps, args.output, args.hit)
-    else:
-        from vision.omni_pair import montage
+    from vision.omni_pair import montage
 
-        rate = 30000 / 1001
-        rows = align(
-            frame_times(args.movie), data, args.hit - 45, args.hit, args.hit + 2, rate
-        )
-        if args.renders is None:
-            montage(args.movie, rows, args.output)
-        else:
-            assemble(args.movie, data, rows, args.renders, args.output, rate, args.hit)
+    rate = 30000 / 1001
+    rows = align(
+        frame_times(args.movie), data, args.hit - 45, args.hit, args.hit + 2, rate
+    )
+    if args.renders is None:
+        montage(args.movie, rows, args.output)
+    else:
+        assemble(args.movie, data, rows, args.renders, args.output, rate, args.hit)
 
 
 if __name__ == "__main__":

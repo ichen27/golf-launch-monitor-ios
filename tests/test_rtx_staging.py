@@ -11,7 +11,7 @@ from tempfile import TemporaryDirectory
 from iOS.Tools import stage_rtx as rtx
 from iOS.Tools.shared_schema import fingerprint
 
-STAGE = Path(__file__).resolve().parents[1] / "iOS/Tools/stage-models.sh"
+STAGE = Path(__file__).resolve().parents[1] / "tests/archived-stage-fixtures.sh"
 
 
 def fixtures(folder):

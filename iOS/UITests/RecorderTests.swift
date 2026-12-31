@@ -223,7 +223,7 @@ final class RecorderTests: XCTestCase {
         app.buttons["position.trail"].tap()
         app.buttons["setUpCamera"].tap()
         XCTAssertTrue(app.buttons["primary"].waitForExistence(timeout: 10))
-        if app.staticTexts["Capture only · BallNet unavailable"].exists {
+        if app.staticTexts["Capture only · Example scoring retired"].exists || app.staticTexts["Capture only · 3D detector unavailable"].exists {
           throw XCTSkip("Requires the local camera model.")
         }
         app.buttons["primary"].tap()
@@ -245,7 +245,7 @@ final class RecorderTests: XCTestCase {
       app.buttons["position.trail"].tap()
       app.buttons["setUpCamera"].tap()
       XCTAssertTrue(app.buttons["primary"].waitForExistence(timeout: 8))
-      if app.staticTexts["Capture only · BallNet unavailable"].exists {
+      if app.staticTexts["Capture only · Example scoring retired"].exists || app.staticTexts["Capture only · 3D detector unavailable"].exists {
         throw XCTSkip("Requires the local camera model.")
       }
       capture("Horizontal alignment")
@@ -692,7 +692,7 @@ final class RecorderTests: XCTestCase {
       app.buttons["position.trail"].tap()
       app.buttons["setUpCamera"].tap()
       XCTAssertTrue(app.buttons["primary"].waitForExistence(timeout: 10))
-      if app.staticTexts["Capture only · BallNet unavailable"].exists {
+      if app.staticTexts["Capture only · Example scoring retired"].exists || app.staticTexts["Capture only · 3D detector unavailable"].exists {
         throw XCTSkip("Requires the local camera model.")
       }
       app.buttons["primary"].tap()
@@ -1781,7 +1781,7 @@ extension RecorderTests {
     app.launch()
     app.buttons["range"].tap()
     XCTAssertTrue(app.buttons["primary"].waitForExistence(timeout: 8))
-    if app.staticTexts["Capture only · BallNet unavailable"].exists {
+    if app.staticTexts["Capture only · Example scoring retired"].exists || app.staticTexts["Capture only · 3D detector unavailable"].exists {
       throw XCTSkip("Requires the local camera model.")
     }
     XCTAssertFalse(app.webViews.firstMatch.exists)
@@ -1817,7 +1817,7 @@ extension RecorderTests {
     app.launch()
     openGame(mode, in: app)
     XCTAssertTrue(app.buttons["primary"].waitForExistence(timeout: 8))
-    if app.staticTexts["Capture only · BallNet unavailable"].exists {
+    if app.staticTexts["Capture only · Example scoring retired"].exists || app.staticTexts["Capture only · 3D detector unavailable"].exists {
       throw XCTSkip("Requires the local camera model.")
     }
     if let example {
@@ -2068,7 +2068,7 @@ extension RecorderTests {
       app.launchArguments.append("-exampleRecorder")
       app.launch()
       app.buttons["range"].tap()
-      if app.staticTexts["Capture only · BallNet unavailable"].exists {
+      if app.staticTexts["Capture only · Example scoring retired"].exists || app.staticTexts["Capture only · 3D detector unavailable"].exists {
         throw XCTSkip("Requires the local camera model.")
       }
       let reset = app.buttons["resetMatAim"]
@@ -2111,7 +2111,7 @@ extension RecorderTests {
       next.tap()
       let delay = app.buttons["shotDelay"]
       XCTAssertTrue(delay.waitForExistence(timeout: 4))
-      if app.staticTexts["Capture only · BallNet unavailable"].exists {
+      if app.staticTexts["Capture only · Example scoring retired"].exists || app.staticTexts["Capture only · 3D detector unavailable"].exists {
         throw XCTSkip("Requires the local camera model.")
       }
       delay.tap()

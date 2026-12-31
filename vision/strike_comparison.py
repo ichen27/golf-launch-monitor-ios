@@ -1,4 +1,4 @@
-"""Score two frozen Strike systems on identical high front-side renders."""
+"""Deprecated archive. Score two frozen Strike systems on identical high front-side renders."""
 
 import argparse
 import json

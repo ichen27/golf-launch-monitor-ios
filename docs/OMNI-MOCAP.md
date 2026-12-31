@@ -1,5 +1,7 @@
 # Retargeting one captured golf swing
 
+> **Deprecated for model use.** The historical environments, model exports and commands below are archived. Use the [current model sources and build instructions](ENVIRONMENTS.md).
+
 The [motion transfer](../vision/omni_mocap.py) drives a right-handed avatar from one indoor seven-iron swing in [MultiSenseGolf v4](https://doi.org/10.7910/DVN/LCCLLW). The inertial record supplies the body motion. Dimple supplies the club delivery and ball flight. The golfer in the phone recording, the source of the body track and the avatar are separate. This comparison cannot establish that a rendered swing matches a particular person's delivery.
 
 The dataset is listed under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). See the [study methods](https://doi.org/10.1038/s41597-026-08648-4). The 200-attempt development selection was already screened by outcome. Its recordings, track identifiers and timestamps stay local. Render packages use derived avatar poses. Keep them separate from blind image inputs.

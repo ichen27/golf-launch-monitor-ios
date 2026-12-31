@@ -1,5 +1,8 @@
 """Train from disjoint rendered bursts, selecting epochs on a private validation tail."""
 
+if __name__ == "__main__":
+    raise SystemExit("Deprecated. Use coupled-7i-1. See docs/ENVIRONMENTS.md.")
+
 import argparse
 import json
 import time
@@ -50,6 +53,12 @@ def metrics(pred, y, x):
 
 
 def train(root, kind, count, device, seed, epochs, train_data, val):
+    from vision.scene_policy import deprecated
+
+    deprecated("temporal_train.train")
+
+
+def _train_archived(root, kind, count, device, seed, epochs, train_data, val):
     name = f"{kind}-{count}-{seed}"
     path = root / f"{name}.pt"
     if path.exists():

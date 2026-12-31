@@ -1,5 +1,7 @@
 # Club, shot and scene coverage
 
+> **Deprecated for model use.** The historical environments, model exports and commands below are archived. Use the [current model sources and build instructions](ENVIRONMENTS.md).
+
 Use the [measurement standard](MEASUREMENT-STANDARD.md) and [check all source inventories](MEASUREMENT-SPLITS.md) before training or comparing models.
 
 The `bag-v3` schedule uses the [new foam impact and flight equations](FOAM-PHYSICS.md). See the [current assignments and example pairs](../examples/coverage/bag-v3). Generate fresh caches before training. The following published results and rendered-file counts belong to `bag-v2`. [Inspect the coverage report](../examples/coverage/coverage.json), [the training scenes](../examples/coverage/field-train.csv) and [the evaluation scenes](../examples/coverage/field-test.csv). See the [model inventory](../vision/models/README.md) for deployment status. A training run leaves the installed iPhone models untouched.

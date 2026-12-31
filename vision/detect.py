@@ -1,5 +1,8 @@
 """Learn objectness, subpixel center offsets and apparent diameter from RGB crops."""
 
+if __name__ == "__main__":
+    raise SystemExit("Deprecated. Use coupled-7i-1. See docs/ENVIRONMENTS.md.")
+
 import argparse
 from pathlib import Path
 
@@ -86,6 +89,12 @@ def prepare(folder, coverage):
 
 
 def train(folder, path, epochs=18, device="cpu", *, coverage):
+    from vision.scene_policy import deprecated
+
+    deprecated("detect.train")
+
+
+def _train_archived(folder, path, epochs=18, device="cpu", *, coverage):
     torch.manual_seed(19)
     samples, labels = prepare(folder, coverage)
     net = BallNet()

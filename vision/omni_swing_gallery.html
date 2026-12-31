@@ -77,6 +77,22 @@ footer strong{color:#e1edf1;font-weight:530}
 @media(max-width:840px){main{width:min(94%,720px)}header{height:62px}.layout{display:block}.stage{height:auto;aspect-ratio:1.6}.stage.tall{aspect-ratio:auto;height:min(64vh,600px)}.identity>span{display:none}.split{margin:18px 0 12px}.row{grid-template-columns:1.05fr repeat(3,minmax(0,1fr));gap:12px}.row + .row{padding-top:12px}.clip{aspect-ratio:1.75}.venue{font-size:15px}.cols{font-size:15px}.selector{padding:16px}.settings{min-height:62px}.stamp{font-size:12px}.details{margin-bottom:12px}.tip{margin-top:13px}}
 @media(max-width:580px){main{width:auto;margin-left:max(12px,env(safe-area-inset-left));margin-right:max(12px,env(safe-area-inset-right))}.wordmark{font-size:19px;gap:6px}.wordmark svg{width:22px;height:22px}header{height:55px}.archives{gap:6px}.download{font-size:13px;min-height:35px;padding:5px 9px;gap:4px}.download svg{width:15px;height:15px}.split{display:block;margin:15px 0 10px}h1{font-size:24px}.stamp{margin-top:5px;font-size:12px}.stage{border-radius:8px}.stage.tall{height:min(54svh,445px)}.settings{gap:5px;min-height:55px;padding:8px 0}.steps{gap:3px}.step{width:30px}.time{min-width:48px;font-size:12px}.rates{padding:2px;gap:1px}.rates button{font-size:13px;padding:4px 7px}.selector{padding:12px}.row{grid-template-columns:1.15fr repeat(3,minmax(0,1fr));gap:9px}.clip{aspect-ratio:1.37;min-height:42px}.clip span{width:17px;height:17px;bottom:4px;left:4px}.clip span svg{width:8px;height:8px}.row + .row{padding-top:10px}.venue{gap:4px;font-size:13px}.venue small{font-size:11px;gap:4px}.venue small i{width:7px;height:7px}.cols{font-size:13px}.details{margin-bottom:10px}.details span{font-size:12px}h2{font-size:16px}footer{margin-top:16px;font-size:13px;padding-top:13px}.tip{font-size:12px}.settings .download{font-size:13px}.settings .download strong{display:none}}
 @media(max-width:370px){.time{display:none}.wordmark svg{display:none}.download{padding:5px 7px}.selector{padding:10px}.row{gap:8px}.venue{font-size:12px}.cols{font-size:12px}.details span{display:none}}
+/* Only matched, coupled exports provide a ball-follow movie. */
+body[data-flight] .archives,body[data-room-replay="true"] .archives,body:not([data-flight]):not([data-room-replay="true"]) .linked{display:none}
+#flightLink{display:inline-flex;color:var(--mint);font-weight:550;padding:6px 0}
+#flightLink:hover{text-decoration:underline;text-underline-offset:3px}
+.modes{display:flex;align-items:center;gap:3px;background:var(--paper);border:1px solid var(--edge);padding:4px;border-radius:10px}
+.modes button{padding:9px 14px;font-size:14px;font-weight:580;color:var(--quiet);border-radius:6px}
+.modes button[aria-pressed=true]{background:var(--mint);color:#0a2721}
+.stage video[hidden]{display:none}
+#flight{position:absolute;inset:0}
+.sequence{display:flex;align-items:center;justify-content:space-between;gap:12px;border-top:1px solid var(--edge);padding:13px 0}
+.status{font-size:15px;font-weight:600;display:flex;align-items:center;gap:7px}
+.status::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--mint)}
+#explain{color:var(--quiet);font-size:13px;margin-top:3px}
+#replay{display:flex;align-items:center;gap:6px;padding:9px 12px;background:var(--paper);color:var(--mint);border:1px solid var(--edge);border-radius:7px;font-size:14px;font-weight:550}
+@media(max-width:580px){.modes{padding:3px}.modes button{padding:8px;font-size:12px}.status{font-size:14px}.sequence{gap:8px;padding:10px 0 14px}#replay{padding:8px;font-size:13px}#explain{font-size:12px}}
+@media(max-width:350px){.modes button{font-size:11.5px;padding:8px 6px}}
 </style>
 </head>
 <body>
@@ -92,6 +108,10 @@ footer strong{color:#e1edf1;font-weight:530}
 <a class="download" href="All-videos.zip" download><svg aria-hidden="true"><use href="#dl"/></svg>All videos</a>
 <a class="download" href="Scenes.zip" download><svg aria-hidden="true"><use href="#dl"/></svg>3D scenes</a>
 </nav>
+<div class="linked modes" role="group" aria-label="After impact">
+<button id="follow" type="button" aria-pressed="true">Follow ball</button>
+<button id="fixed" type="button" aria-pressed="false">Fixed camera</button>
+</div>
 </header>
 
 <div class="split">
@@ -101,8 +121,8 @@ footer strong{color:#e1edf1;font-weight:530}
 <div class="layout">
 <section class="viewer" aria-labelledby="title">
 <div class="stage" id="stage">
-<video id="film" controls loop muted playsinline preload="metadata" poster="All-Behind.jpg" src="All-Behind.mp4" aria-label="All locations, Behind"></video>
-<div id="error" class="fallback" hidden>Video unavailable in this player.<a href="All-Behind.mp4" id="external">Open the MP4 directly</a></div>
+<video id="film" controls loop muted playsinline preload="metadata" aria-label="All locations, Behind"></video>
+<div id="error" class="fallback" hidden>Video unavailable in this player.<a id="external">Open the MP4 directly</a></div>
 </div>
 <div class="settings">
 <div class="steps">
@@ -115,7 +135,14 @@ footer strong{color:#e1edf1;font-weight:530}
 <button type="button" data-rate=".5" aria-pressed="false">0.5×</button>
 <button type="button" data-rate="1" aria-pressed="true">1×</button>
 </div>
-<a class="download" id="save" href="All-Behind.mp4" download><svg aria-hidden="true"><use href="#dl"/></svg>Save MP4</a>
+<a class="download" id="save" download><svg aria-hidden="true"><use href="#dl"/></svg>Save MP4</a>
+</div>
+<div class="linked sequence">
+<div>
+<p id="phase" class="status" aria-live="polite">Fixed camera</p>
+<p id="explain"></p>
+</div>
+<button id="replay" type="button" aria-label="Replay from the start of the swing"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11a9 9 0 1 0 3-6L3 8m0-6v6h6"/></svg>Replay</button>
 </div>
 </section>
 <aside class="selector" aria-label="Select a video">
@@ -128,11 +155,17 @@ footer strong{color:#e1edf1;font-weight:530}
 <footer>
 <strong>Same golfer, grip, 7-iron and swing in all four locations.</strong> The fairway places the ball directly on simulated grass. Behind looks down the line. Trail and Lead give closer views of the strike from low and high positions.
 </footer>
-<noscript>Enable JavaScript to change locations and cameras. You can also download all the videos above.</noscript>
+<noscript>Enable JavaScript to change views or <a href="Fairway-Behind.mp4">open the fairway swing</a>.</noscript>
 </main>
 <script>
 const el=id=>document.getElementById(id);
 const film=el('film'), title=el('title'), stage=el('stage'), grid=el('grid');
+// The room review supplies complete fixed-camera movies for both editions.
+// Its optional Flight.mp4 is a separate view and never replaces a room shot.
+const roomReplay=document.body.dataset.roomReplay==='true';
+const flightFile=roomReplay?null:document.body.dataset.flight;
+const compare=!flightFile||document.body.dataset.compare==='true';
+const impact=40/30; // Tick 324 in the swing equals the first frame of Flight.mp4.
 const places=[
  ['All','All locations','Compare',''],
  ['Fairway','Fairway','White','#f8fbff'],
@@ -143,6 +176,7 @@ const places=[
 const views=['Behind','Trail','Lead'];
 const clips=new Map();
 for(const [key,name,ball,color] of places){
+  if(key==='All'&&!compare)continue;
   const row=document.createElement('div');
   row.className='row'+(key==='All'?' all':'');
   row.innerHTML='<div class="venue">'+name+'<small>'+(color?'<i style="--dot:'+color+'"></i>':'')+ball+'</small></div>';
@@ -161,15 +195,170 @@ for(const [key,name,ball,color] of places){
   }
   grid.appendChild(row);
 }
-let current='',rate=1, pending=null;
-const selected=()=>clips.has(location.hash.slice(1))?location.hash.slice(1):'All-Behind';
+let current='',rate=1,pending=null,active=film,follow=!!flightFile;
+let monitor=0,hold=0,original=false;
+const movie=id=>(original?'Original-':'')+id+'.mp4';
+const flight=flightFile?document.createElement('video'):null;
+const selected=()=>clips.has(location.hash.slice(1))?location.hash.slice(1):
+  (compare?'All-Behind':'Fairway-Behind');
+
+function describeRoom(key,camera){
+  const indoors=key==='Home'||key==='Bay';
+  el('follow').setAttribute('aria-pressed',String(!original));
+  el('fixed').setAttribute('aria-pressed',String(original));
+  document.querySelector('.stamp b').textContent=original?'Original RTX clip':'Simulated replay';
+  if(original){
+    el('phase').textContent='Original clip · '+camera;
+    el('explain').textContent=indoors||key==='All'?
+      'The indoor ball disappears 50 ms after impact in the original footage.':
+      'The original render ends 1.1 seconds after impact. No tracer is applied.';
+    return;
+  }
+  el('phase').textContent=key==='All'?'Outdoor flight · Indoor rebound':
+    indoors?(key==='Bay'?'Simulator screen rebound':'Practice room rebound'):'Outdoor ball flight';
+  el('explain').textContent=camera!=='Behind'?
+    'The ball can leave this fixed view quickly. Choose Behind for the longest view of the simulated path.':
+    key==='All'?'Follow the tracer downrange outdoors and watch the ball bounce back indoors.':
+    indoors?'The tracer follows the simulated rebound in this room. The camera stays behind the golfer.':
+    'The tracer helps you follow the simulated shot as the ball recedes from the camera.';
+}
+function describe(){
+  const {name,key,camera}=clips.get(current);
+  const onCourse=active===flight;
+  const label=onCourse?'Fairway projection':name+' · '+camera;
+  el('save').href=el('external').href=onCourse?flightFile:movie(current);
+  el('save').textContent=flight?(onCourse?'Save flight':'Save swing'):'Save MP4';
+  el('save').setAttribute('aria-label','Save '+label+' as MP4');
+  el('time').textContent=active.currentTime.toFixed(2)+' s';
+  el('error').hidden=!active.error;
+  if(roomReplay)return describeRoom(key,camera);
+  if(!flight)return;
+  el('follow').setAttribute('aria-pressed',String(follow));
+  el('fixed').setAttribute('aria-pressed',String(!follow));
+  el('phase').textContent=onCourse?(active.ended?'At rest':'Fairway projection'):
+    (follow?'Swing → Fairway flight':'Fixed camera · '+camera);
+  const indoors=key==='Home'||key==='Bay';
+  el('explain').textContent=onCourse?
+    (key==='Fairway'?'The camera follows this simulated shot through landing and roll.':
+     'The same launch plays out on a virtual fairway, outside the selected view.'):
+    follow?(key==='Fairway'?'At impact the camera follows the ball until it stops.':
+      'At impact all locations switch to the same simulated fairway flight.'):
+    (indoors?'Indoor flight ends 50 ms after impact. The original swing continues.':
+      'The original camera stays on the golfer through the finish.');
+}
+function show(video){
+  const focusPlayer=document.activeElement===active;
+  active=video;
+  film.hidden=active!==film;
+  if(flight)flight.hidden=active!==flight;
+  if(focusPlayer)active.focus({preventScroll:true});
+  describe();
+}
+function play(video){
+  video.defaultPlaybackRate=video.playbackRate=rate;
+  // The native play control remains available if the browser blocks autoplay.
+  video.play().catch(()=>{});
+}
+function resetFlight(){
+  clearTimeout(hold);
+  cancelAnimationFrame(monitor);
+  if(!flight)return;
+  flight.pause();
+  if(flight.currentTime)flight.currentTime=0;
+  if(active===flight)show(film);
+}
+function replay(){
+  resetFlight();
+  pending=null;
+  film.currentTime=0;
+  play(film);
+}
+function monitorCut(){
+  cancelAnimationFrame(monitor);
+  if(!follow||active!==film||film.paused)return;
+  if(film.currentTime<impact||film.seeking){
+    monitor=requestAnimationFrame(monitorCut);
+    return;
+  }
+  film.pause();
+  show(flight);
+  play(flight);
+}
+function setMode(next){
+  if(next===follow)return;
+  follow=next;
+  film.loop=!follow;
+  describe();
+  replay();
+}
+if(roomReplay){
+  document.querySelector('.modes').setAttribute('aria-label','Replay version');
+  el('follow').textContent='Full shot';
+  el('fixed').textContent='Original clip';
+  el('follow').onclick=()=>chooseVersion(false);
+  el('fixed').onclick=()=>chooseVersion(true);
+  el('replay').onclick=replay;
+  film.loop=false;
+  film.preload='auto';
+  film.addEventListener('ended',()=>{hold=setTimeout(replay,1400)});
+  film.addEventListener('play',()=>clearTimeout(hold));
+  film.addEventListener('seeking',()=>clearTimeout(hold));
+  const footer=document.querySelector('footer');
+  footer.innerHTML='<strong>One simulated 7-iron swing · Four locations · Three fixed cameras.</strong> Full shot extends existing RTX footage with simulated ball motion and a review-only tracer. Indoor rebounds are estimates. Original clip shows the unmodified render. The virtual cameras still use their original positions.';
+  if(document.body.dataset.flight){
+    const link=document.createElement('a');
+    link.id='flightLink';
+    link.href=document.body.dataset.flight;
+    link.textContent='Watch the fairway shot from the tracking camera →';
+    footer.append(document.createElement('br'),link);
+  }
+}
+function chooseVersion(useOriginal){
+  if(original===useOriginal)return;
+  original=useOriginal;
+  select(current,true);
+}
+if(flight){
+  document.querySelector('footer').innerHTML='<strong>One simulated 7-iron swing · Four locations · Three camera positions.</strong> These are virtual camera placements. They have not been refitted to the latest iPhone recordings. The follow camera shows a fairway simulation of the same launch, including for indoor shots. Save swing and Save flight download the two original clips separately.';
+  film.loop=false;
+  film.preload='auto';
+  flight.id='flight';
+  flight.controls=flight.muted=flight.playsInline=flight.hidden=true;
+  flight.preload='auto';
+  flight.setAttribute('aria-label','Simulated fairway flight from impact to rest');
+  film.after(flight);
+  flight.addEventListener('error',()=>{
+    // A missing follow movie must never disable the original fixed views.
+    el('follow').disabled=true;
+    el('follow').textContent='Flight unavailable';
+    if(follow)setMode(false);
+  });
+  flight.addEventListener('ended',()=>{
+    if(active!==flight)return;
+    describe();
+    hold=setTimeout(replay,1400);
+  });
+  flight.addEventListener('play',()=>clearTimeout(hold));
+  flight.addEventListener('seeking',()=>{
+    clearTimeout(hold);
+    if(active===flight)describe();
+  });
+  flight.src=flightFile;
+  film.addEventListener('playing',monitorCut);
+  el('follow').onclick=()=>setMode(true);
+  el('fixed').onclick=()=>setMode(false);
+  el('replay').onclick=replay;
+}
 function select(id,click=false){
   const {name,key,camera,button,row}=clips.get(id);
-  const changed=current!==id;
-  const time=pending??(film.ended?0:film.currentTime);
+  const changed=film.getAttribute('src')!==movie(id);
+  const restart=active===flight||((follow||roomReplay)&&click&&!film.paused)||
+    (roomReplay&&original&&film.currentTime>=74/30);
+  const time=restart?0:(pending??(film.ended?0:film.currentTime));
   const paused=film.paused&&time>0&&!film.ended;
   const resume=click&&(!changed||!paused);
   const label=name+' · '+camera;
+  resetFlight();
   if(changed){
     title.textContent=label;
     film.setAttribute('aria-label',label);
@@ -179,22 +368,18 @@ function select(id,click=false){
       clip.button.setAttribute('aria-pressed',String(clip.button===button));
       clip.row.classList.toggle('active',clip.row===row);
     }
-    el('save').href=el('external').href=id+'.mp4';
-    el('save').setAttribute('aria-label','Save '+label+' as MP4');
-    el('error').hidden=true;
-    if(current||id!=='All-Behind'){
-      pending=time;
-      film.poster=id+'.jpg';
-      film.src=id+'.mp4';
-      film.load();
-    }
+    pending=time;
+    film.poster=id+'.jpg';
+    film.src=movie(id);
+    film.load();
     current=id;
-  }
+  }else if(restart)film.currentTime=0;
+  describe();
   if(click && location.hash!=='#'+id){
     try{history.replaceState(null,'','#'+id)}catch(e){location.hash=id}
   }
   film.defaultPlaybackRate=film.playbackRate=rate;
-  if(resume)film.play().catch(()=>{});
+  if(resume)play(film);
   if(click&&stage.getBoundingClientRect().top < -15)title.scrollIntoView({block:'start'});
 }
 film.addEventListener('loadedmetadata',()=>{
@@ -202,31 +387,38 @@ film.addEventListener('loadedmetadata',()=>{
   pending=null;
   film.playbackRate=rate;
 });
-film.addEventListener('keydown',event=>{
-  if(event.key==='ArrowRight'||event.key==='ArrowLeft'){
-    event.preventDefault();
-    step(event.key==='ArrowRight'?1:-1);
-  }
-});
-film.addEventListener('timeupdate',()=>{el('time').textContent=film.currentTime.toFixed(2)+' s'});
-film.addEventListener('error',()=>{if(film.error)el('error').hidden=false});
+film.addEventListener('error',()=>{if(active===film&&film.error)el('error').hidden=false});
+for(const video of [film,flight].filter(Boolean)){
+  video.addEventListener('keydown',event=>{
+    if(event.key==='ArrowRight'||event.key==='ArrowLeft'){
+      event.preventDefault();
+      step(event.key==='ArrowRight'?1:-1);
+    }
+  });
+  video.addEventListener('timeupdate',()=>{
+    if(video===active)el('time').textContent=video.currentTime.toFixed(2)+' s';
+  });
+  video.addEventListener('ratechange',()=>{
+    if(video!==active)return;
+    rate=video.playbackRate;
+    document.querySelectorAll('[data-rate]').forEach(b=>b.setAttribute('aria-pressed',String(Number(b.dataset.rate)===rate)));
+  });
+}
 for(const button of document.querySelectorAll('[data-rate]')){
   button.onclick=()=>{
     rate=Number(button.dataset.rate);
-    film.defaultPlaybackRate=film.playbackRate=rate;
+    active.defaultPlaybackRate=active.playbackRate=rate;
   }
 }
-film.addEventListener('ratechange',()=>{
-  rate=film.playbackRate;
-  document.querySelectorAll('[data-rate]').forEach(b=>b.setAttribute('aria-pressed',String(Number(b.dataset.rate)===rate)));
-});
 function step(delta){
- if(!Number.isFinite(film.duration))return;
- film.pause();
- const frame=Math.floor(film.currentTime*30+.0001);
- film.currentTime=Math.max(0,Math.min(film.duration-1/60,(frame+delta+.01)/30));
+  if(!Number.isFinite(active.duration))return;
+  clearTimeout(hold);
+  active.pause();
+  const frame=Math.floor(active.currentTime*30+.0001);
+  active.currentTime=Math.max(0,Math.min(active.duration-1/60,(frame+delta+.01)/30));
 }
 el('impact').onclick=()=>{
+  resetFlight();
   film.pause();
   if(film.readyState>0)film.currentTime=40.5/30;
   else pending=40.5/30;

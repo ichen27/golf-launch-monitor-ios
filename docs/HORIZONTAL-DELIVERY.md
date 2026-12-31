@@ -1,5 +1,7 @@
 # Horizontal capture in Dimple
 
+> **Deprecated for model use.** The historical environments, model exports and commands below are archived. Use the [current model sources and build instructions](ENVIRONMENTS.md).
+
 The setup diagram has three positions. Trail has two different mounts. **Standard Trail** uses a landscape movie. **Close Trail** and **Lead** use short 960 × 540 impact recordings. A new game remembers the position. Select the closer mount explicitly for its own club and placement instructions. Resuming a round restores the specific capture pipeline and its saved game options.
 
 Range, Course and Closest to the Pin accept regulation shots from each of these cameras. Shot Lab records attempts without starting a game. In the two impact cameras, foam is for detection and replay only. Behind and standard Trail keep their existing foam workflows.
