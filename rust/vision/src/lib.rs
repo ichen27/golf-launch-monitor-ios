@@ -9,6 +9,7 @@ pub mod detector;
 pub mod foam;
 pub mod joint;
 pub mod model;
+pub mod motion;
 pub mod optical;
 pub mod rtx_run;
 pub mod samples;

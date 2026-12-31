@@ -58,14 +58,6 @@ impl Api {
     }
     fn load() -> Result<Option<Self>> {
         let file = std::env::var_os("LEAD_SWSCALE_LIB");
-        #[cfg(test)]
-        let file = file.or_else(|| {
-            let path = rig::pose::archive()
-                .ok()?
-                .1
-                .join("env/lib/python3.12/site-packages/cv2/.dylibs/libswscale.10.1.102.dylib");
-            path.is_file().then(|| path.into_os_string())
-        });
         let Some(path) = file else { return Ok(None) };
         let path = Path::new(&path).canonicalize().map_err(error)?;
         let path = CString::new(path.as_os_str().as_encoded_bytes()).map_err(error)?;

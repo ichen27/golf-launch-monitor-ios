@@ -161,6 +161,35 @@ pub fn pair(
 mod tests {
     use super::*;
     #[test]
+    fn colored_paint_against_mat() -> Result<()> {
+        let mut mat = [45, 95, 55].repeat(90 * 120);
+        assert!(candidates(&mat, 120, 90, true)?.is_empty());
+        for paint in [
+            [245, 125, 20],
+            [245, 220, 30],
+            [148, 32, 15],
+            [210, 40, 119],
+            [128, 202, 20],
+            [240; 3],
+        ] {
+            for y in 34..46 {
+                for x in 44..56 {
+                    let i = (120 * y + x) * 3;
+                    mat[i..i + 3].copy_from_slice(&paint);
+                }
+            }
+            let white = candidates(&mat, 120, 90, false)?;
+            let color = candidates(&mat, 120, 90, true)?;
+            assert_eq!(color, [[49.5, 39.5]]);
+            if paint == [240; 3] {
+                assert_eq!(white, color)
+            } else {
+                assert!(white.is_empty())
+            }
+        }
+        Ok(())
+    }
+    #[test]
     fn four_connected_proposals_and_edge_replication() -> Result<()> {
         let mut frame = vec![0; SIZE];
         for (x, y, p) in [(0, 0, [145, 9, 18]), (4, 4, [200; 3]), (100, 100, [255; 3])] {

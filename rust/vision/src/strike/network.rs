@@ -262,6 +262,8 @@ pub fn train_archived(
     Ok(net)
 }
 #[cfg(test)]
+mod archive;
+#[cfg(test)]
 mod tests {
     use super::*;
     #[test]

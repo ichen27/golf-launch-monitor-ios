@@ -94,16 +94,6 @@ impl Api {
     }
     fn open() -> Result<Self> {
         let file = std::env::var_os("LEAD_MEDIAPIPE_LIB");
-        #[cfg(test)]
-        let file = file.or_else(|| {
-            Some(
-                archive()
-                    .ok()?
-                    .1
-                    .join("env/lib/python3.12/site-packages/mediapipe/tasks/c/libmediapipe.dylib")
-                    .into_os_string(),
-            )
-        });
         let file =
             file.ok_or("set LEAD_MEDIAPIPE_LIB to the MediaPipe Tasks 1.4.0 native library")?;
         let file = Path::new(&file).canonicalize().map_err(error)?;
