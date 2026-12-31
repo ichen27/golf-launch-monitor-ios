@@ -159,7 +159,7 @@ fn quantile(rows: &[[f64; 4]], fraction: f64) -> Option<[f64; 4]> {
         a + (b - a) * j.fract()
     }))
 }
-fn rear_stats(rows: &[&Value]) -> Result<Value> {
+pub(super) fn rear_stats(rows: &[&Value]) -> Result<Value> {
     let hits = select(rows, "miss", false);
     let mut raw = vec![];
     let mut errors = vec![];
@@ -230,6 +230,22 @@ fn report(rows: &[&Value]) -> Value {
     json!({"total":shots(rows),"clubs":groups(rows,"club",shots),"shots":groups(rows,"kind",shots),"trials":rows})
 }
 
+fn verify_release_trial(row: &Value, job: &matrix::Job) -> Result<()> {
+    let (seed, club, kind, foam) = job;
+    // The shuffled foam flag is only a request. Long-drive and putting
+    // scenarios always switch back to regulation in the shot sampler.
+    let assignment = matrix::sample(club, kind, u64::from(*seed), *foam, None, None)?;
+    if row["seed"] != *seed
+        || row["club"] != *club
+        || row["kind"] != *kind
+        || row["foam"] != assignment["foam"]
+        || row["miss"] != assignment["miss"]
+    {
+        return Err(format!("unexpected BallNet v0.1.0 assignment for {seed}").into());
+    }
+    Ok(())
+}
+
 pub struct Study<'a> {
     pub weights: &'a Path,
     pub workers: usize,
@@ -298,11 +314,27 @@ impl Study<'_> {
         Ok(json!({"summary":colors(&rows.iter().collect::<Vec<_>>()),"clips":rows}))
     }
     pub fn matrix(&self, folder: &Path) -> Result<Value> {
-        let files: Vec<_> = matrix::training_plan("test")?
+        self.matrix_plan(folder, matrix::training_plan("test")?, false)
+    }
+    /// The v0.1.0 release has 979 clips. The later curriculum adds another
+    /// 928. Only the explicit release reader accepts the original schedule.
+    pub fn ballnet_v010(&self, folder: &Path) -> Result<Value> {
+        self.matrix_plan(folder, matrix::plan("test")?, true)
+    }
+    fn matrix_plan(&self, folder: &Path, jobs: Vec<matrix::Job>, release: bool) -> Result<Value> {
+        let files: Vec<_> = jobs
             .iter()
             .map(|row| folder.join(format!("{}.npz", row.0)))
             .collect();
+        if release && (files.len() != 979 || clips(folder, ".npz")? != files) {
+            return Err("expected the complete 979-clip BallNet v0.1.0 test split".into());
+        }
         let rows = self.run(&files, Protocol::Shots)?;
+        if release {
+            for (row, job) in rows.iter().zip(&jobs) {
+                verify_release_trial(row, job)?;
+            }
+        }
         Ok(report(&rows.iter().collect::<Vec<_>>()))
     }
     pub fn exposure(&self, root: &Path, count: usize) -> Result<Value> {
@@ -334,7 +366,7 @@ impl Study<'_> {
         )
     }
 }
-fn clips(folder: &Path, suffix: &str) -> Result<Vec<PathBuf>> {
+pub(super) fn clips(folder: &Path, suffix: &str) -> Result<Vec<PathBuf>> {
     let mut files = vec![];
     for entry in fs::read_dir(folder)? {
         let file = entry?.path();
@@ -351,3 +383,43 @@ fn clips(folder: &Path, suffix: &str) -> Result<Vec<PathBuf>> {
 
 #[cfg(test)]
 mod tests;
+
+impl BallNet {
+    /// Original 10 cm rear-camera comparison, paired by archived clip name.
+    pub fn rear_height(
+        &self,
+        folder: &Path,
+        correction: &Rear,
+        benchmark: &Value,
+    ) -> Result<Vec<Value>> {
+        use lead::spin_evidence::{dual::scene::Renderer, simulation::images::library};
+        let renderer = Renderer::new(960, 540, false)?;
+        let clips = benchmark["clips"]
+            .as_array()
+            .ok_or("missing comparison clips")?;
+        let mut rows = Vec::with_capacity(clips.len());
+        for (i, row) in clips.iter().enumerate() {
+            let name = row["clip"].as_str().ok_or("missing comparison name")?;
+            if Path::new(name).file_name().and_then(|p| p.to_str()) != Some(name) {
+                return Err("expected a local clip".into());
+            }
+            let info = Clip::read(&folder.join(name))?.info;
+            let low = Video::from_clip(library::rear_height(&renderer, &info, 0.10)?)?;
+            let lens = Lens::parse(&low.info["camera"])?;
+            let points = self.detect(&low.frames, low.w, low.h, None)?;
+            let (track, base) = track::measure(&lens, &points, false, 5.)?;
+            let pred = correction.correct(&track, base)?;
+            let errors = if row["miss"] == true {
+                None
+            } else if let Some(v) = pred {
+                Some(distance(v, serde_json::from_value(row["actual"].clone())?))
+            } else {
+                None
+            };
+            rows.push(json!({"id":i,"indoor":info["inside"],"club":info["club"],"miss":row["miss"],
+                "height":info["camera"]["eye"][2],"ref_error":row["error"],"ref_read":!row["estimate"].is_null(),
+                "low_read":pred.is_some(),"low_error":errors,"rest":track::associate(&lens,&points,false).0.is_some(),"n":track.len()}));
+        }
+        Ok(rows)
+    }
+}

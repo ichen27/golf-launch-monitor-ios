@@ -6,6 +6,7 @@ use std::{
     io,
 };
 use zip::{write::SimpleFileOptions, CompressionMethod, ZipWriter};
+pub mod release;
 
 struct Block {
     input: Examples,

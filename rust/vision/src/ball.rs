@@ -33,7 +33,9 @@ pub struct Video {
 }
 impl Video {
     pub fn read(path: &Path) -> Result<Self> {
-        let clip = Clip::read(path)?;
+        Self::from_clip(Clip::read(path)?)
+    }
+    pub fn from_clip(clip: Clip) -> Result<Self> {
         let mut frames = Vec::new();
         let mut w = 0;
         let mut h = 0;
@@ -314,7 +316,9 @@ fn original_weights() -> Result<()> {
     }
     Ok(())
 }
+pub mod historical;
 pub mod score;
 pub mod sheet;
 pub mod study;
+pub mod timing;
 pub mod training;
