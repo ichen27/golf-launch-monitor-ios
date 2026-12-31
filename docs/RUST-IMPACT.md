@@ -82,7 +82,7 @@ lead fit-scenes "$RUN/evidence" "$PATHS" 2026-12-22 "$RUN/response/choices.json"
 lead generate "$SHOTS" "$RUN/folds.json" "$RUN/scene-fit" "$PILOT" "$PACKAGE" "$RUN/scenes"
 ```
 
-The scene command needs the original, verified camera pilot and private coupled motion package described in [Lead deliveries](LEAD-DELIVERIES.md). The pilot supplies camera and rig templates. Newly computed launch, trajectories and labels are bound to the new fit digest. The archive's exploratory fit used combined for both driver scenarios and residual_load for the iron. The development-selected drivers used residual. Record which choice file was used. Inspect every diagnostic before training. Generated OpenUSD stages do not constitute rendered, approved detector data.
+To reproduce the dated Ultra Wide controls, build a [four-venue pilot](LEAD-PHYSICS.md#repeat-privately) with the same generation fit and private coupled motion package. Set `PILOT` to its collection root. The original verified pilot still works with its frozen fit. The pilot supplies camera and rig templates. Newly computed launch, trajectories and labels are bound to the new fit digest. The archive's exploratory fit used combined for both driver scenarios and residual_load for the iron. The development-selected drivers used residual. Record which choice file was used. Inspect every diagnostic before training. Generated OpenUSD stages do not constitute rendered, approved detector data.
 
 ## Reproduction checks and limits
 

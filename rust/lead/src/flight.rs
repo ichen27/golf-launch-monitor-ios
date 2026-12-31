@@ -6,6 +6,9 @@ use serde::Deserialize;
 use serde_json::{json, Value};
 use std::f64::consts::PI;
 
+mod indoor;
+pub use indoor::{PilotRooms, HOME_WALL_CENTER, HOME_WALL_SIZE};
+
 pub(crate) const G: f64 = 9.80665;
 pub(crate) const K: f64 = 0.4; // inertia / (mass * radius²)
 pub(crate) const STICK: f64 = K / (1.0 + K);
@@ -676,19 +679,24 @@ impl Trace {
 /// Nonpositive elevation is an extrapolation for teed diagnostic shots only.
 /// Start above the turf and locate the first crossing before applying any bounce.
 pub fn simulate(bundle: &Value, scene: &Value, launch: Launch) -> Result<Value, String> {
+    let hit = scene["hit"].as_bool().ok_or("missing hit indicator")?;
+    if hit && !matches!(scene["venue"].as_str(), Some("Fairway" | "Range")) {
+        return Err("outdoor scenes only, indoor hits require venue barrier geometry".into());
+    }
+    scene_trace(bundle, scene, hit.then_some(launch))
+}
+
+fn scene_trace(bundle: &Value, scene: &Value, launch: Option<Launch>) -> Result<Value, String> {
     let env = Conditions::deserialize(&scene["conditions"])
         .map_err(|e| format!("scene conditions: {e}"))?;
     env.validate()?;
     let surface = env.surface_parameters()?;
-    if !scene["hit"].as_bool().ok_or("missing hit indicator")? {
+    let Some(launch) = launch else {
         let rest = [0., 0., R + env.tee_m];
         return Ok(
             json!({"times_s":[0.,0.2],"positions_m":[rest,rest],"events":[],"phases":["still","still"]}),
         );
-    }
-    if !matches!(scene["venue"].as_str(), Some("Fairway" | "Range")) {
-        return Err("outdoor scenes only, indoor hits require venue barrier geometry".into());
-    }
+    };
     track(&bundle["flight"], launch, &env, surface, FPS as u32)
 }
 

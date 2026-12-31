@@ -9,6 +9,27 @@ use std::io;
 use std::path::{Path, PathBuf};
 
 pub const PLAN_SHA256: &str = "1baf571c1da177bde83b3a702658c52c7acfa12136bc01278bd72dd191826a71";
+pub fn relative(base: &Path, file: &Path) -> Result<String, String> {
+    let (base, file) = (
+        base.canonicalize().map_err(|e| e.to_string())?,
+        file.canonicalize().map_err(|e| e.to_string())?,
+    );
+    let common = base
+        .components()
+        .zip(file.components())
+        .take_while(|(a, b)| a == b)
+        .count();
+    let mut path = PathBuf::new();
+    for _ in base.components().skip(common) {
+        path.push("..")
+    }
+    path.extend(file.components().skip(common));
+    let name = path.to_str().ok_or("invalid path")?;
+    if name.contains(['@', '\n', '\r']) {
+        return Err("unsupported asset path".into());
+    }
+    Ok(name.to_owned())
+}
 const VENUES: [&str; 4] = ["Fairway", "Range", "Home", "Bay"];
 
 fn direct(path: &Path) -> Result<(), String> {
@@ -31,7 +52,7 @@ fn digest(path: &Path) -> Result<Sha256, String> {
 
 // In the approved package, each sorted relative path plus NUL is followed
 // by its raw 32-byte digest. Changing a name alone also changes the receipt.
-fn fingerprint(base: &Path, mut files: Vec<PathBuf>) -> Result<String, String> {
+pub(crate) fn fingerprint(base: &Path, mut files: Vec<PathBuf>) -> Result<String, String> {
     files.sort();
     let mut hash = Sha256::new();
     for path in files {
@@ -49,7 +70,7 @@ fn fingerprint(base: &Path, mut files: Vec<PathBuf>) -> Result<String, String> {
     Ok(format!("{:x}", hash.finalize()))
 }
 
-fn files_under(dir: &Path, paths: &mut Vec<PathBuf>, venue: bool) -> Result<(), String> {
+pub(crate) fn files_under(dir: &Path, paths: &mut Vec<PathBuf>, venue: bool) -> Result<(), String> {
     direct(dir)?;
     for entry in fs::read_dir(dir).map_err(|e| e.to_string())? {
         let path = entry.map_err(|e| e.to_string())?.path();
@@ -82,7 +103,7 @@ fn read(path: &Path) -> Result<Vec<u8>, String> {
     fs::read(path).map_err(|e| e.to_string())
 }
 
-fn verify_rig(root: &Path, expected: &Value) -> Result<(), String> {
+pub(crate) fn verify_rig(root: &Path, expected: &Value) -> Result<(), String> {
     let mut files = BTreeMap::new();
     for name in [
         "assets/blue_R.usdc",

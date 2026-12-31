@@ -3,7 +3,7 @@
 //! It has no weights or access to target positions via the request.
 use crate::{
     archive::{self, COUNT, HEIGHT, HZ, IMPACT, WIDTH},
-    compact,
+    compact, dataset,
 };
 use serde::Serialize;
 use serde_json::{json, Value};
@@ -93,47 +93,17 @@ fn digest(bytes: &[u8]) -> String {
 }
 
 fn manifest(dir: &Path) -> Result<Value> {
-    if !dir.symlink_metadata()?.is_dir() {
-        return Err("expected a regular Lead clip directory".into());
-    }
-    for entry in fs::read_dir(dir)? {
-        if entry?.file_type()?.is_symlink() {
-            return Err("unexpected link in Lead clip".into());
-        }
-    }
-    let record: Value = serde_json::from_slice(&fs::read(dir.join("manifest.json"))?)?;
-    let id = archive::identifier(&record["clip_id"])?;
-    let motion = archive::identifier(&record["motion_id"])?;
-    archive::check_split(motion, &record["split"])?;
-    if dir.file_name().and_then(|s| s.to_str()) != Some(id)
-        || record["schema"] != "dimple-lead-physics-review-v1"
-        || record["review_only"] != true
-        || record["clock_hz"].as_f64() != Some(HZ)
-        || record["diagnostic"] != false
-        || id.contains("-Home-")
-    {
+    let record = dataset::manifest(dir)?;
+    if record["diagnostic"] != false {
         return Err("expected non-diagnostic Lead review capture".into());
     }
     Ok(record)
 }
 
 fn targets(dir: &Path, record: &Value) -> Result<(Vec<Frame>, f64)> {
-    if record["split"] == "test" {
-        return Err("held-out labels excluded".into());
-    }
-    let data = fs::read(dir.join("targets.json"))?;
-    if record["targets_sha256"] != digest(&data) {
-        return Err("substituted Lead targets".into());
-    }
-    let scene: Value = serde_json::from_slice(&data)?;
-    let (hit, tick) = archive::review_frames(&scene)?;
-    if record.get("impact_s") != Some(&json!(hit.then_some(0.)))
-        || record.get("impact_tick") != Some(&json!(hit.then_some(tick)))
-    {
-        return Err("inconsistent contact tick".into());
-    }
+    let labels = dataset::review_frames(dir, record)?;
     let mut frames = Vec::with_capacity(COUNT);
-    for frame in scene["frames"].as_array().ok_or("missing frames")? {
+    for frame in &labels {
         if !frame["club_visible"].is_boolean() || !frame["ball_visible"].is_boolean() {
             return Err("unverified landmark visibility".into());
         }
@@ -149,9 +119,7 @@ fn targets(dir: &Path, record: &Value) -> Result<(Vec<Frame>, f64)> {
     }
     Ok((
         frames,
-        scene["frames"][0]["readout_s"]
-            .as_f64()
-            .ok_or("missing readout")?,
+        labels[0]["readout_s"].as_f64().ok_or("missing readout")?,
     ))
 }
 

@@ -1,31 +1,19 @@
 # From launch to a timed ball track
 
-The [Lead trajectory adapter](../vision/lead_physics/trajectory.py) takes launch speed in mph, elevation and direction in degrees, spin in rpm and tilt in degrees. A positive heading points right, and positive tilt sends lift to the right. The adapter has no access to the historical shot's landing or video at prediction time.
+The [Lead trajectory adapter](../rust/lead/src/flight.rs) takes launch speed in mph, elevation and direction in degrees, spin in rpm and tilt in degrees. A positive heading points right, and positive tilt sends lift to the right. The adapter has no access to the historical shot's landing or video at prediction time.
 
 ## Try the unfitted control
 
-Use the [project Python environment](../README.md). The example uses public coefficients and includes a separate test of an absorbing practice screen.
+Run the [Rust example](../rust/lead/examples/trajectory.rs) from the repository root. It uses public coefficients, then varies wind, grade and elevation and checks an absorbing practice screen.
 
 ```sh
-python - <<'PY'
-from vision.lead_physics.trajectory import simulate
-
-launch = [158, 12, 0, 2650, 0]
-for conditions in [
-    {},
-    dict(elevation_m=1350, slope=0.0175, wind_mps=[-2, 3], surface="rough"),
-    dict(net_m=3.1, surface="mat"),
-]:
-    track = simulate(None, launch, tee_m=0.035, **conditions)
-    print(track["summary"])
-    print([(e["kind"], round(e["time_s"], 5)) for e in track["events"]])
-PY
-python -m unittest tests.test_lead_trajectory
+cargo run --locked --manifest-path rust/lead/Cargo.toml --example trajectory
+cargo test --locked --manifest-path rust/lead/Cargo.toml flight::
 ```
 
-For private generation, `fit(rows, through="YYYY-MM-DD")` takes the original output rows from [the hybrid loader](../vision/hybrid/data.py). The cutoff is inclusive and applies before the label filters or any fitting. `simulate(bundle["flight"], launch, **conditions)` uses the fitted states from [the generation bundle](../vision/lead_physics/fit.py). Only an explicit `None` selects the unfitted control. Keep fits and recordings private.
+For private scenes, [fit a generation snapshot](RUST-IMPACT.md#fit-scenes). The inclusive recording cutoff applies before any fitting. Pass the fit's `flight` object to `flight::trajectory` as `Some(&state)`. Only `None` selects the unfitted control. Keep fits and recordings private.
 
-The air fit uses all supported launch and flight pairs up to the cutoff. The ground fit requires a supported launch, flight summary and total from the same record. Ground training gets terminal speed from the fitted air law. Both use the unchanged [selection and training functions](../vision/hybrid/experiment.py). The two fits are for generation. Test a frozen model on new dates before adding those dates to the next fit.
+The [air fit](../rust/lead/src/impact/scene_fit.rs) includes supported launch and flight pairs up to the cutoff. The ground fit requires launch, flight summary and total from the same record. Ground training uses terminal speed from the fitted air law. Test a frozen model on new dates before adding those dates to the next fit.
 
 ## Clock and labels
 
@@ -38,7 +26,7 @@ The center starts at `[0, 0, 0.021335 + tee_m]` in metres. Axes are forward, rig
 
 ## Shared physics and scenario assumptions
 
-[Air training](HYBRID-AIR.md) learns the bounded `rbf_ridge` force map. The adapter evaluates the same coefficients and calls [Dimple's midpoint step](../flight.py) every 10 ms in a uniformly moving air frame. Drag and lift respond to velocity relative to wind. The two wind components are forward and right in m/s. Elevation changes both forces via the pressure ratio in [Arc Lab weather](https://github.com/ichen27/arc-lab/blob/d128cf57f7b26e5ba47178a47f69f01c1f43b1a2/packages/physics/weather.js), using the first [standard atmosphere layer](https://ntrs.nasa.gov/api/citations/20050207438/downloads/20050207438.pdf#page=39). Density at sea level remains 1.184 kg/m³. This approximation holds local temperature and composition fixed. It is separate from ground height and excludes gusts and wind shear. Spin decays at 0.04 per second before landing.
+[Air training](HYBRID-AIR.md) learns the bounded `rbf_ridge` force map. The adapter evaluates the same coefficients and calls [Dimple's midpoint step](../rust/lead/src/flight.rs) every 10 ms in a uniformly moving air frame. Drag and lift respond to velocity relative to wind. The two wind components are forward and right in m/s. Elevation changes both forces via the pressure ratio in [Arc Lab weather](https://github.com/ichen27/arc-lab/blob/d128cf57f7b26e5ba47178a47f69f01c1f43b1a2/packages/physics/weather.js), using the first [standard atmosphere layer](https://ntrs.nasa.gov/api/citations/20050207438/downloads/20050207438.pdf#page=39). Density at sea level remains 1.184 kg/m³. This approximation holds local temperature and composition fixed. It is separate from ground height and excludes gusts and wind shear. Spin decays at 0.04 per second before landing.
 
 A bracketed crossing finds first contact with the supported-center plane `z = 0.021335 + slope × x`. Grade is a uniform longitudinal section with no cross slope. The model uses a vertical radius offset, consistent with a supplied center-height profile. A mesh floor and that profile need independent registration if used for close-ups. A launch below the local tangent without a tee is unsupported. A grade exceeding available rolling resistance cannot yield a stationary endpoint.
 
