@@ -48,7 +48,7 @@ Each evaluation of the neural objective solves the ridge readout $W$ exactly in 
 
 Score predictions by integrating the nonlinear trajectory again at 10 ms. Poor linearization or clipping can hurt the result. The outputs are radial carry, signed right displacement, peak height, flight time and descent, with terminal speed optionally appended for the ground model. Invalid launches and landings behind the starting line remain missing. Keep predictions from supplied normalized launch separate from the end-to-end club prediction. Simulator agreement still requires independent outdoor testing before any physical accuracy claim.
 
-Run `python -m unittest tests.test_architecture_air tests.test_hybrid_air` with the repository's Python dependencies. The synthetic checks cover the analytic gradient against finite differences with a fresh readout solve, reproducibility, unsupported inputs, JSON replay, symmetry, terminal speed and force bounds.
+Run `python -m unittest tests.test_architecture_air` for the historical comparison and `cargo test --locked --manifest-path rust/lead/Cargo.toml impact::air` for the [Rust air solver](RUST-IMPACT.md). The synthetic checks cover the analytic gradient against finite differences with a fresh readout solve, reproducibility, unsupported inputs, JSON replay, symmetry, terminal speed and force bounds.
 
 ## Limit at negligible spin
 

@@ -12,34 +12,30 @@ Start with a forward prediction of the ball's velocity and spin at separation fr
 
 ## Build a private inventory
 
-Python 3.13 with time zone data is sufficient. From the repository root, supply historical TrackMan CSV and native activity JSON paths. Use original activities once. Scorecards, normalized replays, simulations and video derivatives would double count or contaminate the inputs. Use a fresh destination under an existing private directory.
+Build the [Rust CLI](RUST-IMPACT.md). Put each original TrackMan CSV or native activity JSON path on its own line in a private text file. Include each export once. Exclude scorecards, normalized replays, simulations and video derivatives to avoid double counting. Supply a fresh destination under an existing private directory.
 
 ```sh
-python - /private/data/run-01 /private/data/Trackman-Shots.csv /private/data/Simulator.json <<'PY'
-from sys import argv
-from vision.impact_dataset import write_inventory
-report = write_inventory(argv[2:], argv[1])
-print(report["by_activity"])
-PY
+lead evidence /private/paths.txt /private/run-01
+lead verify-evidence /private/run-01
 ```
 
-The [reader](../vision/impact_sources.py) accepts the raw export fields in its delivery and launch maps. CSV uses mph, degrees, mm and rpm. Native VIRTUAL_RANGE and SIMULATOR use m/s and metres before conversion. A missing numeric reading is null or a blank CSV field. Malformed records and duplicate identities fail the import. The key uses the original measurement ID or a separate shot-key namespace. Check provenance for copies exported with different or missing IDs.
+The [reader](../rust/lead/src/impact/evidence.rs) accepts the raw export fields in its delivery and launch maps. CSV uses mph, degrees, mm and rpm. Native VIRTUAL_RANGE and SIMULATOR use m/s and metres before conversion. A missing numeric reading is null or a blank CSV field. Malformed records and duplicate identities fail the import. The key uses the original measurement ID or a separate shot-key namespace. Check provenance for copies exported with different or missing IDs.
 
 - `shots.jsonl` keeps the raw reading in the units above, one-based source and row, activity, date, selected club, handedness, flags and target masks. Keys are private. Never pass identity, date, flags, split, launch targets or landing to a club-only predictor.
 - `summary.json` records input hashes in order, output hash and coverage. Compare these before pooling runs. A different source list or label policy needs a separate version. The files and any surveys stay outside Git.
-- The [screen](../vision/impact_dataset.py) treats a blank CSV warning field or a null JSON warning value as no exported warning. Missing quality metadata, unrecognized warnings and suspected ghost shots block labels. A spin-rate or spin-fit warning masks rate. For joint spin supervision require **both** rate and axis. A carry flag alone does not invalidate observed launch speed.
+- The [screen](../rust/lead/src/impact/evidence.rs) treats a blank CSV warning field or a null JSON warning value as no exported warning. Missing quality metadata, unrecognized warnings and suspected ghost shots block labels. A spin-rate or spin-fit warning masks rate. For joint spin supervision require **both** rate and axis. A carry flag alone does not invalidate observed launch speed.
 - `velocity_candidate` requires usable speed and both angles. `impact_velocity_candidate` also needs the selected club, club speed, attack, path, face, dynamic loft and two strike offsets. `impact_full_candidate` adds spin rate and axis. Candidates can still have uncertain club identity, handedness, units or geometry. Audit these before fitting. Preserve unsupported examples with reasons, including failed solver calls.
 
 ## Test a measured face
 
 The former generic ellipse describes one solver's supported inputs. It has no vote in observation quality. Keep the original coordinates even for shots that solver cannot run. Do not clamp, infer a perimeter from successful shots or replace a missing reading with an alternative chosen by outcome.
 
-Pass an independent equipment log as `heads={shot_key: head_id}` and measured outlines as `outlines={head_id: survey}` to `write_inventory`. The optional `surveys.json` preserves those inputs. Each survey gives a `head_id`, nonempty measurement reference `source`, ordered simple polygon `vertices_mm` and nonnegative `uncertainty_mm` covering measurement and registration uncertainty. Register the face perimeter in the strike frame first. Both use a shared origin, positive toward toe and high, in millimetres. An equipment label such as Driver cannot establish this mapping.
+Pass a JSON file containing `heads` (shot key to head ID) and `outlines` (head ID to survey) as the last argument to `lead evidence`. The optional `surveys.json` preserves those inputs. Each survey gives a `head_id`, nonempty measurement reference `source`, ordered simple polygon `vertices_mm` and nonnegative `uncertainty_mm` covering measurement and registration uncertainty. Register the face perimeter in the strike frame first. Both use a shared origin, positive toward toe and high, in millimetres. An equipment label such as Driver cannot establish this mapping.
 
-[The classifier](../vision/face_outline.py) reports unknown when an observation or matching survey is absent, edge within the uncertainty band on either side, otherwise inside or outside. This is a projected point check. A ball can contact an edge or another surface. A curved head requires a documented mapping to the plane. Validate against independent strike marks with the exact head before changing contact behavior.
+[The classifier](../rust/lead/src/impact/evidence.rs) reports unknown when an observation or matching survey is absent, edge within the uncertainty band on either side, otherwise inside or outside. This is a projected point check. A ball can contact an edge or another surface. A curved head requires a documented mapping to the plane. Validate against independent strike marks with the exact head before changing contact behavior.
 
 Run the synthetic checks, including the equipment example, without any private files.
 
 ```sh
-python -m unittest tests.test_impact_sources tests.test_face_outline tests.test_impact_dataset
+cargo test --manifest-path rust/lead/Cargo.toml --locked impact::evidence
 ```

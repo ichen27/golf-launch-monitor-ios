@@ -50,6 +50,6 @@ The reweighted loss takes one weight per shot from the norm of its scaled residu
 
 ## Checks and limits
 
-Run `python -m unittest tests.test_hybrid_air` for the synthetic controls. They check mirror symmetry, the public baseline, finite-domain handling, dissipation, zero-spin lift, landing speed in a vacuum, refitting and JSON replay. The optional `flight.simulate(..., include_speed=True)` appends terminal speed in m/s after any optional forward-distance column.
+Run `cargo test --locked --manifest-path rust/lead/Cargo.toml impact::air` for the synthetic controls. They check mirror symmetry, the public baseline, finite-domain handling, dissipation, zero-spin lift, landing speed in a vacuum, refitting and JSON replay. The optional `flight.simulate(..., include_speed=True)` appends terminal speed in m/s after any optional forward-distance column.
 
 The learned coefficients may absorb simulator conventions, calibration errors and unmodeled motion. The dynamic and static variants both depend on initial conditions. Neither identifies a unique material property. Physical validation requires independently observed launch and timed flight in known conditions, including first landing. Evaluate predicted launch through the frozen air model separately from supplying TrackMan launch.
