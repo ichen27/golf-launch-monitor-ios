@@ -3,6 +3,12 @@
 use super::*;
 use lead::score::Metric;
 
+pub fn controls_report(out: &Path) -> Result<()> {
+    let rows = lead::observations::truth::fixtures()?;
+    println!("Strike controls {}", save(out, &rows)?);
+    Ok(())
+}
+
 fn labels(root: &Path, case: &Value) -> Result<Value> {
     let dir = root.join("scenes").join(string(&case["id"])?);
     let scene: Value = serde_json::from_slice(&checked(&dir.join("scene.json"), &case["sha256"])?)?;

@@ -48,6 +48,9 @@ impl Label {
 /// Score the saved predictor arrays. Diagnostic outputs and synthetic pose
 /// labels are deliberately ignored here.
 fn flight_features(labels: &[Label], predictions: &Value) -> Result<Value, String> {
+    let mut location = Metric::default();
+    let mut shots = BTreeMap::new();
+    let mut xy_counts = [0usize; 2];
     let mut final_stats = BTreeMap::<&str, Metric>::new();
     let mut raw = BTreeMap::<&str, Metric>::new();
     let mut paired_raw = BTreeMap::<&str, Metric>::new();
@@ -58,6 +61,26 @@ fn flight_features(labels: &[Label], predictions: &Value) -> Result<Value, Strin
         let final_pred: crate::fusion::Prediction =
             serde_json::from_value(p.clone()).map_err(|e| e.to_string())?;
         let named = crate::observations::outputs(&final_pred);
+        let reference = v
+            .tm_impact_offset_mm
+            .zip(v.tm_impact_height_mm)
+            .map(|(x, y)| [x, y]);
+        let estimated = final_pred.club.map(|c| [c[5], c[6]]);
+        let error = reference
+            .zip(estimated)
+            .map(|([x, y], [u, z])| (x - u).hypot(y - z));
+        // The label and estimate counters refer to complete 2D points.
+        // Their intersection contributes unsigned distances only.
+        xy_counts[0] += usize::from(estimated.is_some());
+        xy_counts[1] += usize::from(reference.is_some());
+        if let Some(e) = error {
+            location.add(Some(e), Some(0.));
+        }
+        shots.insert(
+            v.stroke,
+            json!({"reference_mm":reference,"estimated_mm":estimated,
+            "distance_mm":error,"surface_reference":null}),
+        );
         let g = &p["solve"];
         let motion = [
             &g["launch"][0],
@@ -90,6 +113,11 @@ fn flight_features(labels: &[Label], predictions: &Value) -> Result<Value, Strin
             }
         }
     }
+    let mut distance = location.report(Some(5.));
+    // Component bias has a sign. A Euclidean distance does not.
+    distance["estimates"] = json!(xy_counts[0]);
+    distance["labels"] = json!(xy_counts[1]);
+    distance.as_object_mut().unwrap().remove("bias");
     let report = |stats: BTreeMap<&str, Metric>| {
         json!(stats
             .into_iter()
@@ -99,7 +127,9 @@ fn flight_features(labels: &[Label], predictions: &Value) -> Result<Value, Strin
     Ok(
         json!({"schema":"lead-main-features-v1","prediction":report(final_stats),"geometry":report(raw),
         "paired_prediction":report(paired_final),"paired_geometry":report(paired_raw),
-        "spin_without_flag":report(unflagged_spin)}),
+        "spin_without_flag":report(unflagged_spin),
+        "strike":{"schema":"lead-strike-comparison-v1","axes":["toe","high"],"within_radius_mm":5.,
+             "distance_mm":distance,"shots":shots}}),
     )
 }
 
@@ -227,7 +257,7 @@ mod tests {
     use super::*;
     #[test]
     fn feature_report_uses_signed_arrays_and_ignores_unpaired_labels() {
-        let labels = vec![Label {
+        let mut labels = vec![Label {
             stroke: 20,
             camera: "Lead".into(),
             reduced_accuracy: "SpinAxis".into(),
@@ -252,6 +282,9 @@ mod tests {
             "observations":{"estimates":{"attack_deg":100.}}
         }}}});
         let s = flight_features(&labels, &input).unwrap();
+        assert_eq!(s["strike"]["distance_mm"]["estimates"], 1);
+        assert_eq!(s["strike"]["distance_mm"]["n"], 0);
+        assert!(s["strike"]["shots"]["20"]["distance_mm"].is_null());
         let pred = &s["prediction"];
         assert_eq!(pred["attack_deg"]["bias"], -1.);
         assert_eq!(pred["path_deg"]["bias"], 1.);
@@ -264,6 +297,12 @@ mod tests {
         assert_eq!(s["geometry"]["attack_deg"]["bias"], -3.);
         assert_eq!(s["paired_geometry"]["attack_deg"]["bias"], -3.);
         assert_eq!(s["paired_prediction"]["attack_deg"]["bias"], -1.);
+        labels[0].tm_impact_offset_mm = Some(-7.);
+        labels[0].tm_impact_height_mm = Some(4.);
+        let paired = flight_features(&labels, &input).unwrap();
+        assert_eq!(paired["strike"]["distance_mm"]["n"], 1);
+        assert_eq!(paired["strike"]["distance_mm"]["mae"], 5.);
+        assert_eq!(paired["strike"]["distance_mm"]["within"], 1);
         assert!(s["spin_without_flag"]["spin_axis_deg"].is_null());
     }
 

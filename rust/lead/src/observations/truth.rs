@@ -8,6 +8,8 @@ use crate::{
 };
 use glam::{DMat3, DVec3};
 use serde_json::{json, Value};
+mod first;
+pub use first::fixtures;
 mod stage;
 #[cfg(test)]
 mod tests;
@@ -237,6 +239,7 @@ pub fn labels(scene: &Value, instant: &Value, stage: &str) -> Result<Value, Stri
         "schema":"dimple-lead-main-synthetic-observations-v1","synthetic_only":true,
         "review_only":true,"diagnostic":scene["diagnostic"],"split":scene["split"],"clip_id":scene["clip_id"],
         "head":scene["head"],"frames":frames,
+        "mesh_contact":first::audit(scene["head"].as_str().ok_or("missing head")?,&layer,&cam,head.strike)?,
         "impact":{"frame_index":12,"time_s":0.0,"contact":point(&cam,contact),"delivery":delivery,
             "strike_velocity_mps":v.to_array(),"visual_face_inside":scene["audit"]["visual_face_inside"],
             "simulated_separation":{"speed_mph":speed,"launch_deg":launch,"direction_deg":dir,"spin_rpm":rpm,"spin_axis_deg":spin_axis}},

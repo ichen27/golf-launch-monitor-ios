@@ -44,7 +44,7 @@ fn lathe(name: &'static str, rows: &[(f64, f64)], finish: &'static str) -> Mesh 
     Mesh::new(name, points, faces, finish)
 }
 
-fn shaft(club: &str) -> Result<Vec<Mesh>> {
+pub(crate) fn shaft(club: &str) -> Result<Vec<Mesh>> {
     let base = 0.100 - spec(club)?.shaft_span_m;
     let wood = matches!(club, "Driver" | "3W" | "5W");
     let mut profile = vec![(base + 0.035, 0.0046)];
@@ -302,7 +302,7 @@ fn crown(spec: Spec) -> Result<Vec<Mesh>> {
     ])
 }
 
-fn head(club: &str, lefty: bool) -> Result<Vec<Mesh>> {
+pub(crate) fn head(club: &str, lefty: bool) -> Result<Vec<Mesh>> {
     let (origin, basis) = face(club, lefty)?;
     let data = spec(club)?;
     let wood = matches!(club, "Driver" | "3W" | "5W");
