@@ -75,7 +75,7 @@ Use [1× Main](../docs/LEAD-MAIN.md) in landscape. Lead requires the physical re
 
 In horizontal Play setup, turn the top edge of the phone to the left. Follow the arrow over the preview. Two arrows adjust downward tilt. A single arrow identifies the end to raise. When the bar turns green, keep the stand still. A green level means the phone angle is ready. Wait for the measured stereo height before aiming. **Use manual height** switches to manual setup.
 
-Lead with Main accepts 45–75° down and roll within ±1.5°. Older Close Trail recordings used 52.38° down within 3° and standard Trail used a more upright mount. Keep each recording’s original camera settings.
+Standard Lead with Main accepts 45–75° down and roll within ±1.5°. The [1× field build](../docs/LEAD-MOUNTS.md) also supports 38–47° down with roll within ±6° for rightward shots when there is enough room to track the ball. Center one regulation ball in the dashed box and follow the live guide. Older Close Trail recordings used 52.38° down within 3° and standard Trail used a more upright mount. Keep each recording’s original camera settings.
 
 The setup uses three synchronized pairs and checks surface agreement across frames and regions. It then checks the 1080p Main view against setup landmarks, gravity and a short measurement of delivered frame times. A matched view alone cannot supply a height. Verified height and focal length set the scale of the camera geometry. The existing impact models and their training ranges still apply. A single high-speed view cannot directly measure every airborne depth, club point or body joint.
 

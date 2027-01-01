@@ -343,7 +343,7 @@ struct StrikeView: View {
       } else if monitor.mountIssue != nil {
         VStack(spacing: 4) {
           Label("Align camera", systemImage: "level").font(.subheadline.bold())
-          Text(monitor.close ? "52° down · ±1.5° roll" : "\(monitor.leadAngleRange) down · ±1.5° roll").font(.caption)
+          Text(monitor.close ? "52° down · ±1.5° roll" : monitor.leadMountGuide).font(.caption)
         }
         .foregroundStyle(caution).frame(minHeight: 44)
         .accessibilityElement(children: .combine).accessibilityIdentifier("impactSetupIssue")
@@ -377,7 +377,7 @@ struct StrikeView: View {
       } else {
         VStack(spacing: 4) {
           Label("Adjust camera", systemImage: "level").font(.subheadline.bold())
-          Text("\(monitor.leadAngleRange) down · ±1.5° roll").font(.caption)
+          Text(monitor.leadMountGuide).font(.caption)
         }
         .foregroundStyle(caution).frame(minHeight: 44)
         .accessibilityElement(children: .combine).accessibilityIdentifier("impactSetupIssue")
@@ -636,7 +636,9 @@ struct StrikeView: View {
           .accessibilityIdentifier("impactTeeHeight")
         Text("Enter the gap under the ball, or 0 mm on the mat.")
         if !monitor.close && !monitor.useFoam && !monitor.needsStereo && !monitor.usesStereo {
-          Text("A clear view of the resting ball can refine manual height for each shot.")
+          Text(monitor.extendedLead
+            ? "Measure straight up from the mat to the lens. Ball size must agree within 5%."
+            : "A clear view of the resting ball can refine manual height for each shot.")
             .font(.caption).foregroundStyle(quiet)
         }
       }
@@ -756,13 +758,14 @@ struct StrikeView: View {
           Text("\(lensDisplay) · Tee \(monitor.teeMM) mm").font(.caption)
         }
       }
-      if monitor.hasHeight, !monitor.needsStereo, let ball = state.detected,
+      if monitor.hasHeight, !monitor.needsStereo, !monitor.extendedLead, let ball = state.detected,
         let estimate = monitor.ground?.lensEstimateCM(ball),
         abs(estimate - monitor.effectiveHeightCM) > monitor.effectiveHeightCM * 0.18 {
         Text("Ball size suggests a different height. Check the lens and tee.")
           .foregroundStyle(caution).font(.caption)
       }
-      let angles = StrikeMonitor.angleReadout(tilt: state.tilt, roll: state.roll, ultraWide: monitor.ultraWide)
+      let angles = StrikeMonitor.angleReadout(tilt: state.tilt, roll: state.roll, ultraWide: monitor.ultraWide,
+        flexibleLead: monitor.flexibleLead)
       Text("\(monitor.close ? "" : "1× · ")\(monitor.rate) fps · \(angles.tilt) down · \(angles.roll) roll")
         .font(.caption.monospacedDigit()).minimumScaleFactor(0.75).lineLimit(1)
       if state.exposure > 0 {
@@ -838,8 +841,11 @@ struct StrikeView: View {
     }
     let count = shot.burst.live3D?.observations.count ?? max(0, shot.burst.samples.count - 1)
     if let scale = shot.burst.live3D?.restScale {
-      Text(String(format: "Lens from resting ball · %.2f ft (entered %.2f ft)",
-        scale.heightMeters / PortraitLensHeight.metersPerFoot, scale.manualMeters / PortraitLensHeight.metersPerFoot))
+      let verified = shot.burst.live3D?.extendedLead == true
+      Text(String(format: verified ? "Entered height · %.2f ft (ball check %.2f ft)"
+        : "Lens from resting ball · %.2f ft (entered %.2f ft)",
+        (verified ? scale.manualMeters : scale.heightMeters) / PortraitLensHeight.metersPerFoot,
+        (verified ? scale.heightMeters : scale.manualMeters) / PortraitLensHeight.metersPerFoot))
         .font(.caption).foregroundStyle(quiet)
     }
     if shot.burst.foam != nil {
@@ -995,18 +1001,20 @@ struct MountLevel {
   let tiltText: String
   let rollText: String
 
-  @MainActor init?(pose: SIMD2<Double>?, close: Bool, ultraWide: Bool = false) {
+  @MainActor init?(pose: SIMD2<Double>?, close: Bool, ultraWide: Bool = false, flexibleLead: Bool = false) {
     guard let pose, pose.x.isFinite, pose.y.isFinite else { return nil }
     tilt = pose.x
     roll = pose.y
-    let reading = StrikeMonitor.angleReadout(tilt: tilt, roll: roll, ultraWide: ultraWide)
+    let reading = StrikeMonitor.angleReadout(tilt: tilt, roll: roll, ultraWide: ultraWide, flexibleLead: flexibleLead)
     tiltText = close ? String(format: "%.1f°", tilt) : reading.tilt
     rollText = reading.roll
     let target = close ? StrikeCapture.closeTilt : (ultraWide ? 45 : Double(MainCameraOptics.leadTiltDegrees))
     if abs(roll) > 90 { correction = .rotate }
-    else if StrikeProcessor.alignment(tilt: tilt, roll: 0, close: close, ultraWide: ultraWide) != nil {
+    else if StrikeProcessor.alignment(tilt: tilt, roll: 0, close: close, ultraWide: ultraWide,
+      flexibleLead: flexibleLead) != nil {
       correction = tilt < target ? .down : .up
-    } else if StrikeProcessor.alignment(tilt: tilt, roll: roll, close: close, ultraWide: ultraWide) != nil {
+    } else if StrikeProcessor.alignment(tilt: tilt, roll: roll, close: close, ultraWide: ultraWide,
+      flexibleLead: flexibleLead) != nil {
       correction = roll > 0 ? .left : .right
     } else { correction = .steady }
     tiltOffset = Self.offset(correction, error: tilt - target)
@@ -1040,6 +1048,7 @@ struct SideBallGuide: View {
   let ball: Pixel?
   let stableCount: Int
   var warning: LeadBallIssue? = nil
+  var fieldTarget = false
   let mark: (Pixel) -> Void
 
   var body: some View {
@@ -1050,7 +1059,8 @@ struct SideBallGuide: View {
         let point = ball ?? zone
         let w = box.size.width, h = box.size.height
         let x = (point.x + 0.5) * w / 960, y = (point.y + 0.5) * h / 540
-        let radius = ball == nil ? min(58, h * 0.16) : max(18, h * 0.068)
+        let search = fieldTarget ? h * 0.04 : min(58, h * 0.16)
+        let radius = ball == nil ? search : max(18, h * 0.068)
         ZStack {
           Circle().stroke(.black.opacity(0.55), lineWidth: 4)
           Circle().stroke(warning != nil ? caution : (ball == nil ? Color.white : accent),
@@ -1061,7 +1071,7 @@ struct SideBallGuide: View {
               .rotationEffect(.degrees(-90))
           }
         }.frame(width: radius * 2, height: radius * 2).position(x: x, y: y)
-        Label(warning.map { $0 == .crowded ? "One ball only" : ($0 == .small ? "Move closer" : "Move back") }
+        Label(warning?.shortHint
           ?? (ball == nil ? "Ball on mat · No tee" : "Hold still · Tap ball to adjust"),
           systemImage: warning == nil ? "scope" : "exclamationmark.circle")
           .font(.subheadline.bold()).lineLimit(1).minimumScaleFactor(0.7)
@@ -1185,10 +1195,20 @@ struct StrikePreview: View {
           } else if monitor.status == nil && !monitor.needsStereo {
             ProgressView().frame(width: w, height: h)
           }
+          if monitor.extendedLead && !monitor.marking && !monitor.ready {
+            let x = LeadMount.fieldX, y = LeadMount.fieldY
+            RoundedRectangle(cornerRadius: 6)
+              .stroke(.white, style: StrokeStyle(lineWidth: 2, dash: [6, 5]))
+              .shadow(color: .black, radius: 1)
+              .frame(width: w * (x.upperBound - x.lowerBound), height: h * (y.upperBound - y.lowerBound))
+              .position(x: w * (x.lowerBound + x.upperBound) / 2, y: h * (y.lowerBound + y.upperBound) / 2)
+              .allowsHitTesting(false)
+          }
           if monitor.ballSetupActive {
             SideBallGuide(level: monitor.mountLevel,
-              zone: Pixel(monitor.zoneCenter.x, monitor.zoneCenter.y), ball: monitor.ballSetupPoint,
-              stableCount: monitor.ballSetupCount, warning: monitor.ballSetupIssue,
+              zone: monitor.extendedLead ? LeadMount.fieldAddress : Pixel(monitor.zoneCenter.x, monitor.zoneCenter.y),
+              ball: monitor.ballSetupPoint,
+              stableCount: monitor.ballSetupCount, warning: monitor.ballSetupIssue, fieldTarget: monitor.extendedLead,
               mark: monitor.markSetupBall)
           } else if monitor.showMountGuide {
             StereoMountGuide(

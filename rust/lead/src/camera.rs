@@ -101,6 +101,20 @@ impl Camera {
             0.04267 * s,
         ]
     }
+    /// Evaluate one rolling-shutter sample on the original delivery clock.
+    pub fn delivery_ball(
+        &self,
+        trace: &Value,
+        time: f64,
+        readout: f64,
+    ) -> Result<([f64; 3], [f64; 3], f64), String> {
+        if !time.is_finite() || !readout.is_finite() || readout.abs() > 1. / 240. {
+            return Err("invalid delivery clock".into());
+        }
+        self.row(time, readout, RowSolver::Delivery, |s| {
+            flight::position(trace, s.max(0.))
+        })
+    }
     fn row(
         &self,
         t: f64,

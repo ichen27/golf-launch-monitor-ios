@@ -35,6 +35,7 @@ final class StrikeTracker {
   }
   private let foam: Bool
   private let ultraWide: Bool
+  let extendedLead: Bool
   private var stableSince = 0.0
   private var lastTime: Double?
   private var threshold: UInt8 = 0
@@ -58,7 +59,8 @@ final class StrikeTracker {
   private(set) var placementError: String?
 
   init(seedX: Double, seedY: Double, direction: Double, zoneRadius: Int = 32, foam: Bool = false,
-    ultraWide: Bool = false) {
+    ultraWide: Bool = false, extendedLead: Bool = false) {
+    self.extendedLead = extendedLead
     self.foam = foam
     self.ultraWide = ultraWide && !foam
     self.zoneRadius = max(1, min(270, zoneRadius))
@@ -325,6 +327,11 @@ final class StrikeTracker {
       diameter: (previous.diameter * 3 + ball.diameter) / 4, time: frame.time)
     candidate = average
     guard frame.time - stableSince >= 0.05 else { return }
+    if extendedLead, let issue = LeadMount.framingIssue(point: Pixel(average.x, average.y),
+      diameter: average.diameter, preview: true) {
+      placementError = issue.hint
+      return
+    }
     if let closeFOV, let error = Self.closePlacement(average, fov: closeFOV) {
       placementError = error
       return

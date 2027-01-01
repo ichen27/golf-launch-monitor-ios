@@ -64,11 +64,12 @@ final class LeadMovieTests: XCTestCase {
       aim = StrikeProcessor.Aim(x: zone.center.x, y: zone.center.y,
         direction: line.farRaw.x > line.nearRaw.x ? 1 : -1, zoneRadius: radius,
         club: take.club.isEmpty ? nil : take.club, sessionID: take.id,
-        placement: placement, nativeFlight: true, archiveVideo: true)
+        placement: placement, nativeFlight: true, archiveVideo: true,
+        flexibleLead: LeadPlayTracker.linked && LeadPlayTracker.ready)
       guard let projection = StrikeGround(aim: aim, fov: optics.fieldOfView, tilt: pose.x,
         roll: pose.y, close: false, leadOptics: optics) else { throw Issue("Cannot project the recorded setup.") }
       ground = projection
-      rejection = StrikeProcessor.alignment(tilt: pose.x, roll: pose.y)
+      rejection = StrikeProcessor.alignment(tilt: pose.x, roll: pose.y, flexibleLead: aim.allowsFlexibleLead(optics))
     }
   }
 
@@ -349,7 +350,7 @@ final class LeadMovieTests: XCTestCase {
   }
 
   func testPoseConsentIsBoundToOneManualRegistration() {
-    let id = UUID(), pose = SIMD2(41.0, 3.0)
+    let id = UUID(), pose = SIMD2(31.0, 9.0)
     let placement = StrikeProcessor.Placement(lensCM: 110, teeMM: 0,
       first: Pixel(200, 250), second: Pixel(530, 250))
     var aim = StrikeProcessor.Aim(x: 300, y: 250, direction: 1,

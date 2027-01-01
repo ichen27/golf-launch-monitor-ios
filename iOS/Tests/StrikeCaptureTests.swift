@@ -41,7 +41,8 @@ final class StrikeCaptureTests: XCTestCase {
       XCTAssertTrue((0.10...0.20).contains(sample.frame.pts - first))
       for (a, b) in zip(times, times.dropFirst()) { XCTAssertGreaterThanOrEqual(b - a, 0.032) }
       for (frame, up) in zip(sample.earlierFrames, sample.earlierUps) {
-        XCTAssertEqual(up.x, sin(frame.pts))
+        // The optimized field build can round the sine by a few ulps.
+        XCTAssertEqual(up.x, sin(frame.pts), accuracy: 4 * Double.ulpOfOne)
       }
       if scenario == "focus" { XCTAssertGreaterThan(first, 130 / 239.49) }
       if scenario == "startup" {

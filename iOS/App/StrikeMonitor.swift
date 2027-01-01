@@ -181,26 +181,6 @@ final class StrikeConfig {
   }
 }
 
-enum LeadBallIssue: Equatable {
-  case crowded, small, large
-
-  // Same limits as the ready indicator, expressed on the preview grid.
-  static let usableDiameter = 13.0...26.0
-
-  static func size(_ diameter: Double) -> Self? {
-    if !diameter.isFinite || diameter < usableDiameter.lowerBound { return .small }
-    return diameter > usableDiameter.upperBound ? .large : nil
-  }
-
-  var hint: String {
-    switch self {
-    case .crowded: "Leave just one ball in the circle."
-    case .small: "Move the phone closer until the ball is larger."
-    case .large: "Move the phone back to leave room for flight."
-    }
-  }
-}
-
 @MainActor final class StrikeMonitor: ObservableObject {
   let close: Bool
   static let closeClubs = ["Driver", "7 iron"]
@@ -291,7 +271,17 @@ enum LeadBallIssue: Equatable {
       }
       // The six frames still need a consistent native sphere fit, actual
       // camera timestamps and measured gravity. A visual seed alone cannot lock.
-      guard let trial = self.setupWindow.observe(sample, at: seed, position: .lead) else {
+      let extended = self.extendedLead
+      // A missing or displaced contour must reach observe so it can count
+      // misses and reacquire the ball after the stand moves.
+      if extended, sample.height?.isFinite == true, sample.center.distance(seed) <= 6,
+        let issue = Self.ballSizeIssue(sample, extendedLead: true) {
+        self.setupWindow = SideBallWindow()
+        self.ballSetupIssue = issue
+        self.ballSetupNote = issue.hint
+        return
+      }
+      guard let trial = self.setupWindow.observe(sample, at: seed, position: .lead, extendedLead: extended) else {
         self.ballSetupIssue = nil
         self.ballSetupNote = self.setupWindow.hint
         return
@@ -313,14 +303,10 @@ enum LeadBallIssue: Equatable {
 
   // Project the diameter from the fitted sphere and unteed drop, rather
   // than accepting or rejecting the trigger's thresholded silhouette.
-  static func ballSizeIssue(_ sample: BallProbeReading) -> LeadBallIssue? {
-    guard let height = sample.height, height > radius, sample.focal > 0 else { return .small }
-    let f = 0.5 * sample.focal
-    let ray = V3((sample.center.x - 479.5) / f, (269.5 - sample.center.y) / f, 1)
-    let down = -simd_dot(ray, sample.up)
-    guard down > 0 else { return .small }
-    let depth = (height - radius) / down
-    return LeadBallIssue.size(2 * radius * f / sqrt(depth * depth - radius * radius))
+  static func ballSizeIssue(_ sample: BallProbeReading, extendedLead: Bool = false) -> LeadBallIssue? {
+    guard let height = sample.height, let diameter = LeadMount.diameter(point: sample.center,
+      up: sample.up, height: height, focal: sample.focal, areaEquivalent: extendedLead) else { return .small }
+    return extendedLead ? LeadMount.framingIssue(point: sample.center, diameter: diameter) : LeadBallIssue.size(diameter)
   }
 
   private func guideBall(_ detected: StrikeSample?, crowded: Bool, time: Double) {
@@ -354,7 +340,8 @@ enum LeadBallIssue: Equatable {
     }
     let point = Pixel(ball.x, ball.y)
     guard setupWindow.shouldProbe(point, current: ballSetupPoint) else { return }
-    if let issue = LeadBallIssue.size(ball.diameter) {
+    if let issue = extendedLead ? LeadMount.framingIssue(point: point, diameter: ball.diameter, preview: true)
+      : LeadBallIssue.size(ball.diameter) {
       // A tap can still request the full-resolution fit at a borderline size.
       ballSetupIssue = issue
       ballSetupNote = issue.hint + " Or tap the ball to check."
@@ -404,7 +391,27 @@ enum LeadBallIssue: Equatable {
   @Published private(set) var status: String?
   @Published private(set) var rate = 0
   @Published private(set) var ultraWide = false
+  var flexibleLead: Bool {
+    !close && !ultraWide && rate == 240 && !useFoam && !opticalEnabled && direction == 1 &&
+      LeadPlayTracker.linked && LeadPlayTracker.ready &&
+      (ballSetupActive || ballCalibrated || (!wantsStereo && !usesStereo && lensHeight != nil))
+  }
+
+  var extendedLead: Bool {
+    guard flexibleLead, let pose else { return false }
+    return LeadMount.extended(tilt: pose.x, roll: pose.y)
+  }
+
   var leadAngleRange: String { ultraWide ? "33°–75°" : "45°–75°" }
+
+  var leadMountGuide: String {
+    let normal = "\(leadAngleRange) down · ±1.5° roll"
+    guard flexibleLead else { return normal }
+    let range = LeadMount.fieldTilt
+    return String(format: "%g°–%g° down · ±%g° roll\n", range.lowerBound, range.upperBound, LeadMount.fieldRoll)
+      + normal
+  }
+
   var leadBallRange: ClosedRange<Double> { ultraWide ? 7.0...22.0 : LeadBallIssue.usableDiameter }
   @Published private(set) var update: StrikeProcessor.Update?
   private(set) var ground: StrikeGround?
@@ -414,6 +421,7 @@ enum LeadBallIssue: Equatable {
 
   // Historical Ultra Wide heights are never usable on the Main lens.
   func openedCamera(rate: Int, ultraWide: Bool) {
+    let wasFlexible = flexibleLead
     self.rate = rate
     self.ultraWide = ultraWide
     guard !close else { return }
@@ -421,7 +429,7 @@ enum LeadBallIssue: Equatable {
     let changed = lensHeight != measured
     lensHeight = measured
     lensCM = measured?.centimeters ?? 160
-    if changed { refresh() }
+    if changed || wasFlexible != flexibleLead { refresh() }
   }
 
   func setLensHeight(_ value: SideLensHeight) {
@@ -440,7 +448,9 @@ enum LeadBallIssue: Equatable {
   private var placedZone = false
   private var pose: SIMD2<Double>?
 
-  var mountLevel: MountLevel? { MountLevel(pose: pose, close: close, ultraWide: ultraWide) }
+  var mountLevel: MountLevel? {
+    MountLevel(pose: pose, close: close, ultraWide: ultraWide, flexibleLead: flexibleLead)
+  }
   var showMountGuide: Bool {
     guard !watching, !reviewing, !marking, status == nil else { return false }
     return needsStereo || (pose != nil && mountIssue != nil)
@@ -679,7 +689,7 @@ enum LeadBallIssue: Equatable {
       && !keeping && !saveFailed && status == nil
   }
 
-  var canCheckStereo: Bool { canScanMat && mountIssue == nil }
+  var canCheckStereo: Bool { canScanMat && mountIssue == nil && !extendedLead }
 
   // A fresh AR sweep can begin off the stand. Release the capture session
   // before presenting AR and discard any aim from the previous mount.
@@ -848,6 +858,9 @@ enum LeadBallIssue: Equatable {
       }
       if steadySince == nil { steadySince = now; steadyPose = pose }
     } else { steadySince = nil }
+    if watching && flexibleLead && LeadMount.staleAim(from: aimPose, tilt: tilt, roll: roll) {
+      setWatching(false)
+    }
     guard !watching, let aimPose,
       !tilt.isFinite || !roll.isFinite || abs(roll - aimPose.y) > 2 || abs(tilt - aimPose.x) > 2
     else { return }
@@ -857,14 +870,20 @@ enum LeadBallIssue: Equatable {
   }
 
   // Never round a reading back into the accepted range while setup is blocked.
-  static func angleReadout(tilt: Double, roll: Double, ultraWide: Bool = false) -> (tilt: String, roll: String) {
-    let limits = ultraWide ? StrikeProcessor.ultraWideTilt : StrikeProcessor.leadTilt
+  static func angleReadout(tilt: Double, roll: Double, ultraWide: Bool = false,
+    flexibleLead: Bool = false) -> (tilt: String, roll: String) {
+    let limits = ultraWide ? StrikeProcessor.ultraWideTilt : LeadMount.tiltRange(flexible: flexibleLead)
+    let limit = LeadMount.rollLimit(tilt: tilt, flexible: flexibleLead && !ultraWide)
     var down = String(format: "%.1f°", tilt)
     var bank = String(format: "%+.1f°", roll)
     if !limits.contains(tilt), limits.contains((tilt * 10).rounded() / 10) {
       down = (tilt < limits.lowerBound ? "<" : ">") + down
     }
-    if abs(roll) > StrikeProcessor.rollLimit, (abs(roll) * 10).rounded() / 10 <= StrikeProcessor.rollLimit {
+    if flexibleLead, tilt > LeadMount.fieldTilt.upperBound,
+      (tilt * 10).rounded() / 10 <= LeadMount.fieldTilt.upperBound, abs(roll) > limit {
+      down = ">" + down
+    }
+    if abs(roll) > limit, (abs(roll) * 10).rounded() / 10 <= limit {
       bank = (roll < 0 ? "<" : ">") + bank
     }
     return (down, bank)
@@ -872,16 +891,17 @@ enum LeadBallIssue: Equatable {
 
   var mountIssue: String? {
     guard let pose, pose.x.isFinite, pose.y.isFinite else { return "Waiting for camera and motion data…" }
-    guard let adjustment = StrikeProcessor.alignment(tilt: pose.x, roll: pose.y, close: close, ultraWide: ultraWide)
+    guard let adjustment = StrikeProcessor.alignment(tilt: pose.x, roll: pose.y, close: close,
+      ultraWide: ultraWide, flexibleLead: flexibleLead)
     else { return nil }
     if close || abs(pose.y) > 90 {
       return adjustment + String(format: " · %.1f° down · %+.1f° roll", pose.x, pose.y)
     }
     // Keep the live readout off the capture queue. The targets are suggestions,
     // and alignment above still accepts the full calibrated range.
-    let angles = Self.angleReadout(tilt: pose.x, roll: pose.y, ultraWide: ultraWide)
+    let angles = Self.angleReadout(tilt: pose.x, roll: pose.y, ultraWide: ultraWide, flexibleLead: flexibleLead)
     let tilt: String
-    let limits = ultraWide ? StrikeProcessor.ultraWideTilt : StrikeProcessor.leadTilt
+    let limits = ultraWide ? StrikeProcessor.ultraWideTilt : LeadMount.tiltRange(flexible: flexibleLead)
     if limits.contains(pose.x) {
       tilt = "Tilt \(angles.tilt) in range"
     } else {
@@ -890,7 +910,7 @@ enum LeadBallIssue: Equatable {
     }
     // With the phone's top edge left, positive roll puts the left end lower.
     let end = pose.y > 0 ? "left" : "right"
-    let roll = abs(pose.y) > StrikeProcessor.rollLimit
+    let roll = abs(pose.y) > LeadMount.rollLimit(tilt: pose.x, flexible: flexibleLead)
       ? "Raise \(end) end · roll to 0° · now \(angles.roll)"
       : "Roll \(angles.roll) in range"
     return tilt + "\n" + roll
@@ -1039,7 +1059,7 @@ enum LeadBallIssue: Equatable {
       placement: .init(lensCM: lensCM, teeMM: teeMM,
         first: firstMark.map { Pixel($0.x, $0.y) }, second: target.map { Pixel($0.x, $0.y) }),
       stereoID: usesStereo ? stereo?.trial.id : nil, nativeFlight: !close && !useFoam,
-      archiveVideo: autoSave || sessionID != nil)
+      archiveVideo: autoSave || sessionID != nil, flexibleLead: flexibleLead, markedPose: aimPose)
     config.set(aim, marked: !close && !useFoam && !ultraWide && opticalEnabled,
       checkingBall: ballSetupActive)
     #if targetEnvironment(simulator)
@@ -1162,6 +1182,10 @@ enum LeadBallIssue: Equatable {
       }
       guard !close || dx > 0 else {
         markError = "This mount needs the target to the right."
+        return
+      }
+      guard !extendedLead || dx > 0 else {
+        markError = "For leftward shots, level the phone and aim 45°–75° down."
         return
       }
       var cameraGeometry = ground?.calibration
@@ -1290,9 +1314,11 @@ enum LeadBallIssue: Equatable {
       }
       if ball.diameter > leadBallRange.upperBound { return "Ball locked · Move back for more flight" }
       if ball.diameter < leadBallRange.lowerBound { return "Ball locked · Move closer for detail" }
+      if extendedLead { return "Ready to record · Ball scale checked after capture" }
       if !close, !useFoam, (update.exposureOffset ?? 0) < -0.7 { return "Ready · Add light for clearer motion" }
       return "Ball locked · Ready"
     }
+    if extendedLead { return "Place one ball inside the dashed box and wait for Ready." }
     return useFoam ? "Place the foam ball in the box · Keep the club clear"
       : ultraWide ? "Place a bright ball in the box · Keep the club clear"
       : "Place a white ball in the box · Keep the club clear"

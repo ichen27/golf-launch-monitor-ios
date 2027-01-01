@@ -163,7 +163,7 @@ struct SideBallWindow {
   private(set) var hint = prompt
 
   mutating func observe(_ sample: BallProbeReading, at seed: Pixel, position: StereoCalibration.Position,
-    now: Double = ProcessInfo.processInfo.systemUptime) -> StereoTrial? {
+    now: Double = ProcessInfo.processInfo.systemUptime, extendedLead: Bool = false) -> StereoTrial? {
     accepted = false
     guard let height = sample.height, height.isFinite, sample.center.distance(seed) <= 6,
       (0...0.5).contains(now - sample.time), abs(simd_length(sample.up) - 1) < 0.02,
@@ -200,7 +200,7 @@ struct SideBallWindow {
     let trial = StereoTrial.ballCalibration(heights: readings.compactMap(\.height),
       centers: readings.map(\.center), times: readings.map(\.time), up: sample.up,
       focal: sample.focal, cadence: sample.cadence, position: position, focalSource: sample.focalSource,
-      leadOptics: sample.leadOptics)
+      leadOptics: sample.leadOptics, extendedLead: extendedLead)
     accepted = trial != nil
     return trial
   }

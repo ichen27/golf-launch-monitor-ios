@@ -233,8 +233,10 @@ struct StereoTrial: Codable {
       return high - low
     }
 
-    func matches(_ lens: Lens, cadence: StereoCadence, position: StereoCalibration.Position) -> Bool {
+    func matches(_ lens: Lens, cadence: StereoCadence, position: StereoCalibration.Position,
+      extendedLead: Bool = false) -> Bool {
       guard let spreadMeters, let heightMeters, abs(simd_length(up) - 1) < 0.001 else { return false }
+      if extendedLead && (position != .lead || leadOptics != nil) { return false }
       if let k = leadOptics {
         guard position == .lead, k.validForUltraWide, k.focalSource == focalSource,
           lens.fx == 2 * k.fx, lens.fy == 2 * k.fy,
@@ -253,7 +255,9 @@ struct StereoTrial: Codable {
         let bounds = position == .lead ? 0.4998...2.50 : 0.1005...1.6003
         guard heights.allSatisfy({ bounds.contains($0) }), leadOptics != nil || (1100...1800).contains(lens.fx),
           spreadMeters <= max(0.015, 0.015 * heightMeters), up.z < 0 else { return false }
-        if position == .lead {
+        if extendedLead {
+          guard LeadMount.extended(tilt: angle, roll: roll) else { return false }
+        } else if position == .lead {
           let minimum = leadOptics == nil ? 45.0 : 33.0
           guard ((minimum - 0.0001)...75.0001).contains(angle), abs(roll) <= 1.5001 else { return false }
         } else if up.y >= -0.7 || abs(up.x) >= 0.25 { return false }
@@ -267,6 +271,11 @@ struct StereoTrial: Codable {
       for (i, point) in centers.enumerated() {
         guard (0..<960).contains(point.x), (0..<540).contains(point.y),
           centers.prefix(i).allSatisfy({ point.distance($0) <= 3 }) else { return false }
+        if extendedLead {
+          guard let diameter = LeadMount.diameter(point: point, up: V3(up.x, -up.y, up.z),
+            height: heights[i], focal: lens.fx, areaEquivalent: true),
+            LeadMount.framingIssue(point: point, diameter: diameter) == nil else { return false }
+        }
       }
       return true
     }
@@ -276,10 +285,12 @@ struct StereoTrial: Codable {
   /// principal point. Keep its provenance separate from stereo handoff.
   static func ballCalibration(heights: [Double], centers: [Pixel], times: [Double], up: V3,
     focal: Double, cadence: StereoCadence, position: StereoCalibration.Position = .behind,
-    focalSource: FocalSource? = nil, leadOptics: LeadOptics? = nil) -> Self? {
+    focalSource: FocalSource? = nil, leadOptics: LeadOptics? = nil, extendedLead: Bool = false) -> Self? {
     guard let last = times.last, abs(simd_length(up) - 1) < 0.02 else { return nil }
     var trial = Self()
-    trial.version = leadOptics != nil ? 14 : (position == .behind ? 12 : 13)
+    // v15 stores a verified six-reading 1× Lead setup outside the standard
+    // mount. Keep earlier versions on their original acceptance criteria.
+    trial.version = extendedLead ? 15 : (leadOptics != nil ? 14 : (position == .behind ? 12 : 13))
     trial.position = position
     trial.recordOnly = false
     trial.configuredFPS = 240
@@ -341,15 +352,15 @@ struct StereoTrial: Codable {
       highSpeed.width == 1920, highSpeed.height == 1080,
       (0...0.75).contains(gravityDriftDegrees) else { return false }
     if let ballSetup {
-      guard let position, version == (ballSetup.leadOptics != nil ? 14 : (position == .behind ? 12 : 13))
+      guard let position, version == 15 || version == (ballSetup.leadOptics != nil ? 14 : (position == .behind ? 12 : 13))
       else { return false }
       return recordOnly == false
         && ar == nil && arMapping == nil && arMotion == nil && pairs.isEmpty && pairing == nil
         && floor == nil && sparseFloor == nil && stillness == nil && handoff == nil
         && nominalHandoff == nil && switchSeconds == nil && !measuredIntrinsics
-        && ballSetup.matches(highSpeed, cadence: cadence, position: position)
+        && ballSetup.matches(highSpeed, cadence: cadence, position: position, extendedLead: version == 15)
     }
-    guard version != 12, version != 13, version != 14, handoff?.accepted == true else { return false }
+    guard !(12...15).contains(version), handoff?.accepted == true else { return false }
     if let ar {
       guard pairs.isEmpty, floor == nil, ar.croppedLens != nil,
         let elapsed = switchSeconds, (0...12).contains(elapsed),
@@ -435,6 +446,12 @@ struct StereoCalibration: Codable {
     case .trail:
       valid = up.y < -0.7 && (trial.isAR || abs(up.x) < 0.25) && (0.1005...1.6003).contains(h)
     case .lead, .closeTrail:
+      if trial.version == 15 {
+        // candidateMeters already rechecked this exact mount and all six
+        // sphere measurements through BallSetup.matches.
+        valid = position == .lead && trial.isBall && !recordOnly
+        break
+      }
       let tilt = atan2(-up.z, hypot(up.x, up.y)) * 180 / .pi
       let roll = atan2(up.x, -up.y) * 180 / .pi
       let minimum = trial.ballSetup?.leadOptics == nil ? 45.0 : 33.0
