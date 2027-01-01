@@ -2,7 +2,7 @@
 //! visible head estimates. The physical delivery and strike models are unchanged.
 mod ball;
 mod center;
-mod render;
+pub(super) mod render;
 mod track;
 use super::{camera_main, field, fs, json, save, sha, Path, Result, Value};
 use field::Window;

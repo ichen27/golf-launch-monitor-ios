@@ -10,16 +10,16 @@ use serde::Deserialize;
 
 type Track = Vec<Option<[f64; 2]>>;
 #[derive(Deserialize)]
-struct Input {
+pub(super) struct Input {
     address_px: [f64; 3],
     frame_times_s: Vec<f64>,
-    club_px: Track,
-    ball_px: Track,
+    pub(super) club_px: Track,
+    pub(super) ball_px: Track,
     before_club_px: Track,
     before_ball_px: Track,
 }
 impl Input {
-    fn validate(&self, w: &Window) -> Result<()> {
+    pub(super) fn validate(&self, w: &Window) -> Result<()> {
         let tracks = [
             &self.club_px,
             &self.ball_px,

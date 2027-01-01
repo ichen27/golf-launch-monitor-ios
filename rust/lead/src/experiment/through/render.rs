@@ -76,7 +76,7 @@ impl Crop {
     }
 }
 
-fn label(
+pub(in crate::experiment) fn label(
     f: &mut Frame,
     font: &FontRef<'_>,
     x: usize,
@@ -226,7 +226,7 @@ pub(super) fn video(
 ) -> Result<(), String> {
     let font = FontRef::try_from_slice(font).map_err(|_| "invalid replay font")?;
     let crop = Crop::new(w.address);
-    encode(out, id, w, &[club, ball], W, |source, start, i| {
+    encode(out, id, w, &[club, ball], [W, H], |source, start, i| {
         let mut f = crop.frame(source, W);
         overlay(&mut f, crop, w.address, &club[start..=i], &ball[start..=i]);
         panel(&mut f, &font, id, w.times[i]);
@@ -258,7 +258,7 @@ pub(super) fn comparison(
 ) -> Result<(), String> {
     let font = FontRef::try_from_slice(font).map_err(|_| "invalid replay font")?;
     let tracks = [before.0, before.1, after.0, after.1];
-    encode(out, id, w, &tracks, PAIR_WIDTH, |source, start, i| {
+    encode(out, id, w, &tracks, [PAIR_WIDTH, H], |source, start, i| {
         let panels = [before, after].map(|(club, ball)| (&club[start..=i], &ball[start..=i]));
         let mut f = pair(source, w.address, panels);
         label(&mut f, &font, 24, 42, "Previous", 36., WHITE);
@@ -295,12 +295,12 @@ pub(super) fn comparison(
     })
 }
 
-fn encode(
+pub(in crate::experiment) fn encode(
     out: &Path,
     id: &str,
     w: &Window,
     tracks: &[&Track],
-    width: usize,
+    [width, height]: [usize; 2],
     frame: impl Fn(&[u8], usize, usize) -> Frame,
 ) -> Result<(), String> {
     let n = w.times.len();
@@ -339,7 +339,7 @@ fn encode(
             "-pix_fmt",
             "rgb24",
             "-video_size",
-            &format!("{width}x{H}"),
+            &format!("{width}x{height}"),
             "-framerate",
             "4",
             "-i",

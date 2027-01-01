@@ -4,7 +4,7 @@
 mod trajectory;
 use glam::{DMat3, DMat4, DVec2, DVec3, DVec4};
 use serde_json::Value;
-pub use trajectory::trace;
+pub use trajectory::{trace, trace_approach};
 
 const MPH: f64 = 0.44704;
 const DIAMETER: f64 = 0.04267;
@@ -349,7 +349,20 @@ struct Club<'a> {
     c: &'a Camera,
     data: Vec<Sample>,
 }
-impl Club<'_> {
+impl<'a> Club<'a> {
+    fn approach(c: &'a Camera, club: &[[f64; 5]], impact_s: f64) -> Self {
+        let data = c
+            .samples(club)
+            .into_iter()
+            .map(|mut s| {
+                s.t -= impact_s;
+                s
+            })
+            .filter(|s| (-0.027..=-0.0008).contains(&s.t))
+            .collect();
+        Self { c, data }
+    }
+
     fn position(p: DVec4, lag: f64, accel: f64) -> DVec3 {
         let x = p.x * lag / 1.36;
         let bend = 1. - x.cos();
@@ -513,16 +526,7 @@ fn reconstruct(
         data: &moving,
     })
     .estimate()?;
-    let data = c
-        .samples(club)
-        .into_iter()
-        .map(|mut s| {
-            s.t -= fit.time;
-            s
-        })
-        .filter(|s| (-0.027..=-0.0008).contains(&s.t))
-        .collect();
-    let model = Club { c: &c, data };
+    let model = Club::approach(&c, club, fit.time);
     let arc = model.estimate();
     let approach = model.data;
     Some(Reconstruction {
@@ -607,6 +611,11 @@ mod tests {
         assert_eq!(t["club"]["club_path_deg"], a[2]);
         assert_eq!(t["ball"]["launch_angle_deg"], result.launch.unwrap()[1]);
         assert_eq!(t["club"]["frames"].as_array().unwrap().len(), 5);
+        assert_eq!(
+            trace_approach(&camera(), ADDRESS, &club, result.impact_s.unwrap()).unwrap(),
+            t["club"]
+        );
+        assert!(trace_approach(&camera(), ADDRESS, &club, f64::NAN).is_none());
         let event = t["ball"]["frames"][0]["row_time_s"].as_f64().unwrap();
         assert!((event - (HIT + 1. / 240.)).abs() < 1e-9);
         assert!(trace(&camera(), ADDRESS, &ball, &club[..1])["club"].is_null());

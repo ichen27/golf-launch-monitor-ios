@@ -1,6 +1,7 @@
 //! Three separate phases. Only scoring accepts the TrackMan results.
 pub mod contact;
 pub mod observed;
+pub mod overlay;
 mod pose_chart;
 pub mod pose_study;
 mod sensor;

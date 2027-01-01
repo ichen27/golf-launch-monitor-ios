@@ -6,6 +6,8 @@ This is an offline visual diagnostic for the physical 1× Lead horizontal camera
 
 Use the [strike location diagnostic](LEAD-CONTACT.md) to compare the same face-plane calculation on both sets of tracks. It reports millimeters on the paired panel separately from the pixel overlay check.
 
+The [swing measurement replay](LEAD-OVERLAY.md) adds a projected ground grid, straight reference, shaft, speeds, delivery angles and a strike crosshair to the same tracks.
+
 ## Comparing the two tracks
 
 The left panel replays the [earlier tracker](https://github.com/ichen27/physics-informed-ml-golf-sim/pull/216). The right panel uses the same exposure and crop with two changes.
