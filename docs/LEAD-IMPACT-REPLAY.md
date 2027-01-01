@@ -4,6 +4,8 @@ The Rust `impact-replay` command draws a blue trail for the clubhead, white for 
 
 This is an offline visual diagnostic for the physical 1× Lead horizontal camera. It uses the original 1920 × 1080 recording at nominal 240 fps. The replay crops at native pixel scale. It requires no physical shaft markings or 3D pose solve. It does require a reviewed departure window and ball location. It leaves the phone app, saved inputs, launch estimates and strike estimates unchanged.
 
+Use the [strike location diagnostic](LEAD-CONTACT.md) to compare the same face-plane calculation on both sets of tracks. It reports millimeters on the paired panel separately from the pixel overlay check.
+
 ## Comparing the two tracks
 
 The left panel replays the [earlier tracker](https://github.com/ichen27/physics-informed-ml-golf-sim/pull/216). The right panel uses the same exposure and crop with two changes.
