@@ -1,4 +1,5 @@
 //! Three separate phases. Only scoring accepts the TrackMan results.
+pub mod contact;
 pub mod observed;
 mod pose_chart;
 pub mod pose_study;
