@@ -31,6 +31,44 @@ fn point(c: &Camera, s: &Sample, dt: f64, p: DVec3, v: DVec3) -> Option<Value> {
     )
 }
 
+/// Recover only the club approach given a separate estimate of contact time
+/// relative to the trigger. A ball can change direction just after contact,
+/// invalidating the single flight model even with a well observed approach.
+pub fn trace_approach(
+    camera: &Value,
+    address: [f64; 3],
+    club: &[[f64; 5]],
+    impact_s: f64,
+) -> Option<Value> {
+    if !(-0.026..=0.026).contains(&impact_s) {
+        return None;
+    }
+    let c = Camera::parse(camera, address)?;
+    let model = Club::approach(&c, club, impact_s);
+    Some(approach_rows(&c, &model.data, model.estimate()?, impact_s))
+}
+
+fn approach_rows(c: &Camera, samples: &[Sample], arc: ArcFit, impact_s: f64) -> Value {
+    let frames: Vec<_> = samples
+        .iter()
+        .filter_map(|s| {
+            let lag = -s.t;
+            let p = Club::position(arc.p, lag, arc.accel);
+            let mut row = point(c, s, s.t, p, arc.velocity(lag))?;
+            let ray = s.ray.extend(1.).normalize();
+            let residual = (c.rest + c.axes * p).cross(ray).length();
+            row["row_time_s"] = json!(s.t + impact_s);
+            row["ray_error_m"] = json!(residual);
+            row["inlier"] = json!(residual < 0.075);
+            Some(row)
+        })
+        .collect();
+    let [speed, attack, path] = metrics(arc.velocity(0.));
+    json!({"model":"regularized_downswing_arc","radius_prior_m":1.36,"inliers":arc.count,
+        "velocity_at_impact_mps":arc.velocity(0.).to_array(),
+        "speed_mph":speed,"attack_deg":attack,"club_path_deg":path,"frames":frames})
+}
+
 /// Independent of launch corrections. Report raw fit support and time-resolved
 /// direction. The approximate club arc has no constraint on face orientation.
 pub fn trace(camera: &Value, address: [f64; 3], ball: &[[f64; 5]], club: &[[f64; 5]]) -> Value {
@@ -54,27 +92,7 @@ pub fn trace(camera: &Value, address: [f64; 3], ball: &[[f64; 5]], club: &[[f64;
             Some(row)
         })
         .collect();
-    let pre = r.arc.map(|arc| {
-        let frames: Vec<_> = r
-            .approach
-            .iter()
-            .filter_map(|s| {
-                let lag = -s.t;
-                let p = Club::position(arc.p, lag, arc.accel);
-                let mut row = point(c, s, s.t, p, arc.velocity(lag))?;
-                let ray = s.ray.extend(1.).normalize();
-                let residual = (c.rest + c.axes * p).cross(ray).length();
-                row["row_time_s"] = json!(s.t + f.time);
-                row["ray_error_m"] = json!(residual);
-                row["inlier"] = json!(residual < 0.075);
-                Some(row)
-            })
-            .collect();
-        let [speed, attack, path] = metrics(arc.velocity(0.));
-        json!({"model":"regularized_downswing_arc","radius_prior_m":1.36,"inliers":arc.count,
-            "velocity_at_impact_mps":arc.velocity(0.).to_array(),
-            "speed_mph":speed,"attack_deg":attack,"club_path_deg":path,"frames":frames})
-    });
+    let pre = r.arc.map(|arc| approach_rows(c, &r.approach, arc, f.time));
     let [mph, el, az] = metrics(f.v);
     json!({"status":"reconstructed","axes":["forward","right","up"],"origin":"resting ball center",
         "time_origin":"window trigger","impact_s":f.time,
