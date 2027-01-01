@@ -2,7 +2,18 @@
 
 The Rust `swing-overlay` command adds measurements to the [two-track replay](LEAD-IMPACT-REPLAY.md) and keeps the [strike estimate](LEAD-CONTACT.md). It uses the reviewed Main recording and the whole window around departure. The display updates with each recorded exposure. A full swing window includes later evidence that a live phone would still be waiting for.
 
-## Reading the screen
+## On the iPhone
+
+**Play** uses Lead horizontal on the rear 1× Main camera. Set up the [ball, height and target line](LEAD-MAIN.md#on-the-phone) before playing. Open the last swing from the film button during a game or use **Sessions** and tap the play icon next to a saved shot. **Original** opens the companion movie separately, when one exists. Record only, Camera Lab and historical camera records keep their own formats.
+
+The replay shows the recorded impact burst. Pause, drag the timeline, step one exposure at a time or tap **Impact** to return to the frame nearest estimated contact. If contact is unknown the button reads **Departure**. The eye button hides the drawing so you can inspect the pixels. The summary shows complete trails and the event readings. As the replay plays, rings, the shaft and speeds follow the recorded exposure times.
+
+- Blue tracks the clubhead. White tracks the ball. Gold shows the observed shaft and its 2D angle relative to straight. The faint mat grid and 0° arrow use the saved alignment. They depend on the measured height, tee and aim.
+- Club speed, attack and path use a regularized approach arc fitted to pre-contact rays. A short track, the assumed arc and a millisecond of contact timing error can substantially change these readings. The face angle uses five candidate templates spaced 8° apart. The strike crosshair shows estimated offsets in millimetres, including offsets outside the nominal face. These estimates assume a face strike and cannot identify the actual contact surface.
+- Ball speed and launch angle require the app’s accepted 3D launch. An unsuccessful launch may still have visible ball positions and an independently timed club approach. Missing values appear as dashes. When the ball fit fails, the reason appears under **Recorded shot**.
+- The native app fit uses the shot’s image planes, timing, calibration and detector output. It can differ from the offline Rust study below, which has a marked window and its own tracks. The app stores a small synchronized replay record with the burst. Existing Main archives can recover it in memory when the original 1080p frames and sufficient metadata survive. It never changes the original score, launch, carry or study labels.
+
+## Reading the offline replay
 
 - **Blue** follows the approximate center of the visible clubhead. **White** follows the ball. A ring marks the current observation. Short dashed connections bridge gaps. A trail can remain after the last observation.
 - **Gold** follows the visible shaft. The angle runs counterclockwise from the projected forward line toward the grip. An angle of 90° means perpendicular to that line in the image. Camera perspective affects it. A true shaft lean or lie angle would require additional geometry.

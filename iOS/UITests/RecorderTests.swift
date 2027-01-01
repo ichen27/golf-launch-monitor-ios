@@ -50,6 +50,7 @@ final class RecorderTests: XCTestCase {
 
     func testHandsFreeOptionsFollowCameraChanges() {
       let app = XCUIApplication()
+      app.launchArguments.append("-legacyPlayFixture")
       app.launchArguments += ["-Dimple.gameCamera", "swing", "-Dimple.commands", "NO"]
       app.launch()
       let control = app.buttons["handsFree"]
@@ -100,8 +101,35 @@ final class RecorderTests: XCTestCase {
       capture("Hands-free Trail")
     }
 
+    func testLeadOnlyPlayIgnoresSavedMounts() {
+      continueAfterFailure = false
+      for (game, previous) in [("range", "swing"), ("closest", "horizontal"),
+                               ("course", "closeTrail"), ("shotLabMode", "swing")] {
+        let app = XCUIApplication()
+        app.launchArguments += ["-Dimple.gameCamera", previous, "-testImpactSetup"]
+        app.launch()
+        openGame(game, in: app)
+        let guide = app.staticTexts["leadNotice"]
+        XCTAssertTrue(guide.waitForExistence(timeout: 6))
+        XCTAssertTrue(guide.label.contains("1× Main"))
+        XCTAssertEqual(app.staticTexts["positionTitle"].label, "Lead horizontal")
+        for id in ["position.behind", "position.trail", "horizontalGuide", "horizontalClose"] {
+          XCTAssertFalse(app.buttons[id].exists)
+        }
+        XCTAssertTrue(app.buttons["scanGround"].isHittable)
+        openGame("setUpCamera", in: app)
+        let back = app.buttons["returnToSwing"]
+        XCTAssertTrue(back.waitForExistence(timeout: 10))
+        back.tap()
+        XCTAssertTrue(guide.waitForExistence(timeout: 8))
+        XCTAssertFalse(app.buttons["position.trail"].exists)
+        app.terminate()
+      }
+    }
+
     func testPositionDiagramSwitchesBeforeStarting() {
       let app = XCUIApplication()
+      app.launchArguments.append("-legacyPlayFixture")
       app.launchArguments += ["-Dimple.gameCamera", "swing"]
       app.launch()
       XCTAssertTrue(app.buttons["range"].waitForExistence(timeout: 10))
@@ -132,6 +160,7 @@ final class RecorderTests: XCTestCase {
 
     func testCameraChoiceAndCancellationAcrossGames() {
       let app = XCUIApplication()
+      app.launchArguments.append("-legacyPlayFixture")
       app.launch()
       // The first control can appear before UIKit finishes rotating the window.
       // Inspect both dimensions in one snapshot during each poll.
@@ -181,6 +210,7 @@ final class RecorderTests: XCTestCase {
     func testImpactSetupsReturnToTheSelectedCourseOrPinChallenge() {
       for (game, title) in [("course", "Course"), ("closest", "Closest to the Pin")] {
         let app = XCUIApplication()
+        app.launchArguments.append("-legacyPlayFixture")
         app.launch()
         openGame(game, in: app)
         let lead = app.buttons["position.lead"]
@@ -217,6 +247,7 @@ final class RecorderTests: XCTestCase {
     func testHorizontalCourseAndPin() throws {
       for game in ["course", "closest"] {
         let app = XCUIApplication()
+        app.launchArguments.append("-legacyPlayFixture")
         app.launchArguments += ["-SwingScope.shotDisplayDelay", "0"]
         app.launch()
         openGame(game, in: app)
@@ -238,6 +269,7 @@ final class RecorderTests: XCTestCase {
 
     func testHorizontalSessionKeepsCameraOnResume() throws {
       let app = XCUIApplication()
+      app.launchArguments.append("-legacyPlayFixture")
       app.launchArguments += ["-SwingScope.shotDisplayDelay", "0"]
       app.launch()
       XCTAssertTrue(app.buttons["range"].waitForExistence(timeout: 10))
@@ -278,6 +310,7 @@ final class RecorderTests: XCTestCase {
 
     func testShotLabImpactSetupAndSavedImpacts() {
       let app = XCUIApplication()
+      app.launchArguments.append("-legacyPlayFixture")
       app.launch()
       XCTAssertTrue(app.buttons["shotLabMode"].waitForExistence(timeout: 10))
       app.buttons["shotLabMode"].tap()
@@ -323,11 +356,11 @@ final class RecorderTests: XCTestCase {
       app.launch()
       XCTAssertTrue(app.buttons["range"].waitForExistence(timeout: 10))
       app.buttons["range"].tap()
-      let lead = app.buttons["position.lead"]
+      let lead = app.staticTexts["leadNotice"]
       XCTAssertTrue(lead.waitForExistence(timeout: 5))
-      lead.tap()
-      XCTAssertTrue(lead.isSelected)
-      XCTAssertTrue(app.staticTexts["leadNotice"].label.contains("1× Main"))
+      XCTAssertTrue(lead.label.contains("1× Main"))
+      XCTAssertFalse(app.buttons["position.behind"].exists)
+      XCTAssertFalse(app.buttons["position.trail"].exists)
       XCTAssertTrue(app.buttons["shotDelay"].exists)
       capture("Lead side")
       app.buttons["setUpCamera"].tap()
@@ -347,16 +380,16 @@ final class RecorderTests: XCTestCase {
       capture("Lead setup and foam check")
       ball.buttons["Regulation"].tap()
       back.tap()
-      let behind = app.buttons["position.behind"]
-      XCTAssertTrue(behind.waitForExistence(timeout: 5))
-      XCTAssertTrue(lead.isSelected)
-      behind.tap()
+      XCTAssertTrue(lead.waitForExistence(timeout: 5))
+      XCTAssertEqual(app.staticTexts["positionTitle"].label, "Lead horizontal")
+      XCTAssertFalse(app.buttons["position.behind"].exists)
       XCTAssertTrue(app.buttons["shotDelay"].exists)
-      capture("Behind")
+      capture("Back to Lead placement")
     }
 
     func testHorizontalCloseChoosesClubWithoutChangingGameCamera() {
       let app = XCUIApplication()
+      app.launchArguments.append("-legacyPlayFixture")
       app.launchArguments += ["-Dimple.gameCamera", "swing"]
       app.launch()
       XCTAssertTrue(app.buttons["range"].waitForExistence(timeout: 10))
@@ -397,6 +430,7 @@ final class RecorderTests: XCTestCase {
 
     func testPortraitAutoSetup() throws {
       let app = XCUIApplication()
+      app.launchArguments.append("-legacyPlayFixture")
       app.launchArguments += ["-Dimple.gameCamera", "swing", "-Dimple.behindLensFeet", "0"]
       app.launch()
       let entry = app.buttons["range"]
@@ -520,6 +554,7 @@ final class RecorderTests: XCTestCase {
 
     func testPortraitHomeRoutes() throws {
       let app = XCUIApplication()
+      app.launchArguments.append("-legacyPlayFixture")
       app.launchArguments += ["-Dimple.gameCamera", "swing"]
       app.launch()
       XCTAssertTrue(app.buttons["range"].waitForExistence(timeout: 10))
@@ -590,15 +625,12 @@ final class RecorderTests: XCTestCase {
       XCTAssertEqual(before, resume.exists)
       XCTAssertFalse(app.buttons["cameraGuide"].exists)
       if before {
-        XCTAssertTrue(resume.label.hasPrefix("Resume "))
-        let camera = try XCTUnwrap(resume.value as? String)
-        let horizontal = camera.hasPrefix("Trail-side")
-        XCTAssertTrue(horizontal || camera.hasPrefix("Behind"))
+        XCTAssertTrue(resume.label.contains("Lead"))
         resume.tap()
-        let setup = app.buttons[horizontal ? "primary" : "cameraGuide"]
+        let setup = app.buttons["returnToSwing"]
         XCTAssertTrue(setup.waitForExistence(timeout: 8))
         XCTAssertFalse(app.buttons["setUpCamera"].exists)
-        app.buttons[horizontal ? "exitGame" : "Done"].tap()
+        setup.tap()
         XCTAssertTrue(resume.waitForExistence(timeout: 8))
       }
     }
@@ -652,6 +684,7 @@ final class RecorderTests: XCTestCase {
 
     func testShotLabSwing() throws {
       let app = XCUIApplication()
+      app.launchArguments.append("-legacyPlayFixture")
       app.launchArguments += ["-Dimple.gameCamera", "swing", "-portraitAutoReplay", "selected"]
       app.launch()
       let entry = app.buttons["shotLabMode"]
@@ -686,6 +719,7 @@ final class RecorderTests: XCTestCase {
 
     func testShotLabHorizontal() throws {
       let app = XCUIApplication()
+      app.launchArguments.append("-legacyPlayFixture")
       app.launch()
       XCTAssertTrue(app.buttons["shotLabMode"].waitForExistence(timeout: 10))
       app.buttons["shotLabMode"].tap()
@@ -711,6 +745,7 @@ final class RecorderTests: XCTestCase {
     func testOptionalPortraitCourseAndPin() throws {
       for (id, name) in [("course", "Play a Course"), ("closest", "Closest to the Pin")] {
         let app = XCUIApplication()
+        app.launchArguments.append("-legacyPlayFixture")
         app.launchArguments += ["-Dimple.gameCamera", "swing"]
         app.launchArguments += ["-portraitAutoReplay", "selected", "-SwingScope.shotDisplayDelay", "0"]
         app.launch()
@@ -816,7 +851,7 @@ final class RecorderTests: XCTestCase {
       app.launchArguments += ["-testImpactSetup", "-Dimple.leadLensFeet", "0", "-Dimple.lead.teeMM.8 iron", "unset"]
       app.launch()
       openGame("course", in: app)
-      openGame("position.lead", in: app)
+      XCTAssertTrue(app.staticTexts["leadNotice"].waitForExistence(timeout: 5))
       openGame("setUpCamera", in: app)
       let ball = app.segmentedControls["strikeBall"]
       XCTAssertTrue(ball.waitForExistence(timeout: 8))
@@ -956,6 +991,7 @@ final class RecorderTests: XCTestCase {
 
     func testOptionalHandsFreeDuringRange() throws {
       let app = XCUIApplication()
+      app.launchArguments.append("-legacyPlayFixture")
       app.launchArguments += [
         "-Dimple.gameCamera", "swing", "-Dimple.speakShots", "YES", "-Dimple.commands", "NO",
         "-Dimple.clubScan", "NO", "-portraitAutoReplay", "selected", "-SwingScope.shotDisplayDelay", "0",
@@ -990,6 +1026,7 @@ final class RecorderTests: XCTestCase {
 
     func testOptionalPortraitAutoRange() throws {
       let app = XCUIApplication()
+      app.launchArguments.append("-legacyPlayFixture")
       app.launchArguments += ["-Dimple.gameCamera", "swing"]
       app.launchArguments += [
         "-portraitAutoReplay", "selected",
@@ -1221,6 +1258,7 @@ final class RecorderTests: XCTestCase {
 
     func testTrailSetupClubSelection() {
       let app = XCUIApplication()
+      app.launchArguments.append("-legacyPlayFixture")
       app.launchArguments += [
         "-testEmptyZone", "-Dimple.trailLensFeet", "3", "-Dimple.trail.teeMM.8 iron", "unset",
       ]
@@ -1277,7 +1315,7 @@ final class RecorderTests: XCTestCase {
       ]
       app.launch()
       openGame("range", in: app)
-      openGame("position.lead", in: app)
+      XCTAssertTrue(app.staticTexts["leadNotice"].waitForExistence(timeout: 5))
       openGame("setUpCamera", in: app)
       openClubPicker("impactClub", in: app, captureAs: "Lead club picker")
       app.buttons["Irons"].tap()
@@ -1294,6 +1332,7 @@ final class RecorderTests: XCTestCase {
 
     func testCloseTrailClubSelection() {
       let app = XCUIApplication()
+      app.launchArguments.append("-legacyPlayFixture")
       app.launchArguments.append("-testImpactSetup")
       app.launch()
       openGame("range", in: app)
@@ -1968,6 +2007,7 @@ extension RecorderTests {
   func testTrailRecoversBoxAndRetriesSecondMarkWithoutReenteringHeight() throws {
     #if targetEnvironment(simulator)
       let app = XCUIApplication()
+      app.launchArguments.append("-legacyPlayFixture")
       app.launchArguments += ["-testEmptyZone", "-Dimple.trailLensFeet", "3"]
       app.launch()
       openGame("course", in: app)
@@ -2006,6 +2046,7 @@ extension RecorderTests {
   func testStartWithEmptyZone() throws {
     #if targetEnvironment(simulator)
       let app = XCUIApplication()
+      app.launchArguments.append("-legacyPlayFixture")
       app.launchArguments += ["-Dimple.trailLensFeet", "0"]
       app.launchArguments += ["-testEmptyZone", "-Dimple.trail.teeMM.8 iron", "unset"]
       app.launch()

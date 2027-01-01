@@ -31,7 +31,7 @@ import XCTest
     func testGuidedBallHeightOpensTargetAlignment() {
       continueAfterFailure = false
       let app = XCUIApplication()
-      app.launchArguments += ["-Dimple.gameCamera", "swing", "-Dimple.behindLensFeet", "0", "-ballGuideFixture"]
+      app.launchArguments += ["-legacyPlayFixture", "-Dimple.gameCamera", "swing", "-Dimple.behindLensFeet", "0", "-ballGuideFixture"]
       app.launch()
       XCTAssertTrue(app.buttons["range"].waitForExistence(timeout: 12))
       app.buttons["range"].tap()
@@ -59,13 +59,23 @@ import XCTest
       continueAfterFailure = false
       for position in ["trail", "lead"] {
         let app = XCUIApplication()
-        app.launchArguments += ["-testImpactSetup", "-ballGuideFixture"]
+        app.launchArguments += ["-testImpactSetup", "-ballGuideFixture", "-Dimple.gameCamera", "horizontal"]
+        if position == "trail" { app.launchArguments.append("-legacyPlayFixture") }
         app.launch()
         XCTAssertTrue(app.buttons["range"].waitForExistence(timeout: 12))
         app.buttons["range"].tap()
-        let side = app.buttons["position." + position]
-        XCTAssertTrue(side.waitForExistence(timeout: 6))
-        side.tap()
+        if position == "trail" {
+          let trail = app.buttons["position.trail"]
+          XCTAssertTrue(trail.waitForExistence(timeout: 6))
+          trail.tap()
+        } else {
+          XCTAssertTrue(app.staticTexts["leadNotice"].waitForExistence(timeout: 6))
+          XCTAssertEqual(app.staticTexts["positionTitle"].label, "Lead horizontal")
+          XCTAssertFalse(app.buttons["position.trail"].exists)
+          XCTAssertFalse(app.buttons["position.behind"].exists)
+          XCTAssertFalse(app.buttons["horizontalClose"].exists)
+          capture("Lead horizontal setup")
+        }
         let primary = app.buttons["setUpCamera"]
         XCTAssertEqual(primary.label, "Set up with ball")
         primary.tap()
@@ -87,7 +97,7 @@ import XCTest
     func testOptionalBehindScanCanBeSkippedWithoutStartingRange() {
       continueAfterFailure = false
       let app = XCUIApplication()
-      app.launchArguments += ["-Dimple.gameCamera", "swing", "-Dimple.behindLensFeet", "0"]
+      app.launchArguments += ["-legacyPlayFixture", "-Dimple.gameCamera", "swing", "-Dimple.behindLensFeet", "0"]
       app.launch()
       XCTAssertTrue(app.buttons["sessions"].waitForExistence(timeout: 12))
       let sessions = openSessions(app)
@@ -124,7 +134,7 @@ import XCTest
       continueAfterFailure = false
       let app = XCUIApplication()
       app.launchArguments += [
-        "-Dimple.gameCamera", "swing", "-Dimple.behindLensFeet", "0", "-matScanGuideFixture",
+        "-legacyPlayFixture", "-Dimple.gameCamera", "swing", "-Dimple.behindLensFeet", "0", "-matScanGuideFixture",
         "-testImpactSetup",
       ]
       for position in ["behind", "lead", "trail"] {

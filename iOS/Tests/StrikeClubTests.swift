@@ -1,8 +1,202 @@
 import XCTest
+import simd
 
 @testable import SwingScope
 
 final class StrikeClubTests: XCTestCase {
+  private func leadReplayScene(drawHead: Bool = false, drawShaft: Bool = true,
+    headLuma: UInt8 = 190) throws
+    -> (StrikeCapture, [StrikeSample])
+  {
+    let lens = LeadOptics(isUltraWide: false, width: 1920, height: 1080, fps: 240,
+      fx: 720, fy: 720, cx: 479.5, cy: 269.5, focalSource: .frame, formatFOV: 67.38,
+      distortionCorrection: false)
+    let forward = V3(1, 0, 0), up = V3(0, 0.5, -sqrt(0.75))
+    let rest = V3(0, 0, 1.6)
+    let space = SwingSpace(fx: 720, fy: 720, cx: 479.5, cy: 269.5,
+      up: up, height: 1.6 * sqrt(0.75) + radius,
+      origin: rest - radius * up, radius: radius, forward: forward, rest: rest)
+    let event = 1 + 8.0 / 240, contact = 1 + 7.5 / 240
+    let blank = Data(repeating: 44, count: 960 * 540)
+    let base = Data(repeating: 44, count: 1920 * 1080)
+    let d = 2 * radius * 720 / rest.z
+    var observations = [SwingObservation]()
+    var frames = [StrikeCapture.Frame]()
+    var head = [StrikeSample]()
+    for n in 0...20 {
+      let t = 1 + Double(n) / 240
+      var image = base
+      if (2...7).contains(n) {
+        let lag = contact - t
+        let a = 18 * lag / 1.36, bend = 1 - cos(a)
+        let along = -0.020 - 1.36 * sin(a)
+        let dz = -0.008 + 0.72 * lag + 1.14 * bend
+        let q = rest + along * forward - (0.56 * bend) * simd_cross(up, forward) + dz * up
+        let p = try XCTUnwrap(space.project(q))
+        head.append(StrikeSample(x: p.x, y: p.y, diameter: d, time: t))
+        if n != 5 {
+          let x = Int((p.x * 2 + 0.5).rounded()), bottom = Int(2 * p.y)
+          image.withUnsafeMutableBytes { (pixels: UnsafeMutableRawBufferPointer) in
+            if drawHead {
+              for y in (bottom - 16)...(bottom + 16) {
+                for col in (x - 27)...(x + 27) { pixels[y * 1920 + col] = headLuma }
+              }
+            }
+            if drawShaft {
+              for y in (bottom - 330)..<(bottom - 32) {
+                for col in (x - 6)...(x + 6) { pixels[y * 1920 + col] = 210 }
+              }
+            }
+          }
+        }
+      }
+      if n > 7 && n != 11 {
+        let dt = t - contact
+        let ball = rest + (14 * dt) * forward + (5 * dt - 4.903325 * dt * dt) * up
+        let p = try XCTUnwrap(space.project(ball))
+        observations.append(SwingObservation(time: t - event, pixel: p, confidence: 1,
+          diameter: 2 * radius * 720 / ball.z))
+      }
+      frames.append(.init(time: t, pixels: blank, optics: lens, nativeLuma: image))
+    }
+    let address = StrikeSample(x: 479.5, y: 269.5, diameter: d, time: frames[7].time)
+    var burst = StrikeCapture(frames: frames, samples: [address], width: 960, height: 540,
+      fov: lens.fieldOfView, tilt: 60, roll: 0, direction: 1, leadOptics: lens)
+    let ball = Pixel(address.x, address.y)
+    let fit = try XCTUnwrap(AirborneTrack.fit(observations, in: space))
+    burst.live3D = LiveBall3D(model: LiveBall3D.mainVersion, position: .lead, calibration: "Manual",
+      trialID: nil, event: event, readout: 0, space: space, observations: observations, airborne: fit,
+      issue: nil, addressCheck: .init(raw: ball, fitted: ball, expectedDiameter: d, fittedDiameter: d),
+      weightsSHA256: String(repeating: "a", count: 64), shotID: burst.id)
+    return (burst, head)
+  }
+
+  func testNativeLeadReplayPreservesTimesAndFittedGaps() throws {
+    let (burst, head) = try leadReplayScene()
+    let fit = try XCTUnwrap(LeadReplayFit(burst: burst, head: head))
+    XCTAssertEqual(fit.frames.map(\.time), burst.frames.map(\.time))
+    XCTAssertEqual(try XCTUnwrap(fit.clubMPH), 18 / 0.44704, accuracy: 1)
+    XCTAssertEqual(try XCTUnwrap(fit.attackDegrees), -2.29, accuracy: 1)
+    XCTAssertEqual(try XCTUnwrap(fit.pathDegrees), 0, accuracy: 1)
+    XCTAssertEqual(try XCTUnwrap(fit.frames[4].shaftDegrees), 90, accuracy: 1.5)
+    XCTAssertNil(fit.frames[5].shaftDegrees)
+    XCTAssertNotNil(fit.frames[6].clubMPH)
+    XCTAssertNil(fit.frames[8].clubMPH)
+    XCTAssertNil(fit.frames[7].ballMPH)
+    XCTAssertNil(fit.frames[11].ballMPH)
+    let start = try XCTUnwrap(fit.frames[9].ballMPH)
+    let end = try XCTUnwrap(fit.frames[16].ballMPH)
+    XCTAssertGreaterThan(start, end)
+    let copy = try JSONDecoder().decode(LeadReplayFit.self, from: JSONEncoder().encode(fit))
+    XCTAssertEqual(copy.shotID, burst.id)
+    XCTAssertEqual(copy.frames[4].shaftBottom, fit.frames[4].shaftBottom)
+    XCTAssertNil(LeadReplayFit(burst: burst, head: head, shotID: UUID()))
+  }
+
+  func testNativeReplayReadoutKeepsEventValuesSeparateFromLiveSamples() throws {
+    let (burst, head) = try leadReplayScene()
+    let fit = try XCTUnwrap(LeadReplayFit(burst: burst, head: head))
+    let attempt = StrikeAttempt(burst)
+    let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: folder) }
+    var readings = attempt.readings
+    readings["leadReplay"] = try JSONSerialization.jsonObject(with: JSONEncoder().encode(fit))
+    try burst.save(in: folder, readings: readings)
+    let url = folder.appendingPathComponent(burst.id.uuidString)
+    let saved = try SavedImpact.load(url, name: "Strike")
+    let (data, trace) = try saved.playback()
+    XCTAssertEqual(saved.image(data, at: 5)?.width, 1920)
+    XCTAssertEqual(trace.fit?.shotID, burst.id)
+    XCTAssertEqual(trace.ball.count, 1 + (burst.live3D?.observations.count ?? 0))
+    XCTAssertFalse(trace.ball.contains { $0.time == burst.frames[11].time })
+    let pre = LeadReadout(trace, index: 4, summary: false)
+    XCTAssertFalse(pre.clubHeld)
+    XCTAssertNotNil(pre.club)
+    XCTAssertNil(pre.attack)
+    XCTAssertNil(pre.ball)
+    XCTAssertNil(pre.face)
+    let post = LeadReadout(trace, index: 9, summary: false)
+    XCTAssertTrue(post.clubHeld)
+    XCTAssertEqual(post.club, fit.clubMPH)
+    XCTAssertFalse(post.ballHeld)
+    XCTAssertEqual(post.ball, fit.frames[9].ballMPH)
+    XCTAssertNil(LeadReadout(trace, index: 11, summary: false).ball)
+    let final = LeadReadout(trace, index: try XCTUnwrap(trace.nearImpact), summary: true)
+    XCTAssertEqual(final.ball, attempt.launch?.mph)
+    XCTAssertTrue(final.ballHeld)
+    XCTAssertEqual(final.launch, attempt.launch?.elevation)
+    let mismatch = SavedImpact(id: folder.appendingPathComponent(UUID().uuidString), metadata: saved.metadata)
+    let other = ImpactTrace(mismatch)
+    XCTAssertNil(other.fit)
+    XCTAssertNil(other.launch)
+    XCTAssertTrue(other.head.isEmpty)
+    XCTAssertEqual(other.ball.count, 1)
+  }
+
+  func testMatProjectionAndWideFaceOffsets() throws {
+    let (burst, _) = try leadReplayScene()
+    let space = try XCTUnwrap(burst.live3D?.space)
+    let size = CGSize(width: 960, height: 540)
+    let ground = try XCTUnwrap(LeadGround.point(space, 0, 0, in: size))
+    let target = try XCTUnwrap(LeadGround.point(space, 0.1, 0, in: size))
+    XCTAssertEqual(ground.x, 480, accuracy: 0.01)
+    XCTAssertGreaterThan(ground.y, 270)
+    XCTAssertGreaterThan(target.x, ground.x)
+    XCTAssertEqual(target.y, ground.y, accuracy: 0.01)
+    let lowShot = [CGPoint(x: 830, y: 282), CGPoint(x: 947, y: 291)]
+    let label = LeadGround.labelBox(tip: CGPoint(x: 948, y: 270), right: true, size: size,
+      trails: [lowShot])
+    XCTAssertLessThan(label.maxY, 270)
+    XCTAssertTrue(CGRect(origin: .zero, size: size).contains(label))
+    let offset = LeadFaceFit.displacement(toe: SIMD2(1, 0), high: SIMD2(0, -1),
+      residual: SIMD2(-75, 40), sigma: SIMD2(repeating: 0.1))
+    XCTAssertEqual(offset.x, -75, accuracy: 0.01)
+    XCTAssertEqual(offset.y, -40, accuracy: 0.01)
+  }
+
+  func testLeadShaftCannotUnlockBallOrFlight() throws {
+    let (source, head) = try leadReplayScene()
+    var burst = source
+    let live = try XCTUnwrap(burst.live3D)
+    burst.live3D = LiveBall3D(model: LiveBall3D.mainVersion, position: .lead, calibration: "Manual",
+      trialID: nil, event: live.event, readout: 0, space: live.space, observations: [], airborne: nil,
+      issue: "3D ball detector unavailable.", addressCheck: live.addressCheck, shotID: burst.id)
+    let fit = try XCTUnwrap(LeadReplayFit(burst: burst, head: head))
+    XCTAssertNotNil(fit.frames[4].shaftTop)
+    XCTAssertNil(fit.impactSeconds)
+    XCTAssertNil(fit.clubMPH)
+    XCTAssertNil(fit.faceFit)
+    XCTAssertTrue(fit.frames.allSatisfy { $0.ballMPH == nil && $0.clubMPH == nil })
+    XCTAssertNil(burst.live3D?.verifiedSpace(for: burst.id, at: .lead, mount: nil))
+    burst.releaseSavedSensorPlanes()
+    XCTAssertNil(LeadReplayFit(burst: burst, head: head))
+  }
+
+  func testLeadRecoveryRequiresAVisibleMovingHead() throws {
+    let (burst, expected) = try leadReplayScene(drawHead: true, drawShaft: false)
+    let recovered = try XCTUnwrap(LeadReplayFit(burst: burst, head: []))
+    XCTAssertGreaterThan(recovered.frames.compactMap(\.head).count, 2)
+    let measured = try XCTUnwrap(recovered.frames[4].head)
+    XCTAssertEqual(measured.x, expected[2].x, accuracy: 8)
+    XCTAssertNil(recovered.frames[5].head)
+    XCTAssertNil(recovered.frames[8].head)
+    XCTAssertTrue(recovered.frames.allSatisfy { $0.shaftDegrees == nil })
+
+    // A faint moving patch without an independent shaft is not a club.
+    let (faint, _) = try leadReplayScene(drawHead: true, drawShaft: false, headLuma: 60)
+    let shadow = try XCTUnwrap(LeadReplayFit(burst: faint, head: []))
+    XCTAssertTrue(shadow.frames.allSatisfy { $0.head == nil })
+    XCTAssertNil(shadow.clubMPH)
+    XCTAssertNil(shadow.faceFit)
+    XCTAssertNotNil(shadow.frames.compactMap(\.ballMPH).first)
+
+    let (still, _) = try leadReplayScene(drawShaft: false)
+    let empty = try XCTUnwrap(LeadReplayFit(burst: still, head: []))
+    XCTAssertTrue(empty.frames.allSatisfy { $0.head == nil })
+    XCTAssertNil(empty.clubMPH)
+    XCTAssertNil(empty.pathDegrees)
+  }
+
   func testLeadMainClubApproachIsMeasuredOnSensorPlane() throws {
     let lens = LeadOptics(isUltraWide: false, width: 1920, height: 1080, fps: 240,
       fx: 750, fy: 750, cx: 479.5, cy: 269.5, focalSource: .frame, formatFOV: 65.24,

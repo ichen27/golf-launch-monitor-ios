@@ -49,7 +49,7 @@ struct PlaySettings: View {
         } header: {
           Text("Voice and club detection")
         } footer: {
-          Text("Use the waveform button during play to change these in any camera position. For commands, say “Dimple, seven iron”, “Dimple, repeat” or “Dimple, mute”. Speech recognition stays on this iPhone.")
+          Text("Use the waveform button during play to change these settings. For commands, say “Dimple, seven iron”, “Dimple, repeat” or “Dimple, mute”. Speech recognition stays on this iPhone.")
         }
         Section {
           HandsFreeDetails()
@@ -155,13 +155,13 @@ struct GameSetup: View {
   @State private var placement = false
   @State private var closeSetup = false
 
-  init(map: GameMap, returningToPosition: Bool = false, initialCamera: GameCamera = .preferred(), backToCourses: @escaping () -> Void,
+  init(map: GameMap, returningToPosition: Bool = false, initialCamera: GameCamera = .lead, backToCourses: @escaping () -> Void,
        openPilot: @escaping (ImpactPilot, GameOptions, Bool) -> Void,
        proceed: @escaping (GameOptions, GameCamera, Bool) -> Void) {
     self.map = map
     _choosingPosition = State(initialValue: returningToPosition)
     self.backToCourses = backToCourses
-    _position = State(initialValue: PhonePosition(initialCamera))
+    _position = State(initialValue: PlayCamera.legacyFixture ? PhonePosition(initialCamera) : .lead)
     self.openPilot = openPilot
     self.proceed = proceed
     _options = State(initialValue: .saved(for: map))
@@ -169,7 +169,7 @@ struct GameSetup: View {
 
   var body: some View {
     Group {
-      if closeSetup {
+      if PlayCamera.legacyFixture && closeSetup {
         HorizontalCloseSetup(destination: map.name, back: { closeSetup = false }) { pilot, scan in
           options.remember(for: map)
           openPilot(pilot, options, scan)
@@ -215,7 +215,7 @@ struct GameSetup: View {
         choosingPosition = true
       } label: {
         HStack {
-          Text("Choose position")
+          Text("Set up Lead camera")
           Spacer()
           Image(systemName: "arrow.right")
         }
@@ -234,11 +234,14 @@ struct GameSetup: View {
             SetupTitle(title: map.name).padding(.horizontal, 22).padding(.vertical, 14)
           }
           VStack(alignment: .leading, spacing: 0) {
-            PositionPicker(selection: $position) {
-              placement = true
-            }.padding(.vertical, 12)
+            if PlayCamera.legacyFixture {
+              PositionPicker(selection: $position) { placement = true }
+                .padding(.vertical, 12)
+            } else {
+              LeadPlacement().padding(.vertical, 12)
+            }
             Divider()
-            if position == .trail {
+            if PlayCamera.legacyFixture && position == .trail {
               Button { closeSetup = true } label: {
                 HStack {
                   VStack(alignment: .leading, spacing: 3) {
@@ -259,7 +262,7 @@ struct GameSetup: View {
             }
             if map.mode == .shotLab {
               Text(position == .lead
-                ? "Check launch, club delivery and contact. Review saved frames in Sessions → Saved impacts."
+                ? "Review the swing, launch and contact estimates in Sessions → Saved impacts."
                 : "See your swing alongside the latest shot. Switch to Numbers or Impact for a closer look.")
                 .font(.subheadline).foregroundStyle(quiet).padding(.top, 14)
             } else if map.mode != .course {
@@ -271,7 +274,7 @@ struct GameSetup: View {
       }.scrollBounceBehavior(.basedOnSize)
       Divider()
       CameraSetupActions(title: "Set up with ball") { scan in
-        let camera = position.camera
+        let camera: GameCamera = PlayCamera.legacyFixture ? position.camera : .lead
         options.remember(for: map)
         if !camera.usesBurst { camera.remember() }
         proceed(options, camera, scan)

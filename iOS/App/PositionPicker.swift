@@ -63,6 +63,44 @@ enum PhonePosition: String {
   }
 }
 
+/// The same overhead view as Record only, with a single fixed position and
+/// no interactive markers. The target arrow is a setup guide, not a saved aim.
+struct LeadPlacement: View {
+  var body: some View {
+    VStack(alignment: .leading, spacing: 12) {
+      HStack {
+        Text("Lead horizontal").font(.title3.bold()).accessibilityAddTraits(.isHeader)
+          .accessibilityIdentifier("positionTitle")
+        Spacer()
+        Text("Right-handed view").font(.caption).foregroundStyle(quiet)
+      }
+      GeometryReader { geo in
+        let ball = CGPoint(x: geo.size.width * 0.44, y: 108)
+        let phone = CGPoint(x: geo.size.width * 0.76, y: 70)
+        ZStack(alignment: .topLeading) {
+          AddressDiagram(ball: ball, selection: .lead, behind: .zero, trail: .zero, lead: phone)
+          VStack(spacing: 5) {
+            Image(systemName: "iphone.landscape")
+              .font(.title2.bold()).foregroundStyle(accent)
+            Text("Lead").font(.caption.bold()).foregroundStyle(linen)
+          }.position(x: phone.x, y: phone.y + 10)
+        }
+      }
+      .frame(height: 174)
+      .background(InstrumentGrid())
+      .environment(\.layoutDirection, .leftToRight)
+      .accessibilityHidden(true)
+      Text("1× Main · 1080p at 240 fps")
+        .font(.subheadline.weight(.semibold)).foregroundStyle(accent)
+        .accessibilityIdentifier("leadNotice")
+      Text(PhonePosition.lead.instructions)
+        .font(.footnote).foregroundStyle(quiet).fixedSize(horizontal: false, vertical: true)
+      Text("Set height with a white regulation ball on the mat. Then mark a straight edge toward the target.")
+        .font(.footnote).foregroundStyle(linen).fixedSize(horizontal: false, vertical: true)
+    }
+  }
+}
+
 struct PositionPicker: View {
   @Binding var selection: PhonePosition
   var recordOnly = false

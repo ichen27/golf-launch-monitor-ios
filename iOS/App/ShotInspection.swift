@@ -30,7 +30,9 @@ struct ShotInspection: View {
   private var canReplay: Bool { shot.hasMovie || (shot.game != nil && GolfRuntime.available()) }
 
   var body: some View {
-    if page == .replay && canReplay {
+    if page == .replay && shot.impactCamera == .lead && SavedImpact.hasFrames(for: shot) {
+      ImpactFrames(shot: shot)
+    } else if page == .replay && canReplay {
       ShotReplay(shot: shot)
     } else {
       VStack(spacing: 0) {
@@ -46,7 +48,8 @@ struct ShotInspection: View {
           if SavedImpact.hasFrames(for: shot) {
             Button { frames = true } label: {
               Image(systemName: "film.stack").font(.title2).frame(width: 44, height: 44)
-            }.accessibilityLabel("Impact frames").accessibilityIdentifier("inspectionFrames")
+            }.accessibilityLabel(shot.impactCamera == .lead ? "Swing replay" : "Impact frames")
+              .accessibilityIdentifier("inspectionFrames")
           }
           Text(title).font(.headline).lineLimit(2).minimumScaleFactor(0.75)
             .frame(maxWidth: .infinity, alignment: .leading)

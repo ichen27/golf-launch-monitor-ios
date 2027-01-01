@@ -17,6 +17,13 @@ camera_tests=(
   -only-testing:SwingScopeTests/LiveBall3DTests/testMainNativeBallUsesOriginalPixelsAndCorrectsRowTimeOnlyOnce
   -only-testing:SwingScopeTests/LiveBall3DTests/testLeadMainSensorPitchAndArchive
   -only-testing:SwingScopeTests/StrikeClubTests/testLeadMainClubApproachIsMeasuredOnSensorPlane
+  -only-testing:SwingScopeTests/StrikeClubTests/testNativeLeadReplayPreservesTimesAndFittedGaps
+  -only-testing:SwingScopeTests/StrikeClubTests/testNativeReplayReadoutKeepsEventValuesSeparateFromLiveSamples
+  -only-testing:SwingScopeTests/StrikeClubTests/testLeadShaftCannotUnlockBallOrFlight
+  -only-testing:SwingScopeTests/StrikeClubTests/testLeadRecoveryRequiresAVisibleMovingHead
+  -only-testing:SwingScopeTests/StrikeClubTests/testMatProjectionAndWideFaceOffsets
+  -only-testing:SwingScopeTests/PlayAndHistoryTests/testPlayAllowsOnlyLeadAndSkipsOlderMountsWithoutChangingTheirSavedIdentity
+  -only-testing:SwingScopeUITests/RecorderTests/testLeadOnlyPlayIgnoresSavedMounts
   -only-testing:SwingScopeTests/CameraLabTests
   -only-testing:SwingScopeTests/CameraLabCaptureTests
   -only-testing:SwingScopeTests/CameraLabWriterTests

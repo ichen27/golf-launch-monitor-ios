@@ -99,6 +99,7 @@ struct StrikeGame: View {
   @State private var menu = false
   @State private var reviewMenu = false
   @State private var replay: Shot?
+  @State private var menuReplay: Shot?
   @State private var leaving = false
   @State private var abandon = false
   @State private var missed: String?
@@ -230,8 +231,10 @@ struct StrikeGame: View {
       Button("Leave without this shot", role: .destructive) { exit(finish: false) }
       Button("Cancel", role: .cancel) {}
     }
-    .sheet(isPresented: $reviewMenu) { review }
-    .sheet(item: $replay) { ImpactFrames(shot: $0) }
+    .sheet(isPresented: $reviewMenu) {
+      review.fullScreenCover(item: $menuReplay) { ImpactFrames(shot: $0) }
+    }
+    .fullScreenCover(item: $replay) { ImpactFrames(shot: $0) }
     .alert("Game paused", isPresented: Binding(
       get: { state.notice != nil }, set: { if !$0 { state.notice = nil } }
     )) { Button("OK") {} } message: { Text(state.notice ?? "") }
@@ -383,6 +386,10 @@ struct StrikeGame: View {
     NavigationStack {
       List {
         if let shot = last {
+          if shot.impactCamera == .lead && SavedImpact.hasFrames(for: shot) {
+            Button("Swing replay") { menuReplay = shot }
+              .accessibilityIdentifier("reviewLeadReplay")
+          }
           NavigationLink("Shot data") { ShotInspection(shot: shot, initial: .data) }
           if shot.game != nil {
             NavigationLink("Replay flight") { CourseReplay(shot: shot) }
