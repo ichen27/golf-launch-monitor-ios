@@ -45,6 +45,7 @@ struct SavedImpact: Identifiable {
     var live3D: LiveBall3D?
     let lensCM, teeMM: Int?
     let matAimPixels: [[Double]]?
+    var cameraRelative: Bool?
     let close: Bool?
     let club: String?
     let practiceBall: PracticeBall?
@@ -147,7 +148,8 @@ struct SavedImpact: Identifiable {
         let marks = info.matAimPixels, marks.count == 2, marks.allSatisfy({ $0.count == 2 })
       else { throw Issue("Missing or invalid 1× Lead setup.") }
       let placement = StrikeProcessor.Placement(lensCM: lens, teeMM: tee,
-        first: Pixel(marks[0][0], marks[0][1]), second: Pixel(marks[1][0], marks[1][1]))
+        first: Pixel(marks[0][0], marks[0][1]), second: Pixel(marks[1][0], marks[1][1]),
+        cameraRelative: info.cameraRelative == true)
       guard placement.supportsField(info.leadOptics, direction: direction) else {
         throw Issue("Camera or aim does not match the 1× Lead setup.")
       }
@@ -520,7 +522,11 @@ private struct ImpactPlayback: View {
         }
         Text(item.metadata.recordedAt.formatted(date: .abbreviated, time: .standard))
           .font(.subheadline).foregroundStyle(quiet)
-        Text("1× Main · Club angles and strike are replay estimates. Shaft angle is the 2D angle from straight. The face template uses 8° steps. Missing readings stay blank.")
+        if item.metadata.cameraRelative == true {
+          Text("0° points to the right of the camera. Your actual target may differ.")
+            .font(.caption).foregroundStyle(quiet)
+        }
+        Text("1× Main · Club angles and strike are replay estimates. Shaft angle is the 2D angle from the 0° line. The face template uses 8° steps. Missing readings stay blank.")
           .font(.caption).foregroundStyle(quiet)
       }
       Text(item.reading).font(.title.bold())
@@ -533,7 +539,10 @@ private struct ImpactPlayback: View {
           .font(.footnote).foregroundStyle(quiet)
       }
       SwingReviewButton(mount: item.metadata.stereo, live3D: item.metadata.live3D) { .burst(item) }
-      if let scale = item.metadata.live3D?.restScale {
+      if let scale = item.metadata.live3D?.restScale, item.metadata.cameraRelative == true {
+        Text(String(format: "Ball setup · %.1f cm lens height", scale.manualMeters * 100))
+          .font(.footnote).foregroundStyle(quiet)
+      } else if let scale = item.metadata.live3D?.restScale {
         let verified = item.metadata.live3D?.extendedLead == true
         Text(String(format: verified ? "Entered height · %.1f cm (ball check %.1f cm)"
           : "Resting ball · %.1f cm lens height (entered %.1f cm)",
@@ -595,6 +604,7 @@ struct ImpactTrace {
   let times: [Double]
   let ball, head: [Point]
   private(set) var main = false
+  private(set) var cameraRelative = false
   private(set) var space: SwingSpace?
   private(set) var fit: LeadReplayFit?
   private(set) var launch: Launch?
@@ -621,6 +631,7 @@ struct ImpactTrace {
     self.init(times: burst.frames.map(\.time), trigger: burst.samples.map(Self.point),
       legacyHead: attempt.replayHead.map(Self.point), lens: burst.leadOptics,
       live: burst.live3D, id: burst.id, mount: burst.stereo, replay: attempt.leadReplay)
+    cameraRelative = burst.placement?.cameraRelative == true
   }
 
   init(_ item: SavedImpact, recoveredHead: [Point] = [], replay: LeadReplayFit? = nil) {
@@ -629,6 +640,7 @@ struct ImpactTrace {
       legacyHead: m.estimates.clubPoints ?? recoveredHead, lens: m.leadOptics,
       live: m.live3D, id: UUID(uuidString: item.id.lastPathComponent), mount: m.stereo,
       replay: replay ?? m.estimates.leadReplay)
+    cameraRelative = m.cameraRelative == true
   }
 
   private init(times: [Double], trigger: [Point], legacyHead: [Point], lens: LeadOptics?,
@@ -776,7 +788,7 @@ struct ImpactTracer: View {
       if track.main {
         if let space = track.space {
           let trails = [track.head, track.ball].map { points in points.map { screen($0.x, $0.y) } }
-          LeadGround.paint(space, in: size, trails: trails, context: &ctx)
+          LeadGround.paint(space, in: size, trails: trails, cameraRelative: track.cameraRelative, context: &ctx)
         }
         if let ball = track.ball.first {
           let p = screen(ball.x, ball.y)

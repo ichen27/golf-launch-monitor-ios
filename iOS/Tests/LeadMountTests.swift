@@ -95,6 +95,53 @@ final class LeadMountTests: XCTestCase {
       cadence: cadence, position: position, focalSource: .frame, extendedLead: extended)
   }
 
+  func testAnotherBallOrTeeCanConsumeRemainingFlightRoom() {
+    let pitch = 42.0 * Double.pi / 180
+    var camera = Calibration.initial
+    camera.up = V3(0, cos(pitch), -sin(pitch))
+    camera.height = 1.18
+    camera.focal = 760
+    camera.tee = 0
+    let first = Pixel(300, 327)
+    XCTAssertNil(LeadMount.projectedIssue(at: first, camera: camera))
+    XCTAssertEqual(LeadMount.projectedIssue(at: Pixel(343, 327), camera: camera), .room)
+    camera.tee = 0.04
+    XCTAssertEqual(LeadMount.projectedIssue(at: first, camera: camera), .room)
+  }
+
+  func testCameraLineIsLevelAndRightwardAcrossTheBox() throws {
+    for roll in [-6.0, 0, 6] {
+      let angle = roll * Double.pi / 180
+      let up = V3(0.8 * sin(angle), 0.8 * cos(angle), -0.6)
+      for p in [Pixel(288, 270), center, Pixel(354, 355)] {
+        let (a, b) = try XCTUnwrap(LeadMount.cameraLine(through: p, up: up))
+        XCTAssertGreaterThan(b.x, a.x)
+        XCTAssertEqual(simd_dot(V3(b.x - a.x, a.y - b.y, 0), up), 0, accuracy: 1e-9)
+        XCTAssertEqual(a.y + (p.x - a.x) * (b.y - a.y) / (b.x - a.x), p.y, accuracy: 1e-9)
+      }
+    }
+    XCTAssertNil(LeadMount.cameraLine(through: center, up: .zero))
+    XCTAssertNil(LeadMount.cameraLine(through: Pixel(355, 329), up: V3(0, 0.8, -0.6)))
+  }
+
+  @MainActor func testBoxSetsCameraReferenceButStillNeedsALiveLock() throws {
+    let monitor = StrikeMonitor(regulation: true, boxSetup: true)
+    monitor.openedCamera(rate: 240, ultraWide: false)
+    monitor.observePose(tilt: 42, roll: 3)
+    monitor.installStereo(try XCTUnwrap(trial()))
+    XCTAssertTrue(monitor.showingBox)
+    XCTAssertTrue(monitor.cameraRelative)
+    XCTAssertFalse(monitor.marking)
+    XCTAssertNotNil(monitor.target)
+    XCTAssertFalse(monitor.boxCanStart)
+    XCTAssertFalse(monitor.ready)
+    monitor.showDetailedSetup(align: true)
+    XCTAssertTrue(monitor.drawingAim)
+    XCTAssertFalse(monitor.cameraRelative)
+    XCTAssertNil(monitor.target)
+    XCTAssertFalse(monitor.boxCanStart)
+  }
+
   func testFieldCalibrationVerifiesStoredFramingAndVersion() throws {
     XCTAssertNil(trial(extended: false))
     XCTAssertNil(trial(position: .trail))
@@ -146,10 +193,11 @@ final class LeadMountTests: XCTestCase {
   }
 
   func testOnlySupportedNativeAddressCanTriggerOutsideOriginalAngles() throws {
-    let line = StrikeProcessor.Placement(lensCM: 104, teeMM: 0,
-      first: Pixel(170, 320), second: Pixel(780, 320))
     func run(radius: Double = 10.5, x: Int = 353, tilt: Double = 42, roll: Double = 3,
-      right: Bool = true, enabled: Bool = true) -> (locked: Bool, message: String?, burst: StrikeCapture?) {
+      right: Bool = true, enabled: Bool = true, boxed: Bool = false
+    ) -> (locked: Bool, message: String?, burst: StrikeCapture?) {
+      let line = StrikeProcessor.Placement(lensCM: 104, teeMM: 0,
+        first: Pixel(170, 320), second: Pixel(780, 320), cameraRelative: boxed)
       let processor = StrikeProcessor()
       let aim = StrikeProcessor.Aim(x: Double(x), y: 329, direction: right ? 1 : -1,
         placement: line, nativeFlight: true, flexibleLead: enabled)
@@ -183,6 +231,12 @@ final class LeadMountTests: XCTestCase {
     XCTAssertEqual(run(radius: 14).message, LeadBallIssue.large.hint)
     XCTAssertEqual(run(x: 535).message, LeadBallIssue.outside.hint)
     XCTAssertTrue(run(radius: 7, tilt: 47, roll: 0).locked)
+    XCTAssertTrue(run(radius: 7, tilt: 47, roll: 0, boxed: true).locked)
+    XCTAssertTrue(run(radius: 7, x: 380, tilt: 47, roll: 0).locked)
+    let outside = run(radius: 7, x: 380, tilt: 47, roll: 0, boxed: true)
+    XCTAssertFalse(outside.locked)
+    XCTAssertNil(outside.burst)
+    XCTAssertEqual(outside.message, LeadBallIssue.outside.hint)
     let borderline = run(radius: 8)
     XCTAssertTrue(borderline.locked)
     XCTAssertNotNil(borderline.burst)
@@ -206,7 +260,7 @@ final class LeadMountTests: XCTestCase {
     }
     let rest = StrikeSample(x: center.x, y: center.y, diameter: 16.65, time: frames[10].time)
     let placement = StrikeProcessor.Placement(lensCM: 144, teeMM: 0,
-      first: Pixel(170, 320), second: Pixel(780, 320))
+      first: Pixel(170, 320), second: Pixel(780, 320), cameraRelative: true)
     let capture = StrikeCapture(frames: frames, samples: [rest], width: 960, height: 540,
       fov: optics.fieldOfView, tilt: 42, roll: 3, direction: 1, placement: placement,
       leadOptics: optics, extendedLead: true)
@@ -231,7 +285,10 @@ final class LeadMountTests: XCTestCase {
     rejected.releaseSavedSensorPlanes()
     try rejected.save(in: root)
     let dir = root.appendingPathComponent(rejected.id.uuidString)
-    XCTAssertEqual(try SavedImpact.load(dir, name: "Strike").reading, "No read")
+    let saved = try SavedImpact.load(dir, name: "Strike")
+    XCTAssertEqual(saved.reading, "No read")
+    XCTAssertTrue(saved.metadata.cameraRelative == true)
+    XCTAssertTrue(ImpactTrace(saved).cameraRelative)
     let url = dir.appendingPathComponent("capture.json")
     let raw = try JSONSerialization.jsonObject(with: Data(contentsOf: url))
     var metadata = try XCTUnwrap(raw as? [String: Any])

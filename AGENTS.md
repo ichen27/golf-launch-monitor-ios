@@ -2,6 +2,8 @@
 
 ## Lead horizontal camera
 
+Keep Play’s default regulation setup to one ball box. Keep the 1× camera, scale, cadence, movement, lock and flight checks. Automatic setup uses gravity-corrected screen right as zero. Preserve `cameraRelative` in saved records and replays. A ball alone cannot establish the intended target. Keep manual alignment and alternate calibration in Camera options.
+
 For field testing in Play, use the [private 1× field build](iOS/README.md#enable-inference) and the [shared Play pipeline](docs/LEAD-MAIN.md#what-play-runs). The field trial admits only the pinned target-right native ball tracker from the Main research freeze. Keep the other study heads offline. Run [chronological replay](docs/LEAD-MOVIE.md) without shot labels before scoring. Report how many swings were found, launched, and playable separately. A simulator result cannot establish physical camera performance.
 
 Use [the Lead mount study](docs/LEAD-MOUNTS.md) for additional camera positions. Keep the target-right 1× field check, native ball and height checks, and initial and final framing checks together. Distinguish known-scale projection, rendered tracking, full app replay and independent phone trials.

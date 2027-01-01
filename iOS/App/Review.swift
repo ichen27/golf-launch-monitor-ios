@@ -499,7 +499,8 @@ struct ShotEditor: View {
       }
       .sheet(isPresented: $flight) {
         if let p = shot.analysis?.regulationProjection ?? shot.rangeFlight {
-          FlightView(projection: p, foam: shot.calibration.foam != nil)
+          FlightView(projection: p, foam: shot.calibration.foam != nil,
+            cameraRelative: shot.capture.cameraRelative == true)
         }
       }
       .sheet(isPresented: $inspect) {

@@ -44,10 +44,10 @@ A qualifying shot belongs to the current library, has a known club and a valid c
 
 ## Automatic ball calibration in Play
 
-1. Open a Play mode. Turn the top edge of the phone to the left and follow the level. Tap **Set up with ball** and use **Regulation**.
-2. Place one white regulation ball directly on a level mat **without a tee**. Use the dashed guide. Tap the ball center if the solid ring misses. Stabilize the stand and wait for six consistent measurements.
-3. After the phone applies the measured height, check that the source reads **Ball**. Mark both ends of the same long mat edge pointing downrange. Confirm the target arrow before starting.
-4. Move the ball within the box or set a tee for the shot. Choose the actual club and tee setting. Restart setup after moving the phone. For field collection and interpretation, see [Live 3D capture](../docs/LIVE-3D.md) and [ball height and mat direction](../docs/SIDE-CALIBRATION.md).
+1. Open a Play mode, turn the top edge of the phone to the left and tap **Set up with ball**. Frame the shot with the target to the right.
+2. Place one white regulation ball directly on a level mat inside the box **without a tee**. Hold still for six consistent measurements. Adjust the stand if prompted.
+3. The session opens automatically. Wait for **Ready** or the live game before swinging. For Shot Lab, green means the capture tracker has locked.
+4. The gear opens **Camera options** for manual target alignment, height, ball and club settings. Automatic setup treats level screen right as zero. Choose manual alignment before placing the ball if you need angles relative to a mat edge. Verify the tee setting before adding a tee. Repeat setup after moving the phone. See [Live 3D capture](../docs/LIVE-3D.md) and [ball height and mat direction](../docs/SIDE-CALIBRATION.md).
 
 The same 240 fps camera supplies setup and shot video. The app uses a 42.67 mm diameter, the observed outline and gravity to estimate the vertical drop to the bottom of the ball. A tee under the calibration ball makes the result too low. For Lead, six samples must agree within the larger of 15 mm and 1.5%. This checks repeatability. Main saves version 13 evidence in `capture.stereo.trial.ballSetup`. Archived records may use version 12 (Behind) or 14 (Lead Ultra Wide). The app discards setup images.
 
@@ -60,8 +60,8 @@ See [the Play pipeline](../docs/LEAD-MAIN.md#what-play-runs) for the distinction
 Use [1× Main](../docs/LEAD-MAIN.md) in landscape. Lead requires the physical rear Main lens at 1920 × 1080 and nominal 240 fps. The 0.5× setup is historical. Its recordings retain their original calibration.
 
 - In **Shot Lab** choose **Set up with ball** and a regulation ball. Place the phone clear of the swing across from you, slightly ahead of the ball, with its top edge left. Start at about 47° down and level the long edge.
-- Put one white regulation ball directly on the mat in the search area. Let the camera find it. Tap the ball if necessary. Keep the phone and ball still for six valid observations. If prompted, remove extra balls or adjust distance.
-- After height locks, swipe along a straight mat edge parallel to play, toward the target. Two taps work too. Check the arrow. Set the club and actual tee gap after setup. Confirm that the approach and early flight fit in the picture.
+- Put one white regulation ball directly on the mat in the box. Keep the phone and ball still for six valid observations. If prompted, remove extra balls or adjust distance.
+- The box turns green when Shot Lab is ready. Automatic direction is relative to the camera. To measure against a real line, open the gear before setup, choose **Align target manually**, then swipe along a straight mat edge toward the target after the height check.
 - Redo height and direction whenever the phone moves. A sideways shift or a turn around vertical can leave gravity unchanged. The [grid](../docs/MAIN-GRID.md) is for engineering checks. Golfers need no printout.
 - After a swing, open **Sessions**, choose the session and tap the play icon for a [tracked swing replay](../docs/LEAD-OVERLAY.md#on-the-iphone). Unscored attempts with saved frames remain reviewable. Use **Original** when a companion video is available. Keep an independent attempt log for missed triggers.
 - The trigger and displayed coordinates use a 960 × 540 grid. The native measurement pass uses full-size pixels saved in `frames-1080.gray`. Budget up to 109 MB per regulation burst before video, with less for short windows. **Record only** is preferable for continuous footage when triggers are being evaluated.

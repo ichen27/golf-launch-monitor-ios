@@ -14,6 +14,22 @@ enum LeadMount {
   static let fieldAddress = Pixel(0.34 * 960 - 0.5, 0.60 * 540 - 0.5)
   static let minimumFlightDiameters = 31.5
 
+  static func insideBox(_ p: Pixel) -> Bool {
+    fieldX.contains((p.x + 0.5) / 960) && fieldY.contains((p.y + 0.5) / 540)
+  }
+
+  /// The ball supplies a position, not yaw. Use the gravity-level direction
+  /// toward screen right at constant optical depth on the Main sensor.
+  static func cameraLine(through p: Pixel, up: V3) -> (Pixel, Pixel)? {
+    guard insideBox(p), up.y > 0.20, up.z < 0, abs(simd_length(up) - 1) < 0.02 else { return nil }
+    let slope = up.x / up.y
+    guard abs(slope) <= 0.6 else { return nil }
+    func mark(_ x: Double) -> Pixel { Pixel(x, p.y + (x - p.x) * slope) }
+    let a = mark(100), b = mark(860)
+    guard (0..<540).contains(a.y), (0..<540).contains(b.y) else { return nil }
+    return (a, b)
+  }
+
   static func standard(tilt: Double, roll: Double) -> Bool {
     standardTilt.contains(tilt) && abs(roll) <= standardRoll
   }
@@ -39,11 +55,18 @@ enum LeadMount {
   // Preview thresholding can shrink the contour. Use it for acquisition only.
   // The independent native fit determines whether the shot can be scored.
   static func framingIssue(point: Pixel, diameter: Double, preview: Bool = false) -> LeadBallIssue? {
-    guard fieldX.contains((point.x + 0.5) / 960), fieldY.contains((point.y + 0.5) / 540)
-    else { return .outside }
+    guard insideBox(point) else { return .outside }
     if preview { return LeadBallIssue.size(diameter) }
     if let issue = LeadBallIssue.size(diameter, range: fieldDiameter) { return issue }
     return (959.5 - point.x) / diameter < minimumFlightDiameters ? .room : nil
+  }
+
+  /// Check each new address. Even within the box, moving right or raising
+  /// the ball onto a tee can consume the room needed for early flight.
+  static func projectedIssue(at point: Pixel, camera: Calibration) -> LeadBallIssue? {
+    guard let size = diameter(point: point, up: camera.up, height: camera.height - camera.tee,
+      focal: 2 * camera.focal, areaEquivalent: true) else { return .height }
+    return framingIssue(point: point, diameter: size)
   }
 
   /// Reconstruct the observed sphere diameter from an unteed height reading.

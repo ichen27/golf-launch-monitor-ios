@@ -197,6 +197,9 @@ final class StrikeConfig {
   var usesStereo: Bool { stereo?.heightMeters != nil }
   var needsStereo: Bool { ballSetupActive || (wantsStereo && !usesStereo) }
   @Published private(set) var ballSetupActive = false
+  @Published private(set) var boxSetup: Bool
+  var showingBox: Bool { boxSetup && !close && !useFoam && !ultraWide && !reviewing && !marking }
+  var cameraRelative: Bool { showingBox && ballCalibrated && target != nil }
   @Published private(set) var ballSetupPoint: Pixel?
   @Published private(set) var ballSetupNote = SideBallWindow.prompt
   @Published private(set) var ballSetupIssue: LeadBallIssue?
@@ -208,6 +211,49 @@ final class StrikeConfig {
   var guidedLead: Bool { !close && !useFoam && !ultraWide && (ballSetupActive || ballCalibrated) }
   var drawingAim: Bool { guidedLead && ballCalibrated && marking }
 
+  private var boxFramingIssue: LeadBallIssue? {
+    guard cameraRelative, extendedLead, let camera = ground?.calibration,
+      let ball = watching ? update?.ball : update?.detected else { return nil }
+    return LeadMount.projectedIssue(at: Pixel(ball.x, ball.y), camera: camera)
+  }
+
+  /// The edit pass publishes a stable detection. The armed pass publishes a
+  /// new lock after switching to capture. Only that second lock means Ready.
+  var boxCanStart: Bool {
+    guard cameraRelative, !watching, rate == 240, !keeping, !captureLocked,
+      let ball = update?.detected, canStart, boxFramingIssue == nil, leadBallRange.contains(ball.diameter),
+      LeadMount.insideBox(Pixel(ball.x, ball.y)) else { return false }
+    return true
+  }
+
+  var boxPrompt: String {
+    if let status { return status }
+    if saveFailed { return "Retry saving the last shot" }
+    if processing { return "Measuring shot" }
+    if ready { return "Ready" }
+    if rate == 0 { return "Starting camera" }
+    if rate != 240 { return "240 fps required" }
+    if let level = mountLevel, level.correction != .steady { return level.correction.title }
+    if let issue = ballSetupIssue { return issue == .outside ? "Place the ball in the box" : issue.shortHint }
+    if let issue = boxFramingIssue, issue != .outside { return issue.shortHint }
+    if let error = update?.placementError, error != LeadBallIssue.outside.hint { return error }
+    if ballSetupActive && ballSetupCount > 0 { return "Hold still" }
+    if ballSetupActive && ballSetupPoint != nil { return "Keep the ball still and clearly visible" }
+    if boxCanStart { return "Ball found" }
+    return "Place the ball in the box"
+  }
+
+  func showDetailedSetup(align: Bool = false) {
+    guard boxSetup, !watching, !captureLocked else { return }
+    boxSetup = false
+    clearAim()
+    if ballCalibrated, let p = stereo?.trial.ballSetup?.centers.last {
+      centerZone(on: p)
+      marking = align
+    }
+    refresh()
+  }
+
   func checkBallSetup() {
     guard canScanMat, !close, !useFoam, config.beginEdit() else { return }
     cancelBallSetup()
@@ -218,6 +264,7 @@ final class StrikeConfig {
     stereo = nil
     camera.setStereo(nil)
     clearAim()
+    if boxSetup { centerZone(on: LeadMount.fieldAddress) }
     ballSetupActive = true
     waitingForLevel = false
     ballSetupNote = "Set one white ball on the mat without a tee. Tap it if the ring misses."
@@ -272,6 +319,13 @@ final class StrikeConfig {
       // The six frames still need a consistent native sphere fit, actual
       // camera timestamps and measured gravity. A visual seed alone cannot lock.
       let extended = self.extendedLead
+      if self.showingBox, sample.height != nil, sample.center.distance(seed) <= 6,
+        !LeadMount.insideBox(sample.center) {
+        self.setupWindow = SideBallWindow()
+        self.ballSetupIssue = .outside
+        self.ballSetupNote = LeadBallIssue.outside.hint
+        return
+      }
       // A missing or displaced contour must reach observe so it can count
       // misses and reacquire the ball after the stand moves.
       if extended, sample.height?.isFinite == true, sample.center.distance(seed) <= 6,
@@ -340,6 +394,10 @@ final class StrikeConfig {
     }
     let point = Pixel(ball.x, ball.y)
     guard setupWindow.shouldProbe(point, current: ballSetupPoint) else { return }
+    if showingBox && !LeadMount.insideBox(point) {
+      ballSetupIssue = .outside
+      return
+    }
     if let issue = extendedLead ? LeadMount.framingIssue(point: point, diameter: ball.diameter, preview: true)
       : LeadBallIssue.size(ball.diameter) {
       // A tap can still request the full-resolution fit at a borderline size.
@@ -492,10 +550,12 @@ final class StrikeConfig {
 
   init(
     close: Bool = false, closeDriver: Bool = false, regulation: Bool = false, leadClub: String? = nil,
-    golferID: UUID? = nil, defaults: UserDefaults = .standard, scan: MatScanSnapshot? = nil
+    golferID: UUID? = nil, defaults: UserDefaults = .standard, scan: MatScanSnapshot? = nil,
+    boxSetup: Bool = false
   ) {
     self.golferID = golferID
     self.defaults = defaults
+    self.boxSetup = boxSetup && !close && scan == nil
     // Restoring a regulation session must leave the user's next ball choice intact.
     _useFoam = Published(initialValue: !regulation && Session.liveProfile() != nil)
     let initialClub = close ? (closeDriver ? "Driver" : "7 iron") : (leadClub ?? ClubBag.current(for: golferID, defaults: defaults))
@@ -504,7 +564,8 @@ final class StrikeConfig {
     let selected = scan?.position == (close ? .trail : .lead) ? scan : nil
     pendingScan = selected
     #if targetEnvironment(simulator) || targetEnvironment(macCatalyst)
-      wantsStereo = selected?.hasReference == true || CommandLine.arguments.contains("-ballGuideFixture")
+      wantsStereo = (boxSetup && !close && scan == nil) || selected?.hasReference == true
+        || CommandLine.arguments.contains("-ballGuideFixture")
     #else
       wantsStereo = selected == nil || selected?.hasReference == true
     #endif
@@ -770,12 +831,38 @@ final class StrikeConfig {
       }
     }
     pendingScan = nil
+    if showingBox && guideAim && calibration.heightMeters == nil {
+      checkBallSetup()
+      return
+    }
     if !close, calibration.heightMeters != nil,
       let ball = trial.ballSetup?.centers.last {
       // A fresh automatic lock can be offset from the initial search box.
       // Prefer the measured ball over unrelated bright circles when arming.
       centerZone(on: ball)
-      if guideAim {
+      if showingBox, let setup = trial.ballSetup {
+        let up = V3(setup.up.x, -setup.up.y, setup.up.z)
+        var c = Calibration.initial
+        c.up = up
+        guard setup.centers.allSatisfy(LeadMount.insideBox),
+          let (a, b) = LeadMount.cameraLine(through: ball, up: up) else {
+          checkBallSetup()
+          return
+        }
+        c.matStart = a
+        c.target = b
+        do { try LiveBall3D.checkAim(c, mount: calibration) }
+        catch {
+          checkBallSetup()
+          return
+        }
+        firstMark = CGPoint(x: a.x, y: a.y)
+        target = CGPoint(x: b.x, y: b.y)
+        aimPose = pose
+        direction = 1
+        marking = false
+        markError = nil
+      } else if guideAim {
         // The height is measured. Aim still needs the player's target direction.
         firstMark = nil
         target = nil
@@ -849,6 +936,12 @@ final class StrikeConfig {
         }
       }
     }
+    // A move during saving or history export can expire the calibration
+    // while edits are locked. Resume the ball check on the first idle frame.
+    if showingBox && !ballSetupActive && !cameraRelative && canScanMat {
+      checkBallSetup()
+      return
+    }
     if wantsStereo, stereo == nil, canCheckStereo, !ultraWide {
       let now = ProcessInfo.processInfo.systemUptime
       if let anchor = steadyPose, simd_distance(anchor, SIMD2(tilt, roll)) > 0.4 { steadySince = nil }
@@ -866,6 +959,10 @@ final class StrikeConfig {
     else { return }
     clearAim()
     resetAfterMotion = !close
+    if showingBox && canScanMat {
+      checkBallSetup()
+      return
+    }
     refresh()
   }
 
@@ -1007,6 +1104,10 @@ final class StrikeConfig {
     guard watching, canStart, !reviewing, !config.clubLocked,
       let update, let ball = update.ball else { return false }
     if useFoam { return true }
+    if showingBox && (!cameraRelative || rate != 240 || boxFramingIssue != nil
+      || !LeadMount.insideBox(Pixel(ball.x, ball.y))) {
+      return false
+    }
     return close ? TrailImpact.usableExposure(update.exposure) : leadBallRange.contains(ball.diameter)
   }
 
@@ -1057,7 +1158,8 @@ final class StrikeConfig {
       foam: useFoam ? SetupBallPreference.foamProfile() : nil,
       editing: !watching || marking, club: club, sessionID: sessionID ?? standaloneID,
       placement: .init(lensCM: lensCM, teeMM: teeMM,
-        first: firstMark.map { Pixel($0.x, $0.y) }, second: target.map { Pixel($0.x, $0.y) }),
+        first: firstMark.map { Pixel($0.x, $0.y) }, second: target.map { Pixel($0.x, $0.y) },
+        cameraRelative: cameraRelative),
       stereoID: usesStereo ? stereo?.trial.id : nil, nativeFlight: !close && !useFoam,
       archiveVideo: autoSave || sessionID != nil, flexibleLead: flexibleLead, markedPose: aimPose)
     config.set(aim, marked: !close && !useFoam && !ultraWide && opticalEnabled,
@@ -1294,6 +1396,7 @@ final class StrikeConfig {
   }
 
   var guidance: String {
+    if showingBox { return boxPrompt }
     if let status { return status }
     if processing { return "Saving and analyzing · Wait for Ready" }
     if saveFailed { return "Save failed · Retry before the next swing" }

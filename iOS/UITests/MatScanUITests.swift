@@ -59,8 +59,12 @@ import XCTest
       continueAfterFailure = false
       for position in ["trail", "lead"] {
         let app = XCUIApplication()
-        app.launchArguments += ["-testImpactSetup", "-ballGuideFixture", "-Dimple.gameCamera", "horizontal"]
-        if position == "trail" { app.launchArguments.append("-legacyPlayFixture") }
+        app.launchArguments += ["-testImpactSetup", "-Dimple.gameCamera", "horizontal"]
+        if position == "trail" {
+          app.launchArguments += ["-legacyPlayFixture", "-ballGuideFixture"]
+        } else {
+          app.launchArguments += ["-Dimple.leadLensFeet", "0"]
+        }
         app.launch()
         XCTAssertTrue(app.buttons["range"].waitForExistence(timeout: 12))
         app.buttons["range"].tap()
@@ -81,15 +85,31 @@ import XCTest
         primary.tap()
         let options = app.buttons[position == "trail" ? "trailHeightOptions" : "impactHeightOptions"]
         XCTAssertTrue(options.waitForExistence(timeout: 10))
-        XCTAssertTrue(app.descendants(matching: .any)["sideBallTarget"].waitForExistence(timeout: 5))
+        let box = app.descendants(matching: .any)["sideBallTarget"]
+        XCTAssertTrue(box.waitForExistence(timeout: 5))
         if position == "lead" {
-          XCTAssertTrue(app.descendants(matching: .any)["leadSetupProgress"].waitForExistence(timeout: 5))
+          XCTAssertEqual(box.label, "Ball placement box")
+          XCTAssertEqual(box.value as? String, "Waiting for ball")
+          XCTAssertEqual(options.label, "Camera options")
+          XCTAssertFalse(app.buttons["Align target manually"].exists)
+          XCTAssertFalse(app.buttons["Enter height manually"].exists)
         }
         XCTAssertFalse(app.staticTexts["Scanning ground"].exists)
         capture(position + " automatic ball placement")
         options.tap()
         XCTAssertTrue(app.buttons["Use stereo"].waitForExistence(timeout: 5))
+        if position == "lead" {
+          XCTAssertTrue(app.buttons["Scan mat with AR"].exists)
+          XCTAssertTrue(app.buttons["Align target manually"].exists)
+          XCTAssertTrue(app.buttons["Ball and club settings"].exists)
+          XCTAssertTrue(app.buttons["Enter height manually"].exists)
+        }
         capture(position + " alternate heights")
+        if position == "lead" {
+          app.buttons["Enter height manually"].tap()
+          XCTAssertTrue(app.alerts["Camera height"].waitForExistence(timeout: 5))
+          XCTAssertFalse(app.alerts.buttons["Set height"].isEnabled)
+        }
         app.terminate()
       }
     }

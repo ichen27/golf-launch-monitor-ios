@@ -158,6 +158,7 @@ struct StrikeCapture {
     if let placement {
       metadata["lensCM"] = placement.lensCM
       metadata["teeMM"] = placement.teeMM
+      if placement.cameraRelative { metadata["cameraRelative"] = true }
       if let a = placement.first, let b = placement.second {
         metadata["matAimPixels"] = [[a.x, a.y], [b.x, b.y]]
       }
@@ -210,6 +211,8 @@ final class StrikeProcessor {
   struct Placement {
     let lensCM, teeMM: Int
     let first, second: Pixel?
+    // True when the points follow level camera right without a measured target line.
+    var cameraRelative: Bool = false
 
     func supportsField(_ optics: LeadOptics?, direction: Double) -> Bool {
       guard direction == 1, let optics, !optics.isUltraWide,
@@ -514,13 +517,16 @@ final class StrikeProcessor {
     #else
       let aligned = eligible && aim?.editing == false
     #endif
-    if aligned != wasAligned || (tracker != nil && tracker?.extendedLead != extended) { clear() }
+    let boxed = aim?.placement?.cameraRelative == true
+    if aligned != wasAligned || (tracker != nil && (tracker?.extendedLead != extended || tracker?.boxed != boxed)) {
+      clear()
+    }
     wasAligned = aligned
     if let aim, time >= cooldown, !close || aim.direction == 1, (30...(wide ? 120.0 : 110.0)).contains(fov) {
       if let locked = tracker?.locked, inZone?(locked) == false { clear() }
       if tracker == nil {
         tracker = StrikeTracker(seedX: aim.x, seedY: aim.y, direction: aim.direction,
-          zoneRadius: aim.zoneRadius, foam: aim.foam != nil, ultraWide: wide, extendedLead: extended)
+          zoneRadius: aim.zoneRadius, foam: aim.foam != nil, ultraWide: wide, extendedLead: extended, boxed: boxed)
       }
       if wide, tracker?.locked == nil, (0..<960).contains(aim.x), (0..<540).contains(aim.y) {
         // Freeze gain at lock. Exposure shifts during a swing must never

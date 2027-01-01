@@ -124,19 +124,22 @@ extension GameOptions {
 /// accessibility text push the lower part of the position sheet offscreen.
 struct CameraSetupActions: View {
   let title: String
+  var showScan = true
   let open: (Bool) -> Void
 
   var body: some View {
     VStack(spacing: 10) {
       Button(title) { open(false) }
         .buttonStyle(GoButton()).accessibilityIdentifier("setUpCamera")
-      Button { open(true) } label: {
-        Label("Optional AR mat scan", systemImage: "viewfinder")
-          .frame(maxWidth: .infinity, minHeight: 46)
+      if showScan {
+        Button { open(true) } label: {
+          Label("Optional AR mat scan", systemImage: "viewfinder")
+            .frame(maxWidth: .infinity, minHeight: 46)
+        }
+        .font(.subheadline.bold()).foregroundStyle(accent)
+        .background(accent.opacity(0.12), in: Capsule())
+        .buttonStyle(.plain).accessibilityIdentifier("scanGround")
       }
-      .font(.subheadline.bold()).foregroundStyle(accent)
-      .background(accent.opacity(0.12), in: Capsule())
-      .buttonStyle(.plain).accessibilityIdentifier("scanGround")
     }
     .padding(.horizontal, 22).padding(.vertical, 12)
   }
@@ -273,7 +276,7 @@ struct GameSetup: View {
         }
       }.scrollBounceBehavior(.basedOnSize)
       Divider()
-      CameraSetupActions(title: "Set up with ball") { scan in
+      CameraSetupActions(title: "Set up with ball", showScan: PlayCamera.legacyFixture) { scan in
         let camera: GameCamera = PlayCamera.legacyFixture ? position.camera : .lead
         options.remember(for: map)
         if !camera.usesBurst { camera.remember() }

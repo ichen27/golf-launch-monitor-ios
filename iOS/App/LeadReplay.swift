@@ -31,7 +31,7 @@ enum LeadGround {
   }
 
   static func paint(_ space: SwingSpace, in size: CGSize, trails: [[CGPoint]],
-    context: inout GraphicsContext) {
+    cameraRelative: Bool, context: inout GraphicsContext) {
     func p(_ x: Double, _ y: Double) -> CGPoint? { point(space, x, y, in: size) }
     guard let origin = p(0, 0), let ahead = p(0.1, 0), ahead.x != origin.x else { return }
     var grid = Path()
@@ -62,7 +62,8 @@ enum LeadGround {
     context.stroke(head, with: .color(.mint), lineWidth: 2)
     let box = labelBox(tip: tip, right: right, size: size, trails: trails)
     context.fill(Path(roundedRect: box, cornerRadius: 5), with: .color(.black.opacity(0.8)))
-    context.draw(Text("Straight  0°").font(.system(size: 11, weight: .bold)).foregroundColor(.mint),
+    let label = cameraRelative ? "Camera  0°" : "Straight  0°"
+    context.draw(Text(label).font(.system(size: 11, weight: .bold)).foregroundColor(.mint),
       at: CGPoint(x: box.midX, y: box.midY))
   }
 }
