@@ -818,6 +818,9 @@ struct StrikeView: View {
       Text("Captured with \(club)")
     }
     if !monitor.reviewing { ImpactThumbnail(attempt: shot) }
+    if monitor.reviewing, shot.burst.leadOptics?.isUltraWide == false, !shot.burst.close {
+      LeadMeasurements(reading: LeadReadout(ImpactTrace(shot), index: monitor.index, summary: false))
+    }
     let count = max(0, shot.burst.samples.count - 1)
     if shot.burst.foam != nil {
       Text(count == 0 ? "Ball lost · No flight read" : "Foam · \(count) flight detections")

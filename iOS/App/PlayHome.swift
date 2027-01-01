@@ -86,6 +86,27 @@ private enum HomeSheet: Identifiable {
   }
 }
 
+/// New games and resumable sessions use the same physical Lead capture path.
+/// Dedicated simulator fixtures can still exercise archived camera workflows.
+enum PlayCamera {
+  static var legacyFixture: Bool {
+    #if targetEnvironment(simulator)
+      CommandLine.arguments.contains("-legacyPlayFixture")
+    #else
+      false
+    #endif
+  }
+
+  static func allows(_ camera: GameCamera) -> Bool {
+    #if targetEnvironment(simulator)
+      if legacyFixture || CommandLine.arguments.contains("-exampleRecorder") { return true }
+    #endif
+    return camera == .lead
+  }
+
+  static var initial: GameCamera { legacyFixture ? .preferred() : .lead }
+}
+
 struct PlayHome: View {
   @ObservedObject var state: Session
   @Environment(\.dynamicTypeSize) private var typeSize
@@ -183,7 +204,7 @@ struct PlayHome: View {
   private var play: some View {
     var golfer = accounts.active
     var shots = PracticeShot.collect(state.saved, rounds: state.rounds, owner: state.golferID)
-    var resume = state.rounds.firstResumable
+    var resume = state.rounds.firstPlayable
     #if targetEnvironment(simulator)
       if PracticeFixture.enabled {
         golfer = PracticeFixture.golfer
@@ -257,11 +278,13 @@ struct PlayHome: View {
       GameSetup(map: map, returningToPosition: returning, initialCamera: initialCamera, backToCourses: {
         advance { sheet = .catalog }
       }, openPilot: { pilot, options, scanMat in
+        guard PlayCamera.legacyFixture else { return }
         setup(.trail, scan: scanMat, closeTrail: true) { scan in
           impact = ImpactEntry(map: map, pilot: pilot, options: options, scan: scan)
         }
       }) {
         options, model, scanMat in
+        guard PlayCamera.allows(model) else { return }
         setup(PhonePosition(model), scan: scanMat, closeTrail: model == .closeTrail) { scan in
           switch model {
           case .swing: camera = CameraEntry(map: map, options: options, scan: scan)
@@ -346,6 +369,7 @@ struct PlayHome: View {
 
   private func start(_ map: GameMap?, resume: RoundRecord? = nil) {
     guard let map else { return }
+    if let resume, !PlayCamera.allows(resume.camera) { return }
     if let resume, resume.camera.usesBurst {
       let last = state.shots(in: resume.id).first
       guard let pilot = resume.impactPilot(lastClub: last?.impactClub ?? last?.game?.club) else { return }
@@ -370,7 +394,7 @@ struct PlayHome: View {
         case .lead, .closeTrail: break  // Routed before any recorder fallback.
         }
       } else {
-        sheet = .game(map, .preferred())
+        sheet = .game(map, PlayCamera.initial)
       }
     #endif
   }
@@ -400,6 +424,10 @@ private struct RecordingSetup: View {
 }
 
 extension Array where Element == RoundRecord {
+  var firstPlayable: RoundRecord? {
+    filter { PlayCamera.allows($0.camera) }.firstResumable
+  }
+
   var firstResumable: RoundRecord? {
     first { $0.ended == nil && $0.map != nil && $0.previewSession != true }
   }

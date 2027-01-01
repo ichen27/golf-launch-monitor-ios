@@ -21,6 +21,8 @@ struct StrikeAttempt {
   mutating func releaseSavedSensorPlanes() { burst.releaseSavedSensorPlanes() }
   #if os(iOS)
     var rtx: RTXReading?
+    // Presentation-only estimates. Never feed these into scoring or retained launch data.
+    private(set) var leadReplay: LeadReplayFit?
   #endif
   let ballRefinements: Int
   private(set) var leadRefined = false
@@ -53,6 +55,9 @@ struct StrikeAttempt {
     values["ballRefinements"] = ballRefinements
     if leadRefined { values["ballRefinementSource"] = "Lead RTX" }
     #if os(iOS)
+      if let leadReplay, let data = try? JSONEncoder().encode(leadReplay) {
+        values["leadReplay"] = try? JSONSerialization.jsonObject(with: data)
+      }
       if let live = burst.live3D {
         values["ballModel"] = live.model
         values["ballIssue"] = live.issue
@@ -181,6 +186,7 @@ struct StrikeAttempt {
         } else {
           replayHead = burst.isUltraWideLead ? [] : StrikeClub.replayPoints(observed, launch: impact)
         }
+        leadReplay = LeadReplayFit(burst: burst, head: replayHead)
         club = nil
         horizontalDelivery = nil
         calculated = native.estimatedSpin

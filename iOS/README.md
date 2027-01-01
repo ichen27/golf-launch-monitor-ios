@@ -8,7 +8,7 @@ The app appears on the iPhone as **Dimple**. See [Brand](#brand) for the mark, c
 
 **Deprecated.** The older [three-camera RTX pack](../docs/RTX-LIVE.md) and its fallback exports cannot be included in current builds.
 
-On **Play**, choose **Range**, **Play a Course**, **Closest to the Pin** or **Shot Lab**. For a course, preview holes and set the round options before tapping **Choose position**. Under **Position**, choose where the phone will be mounted. For the upright **Behind** view use the [guided camera setup](#remember-camera-settings). The [horizontal instructions](#play-a-swing) cover Trail and Lead.
+On **Play**, choose **Range**, **Play a Course**, **Closest to the Pin** or **Shot Lab**. All four use [Lead horizontal](#lead-at-1-and-240-fps) with the rear 1× Main camera. For a course, preview holes and set the round options before tapping **Set up Lead camera**. Follow the placement diagram and [align the target](#automatic-ball-calibration-in-play).
 
 Open **More** for [**Record only**](#continuous-recording-for-field-tests), [**Camera Lab**](#camera-lab), **Settings** and **Arc Lab**. Export a shot through the share sheet and import it into [Arc Lab](../docs/ENGINE.md).
 
@@ -28,7 +28,7 @@ Existing recordings and new Guest sessions remain in Guest. Signed-in sessions, 
 
 ## Play and Progress
 
-The greeting and handicap come from the current profile. Guest has no assumed name or handicap. Tap the avatar for **Me**, the weekday strip for **Progress**, or **Resume** for the original game and position. The weekly goal is three distinct days. A streak counts consecutive Monday–Sunday weeks with at least one qualifying shot. An unfinished week without a shot preserves the preceding streak until Sunday ends. Dates use the phone’s local calendar.
+The greeting and handicap come from the current profile. Guest has no assumed name or handicap. Tap the avatar for **Me**, the weekday strip for **Progress**, or **Resume** to continue a Lead session. Previously recorded Behind and Trail sessions remain available for review in **Sessions**. The weekly goal is three distinct days. A streak counts consecutive Monday–Sunday weeks with at least one qualifying shot. An unfinished week without a shot preserves the preceding streak until Sunday ends. Dates use the phone’s local calendar.
 
 Choose four, eight or twelve calendar weeks including this week on **Progress**. Tap a club to feature it on **Play**. Averages use that window, with regulation and projected foam carries listed separately. Play highlights the newest flight in orange and shows up to eleven older paths in gray. After five qualifying shots, the consistency line counts carries within five yards of the unrounded mean.
 
@@ -44,12 +44,12 @@ A qualifying shot belongs to the current library, has a known club and a valid c
 
 ## Automatic ball calibration in Play
 
-1. Open a Play mode and choose **Behind**, **Trail** or **Lead**. Tap **Set up with ball** and use **Regulation**. In Behind, mount the phone upright with the charging port down. In either side view, turn the top edge left and follow the level. The specialized Close Trail mount and foam mode use different setup instructions.
-2. Place one white regulation ball directly on a level mat **without a tee**. Use the dashed guide. In Behind, tap the mat to move the box. In the side views, tap the ball center if the solid ring misses. Stabilize the stand and wait for six consistent measurements.
-3. Behind asks you to confirm **Use height and align target**. The side views apply the measured height automatically. Confirm the source reads **Ball**, then mark both ends of the same long mat edge pointing downrange. Use **Check mat edges** if both edges are visible. Check that both yellow lines follow the correct edges before accepting.
+1. Open a Play mode. Turn the top edge of the phone to the left and follow the level. Tap **Set up with ball** and use **Regulation**.
+2. Place one white regulation ball directly on a level mat **without a tee**. Use the dashed guide. Tap the ball center if the solid ring misses. Stabilize the stand and wait for six consistent measurements.
+3. After the phone applies the measured height, check that the source reads **Ball**. Mark both ends of the same long mat edge pointing downrange. Confirm the target arrow before starting.
 4. Move the ball within the box or set a tee for the shot. Choose the actual club and tee setting. Restart setup after moving the phone. For field collection and interpretation, see [Live 3D capture](../docs/LIVE-3D.md) and [ball height and mat direction](../docs/SIDE-CALIBRATION.md).
 
-The same 240 fps camera supplies setup and shot video. The app uses a 42.67 mm diameter, the observed outline and gravity to estimate the vertical drop to the bottom of the ball. A tee under the calibration ball makes the result too low. Six samples must agree within 10 mm for Behind or the larger of 15 mm and 1.5% for the sides. This checks repeatability. Version 12 (Behind), 13 (Main on the sides) and 14 (Lead Ultra Wide) save numeric evidence in `capture.stereo.trial.ballSetup`. The app discards setup images.
+The same 240 fps camera supplies setup and shot video. The app uses a 42.67 mm diameter, the observed outline and gravity to estimate the vertical drop to the bottom of the ball. A tee under the calibration ball makes the result too low. For Lead, six samples must agree within the larger of 15 mm and 1.5%. This checks repeatability. Main saves version 13 evidence in `capture.stereo.trial.ballSetup`. Archived records may use version 12 (Behind) or 14 (Lead Ultra Wide). The app discards setup images.
 
 For Main, stage the [native detector](../docs/NATIVE-DETECTOR.md) with the Xcode build setting `DIMPLE_FLIGHT_DETECTOR` pointing to the private export. Older packs and regressors are deprecated and excluded from builds. **Record only** continues recording independently of shot detection.
 
@@ -57,23 +57,23 @@ For Main, stage the [native detector](../docs/NATIVE-DETECTOR.md) with the Xcode
 
 Use [1× Main](../docs/LEAD-MAIN.md) in landscape. Lead requires the physical rear Main lens at 1920 × 1080 and nominal 240 fps. The 0.5× setup is historical. Its recordings retain their original calibration.
 
-- In **Shot Lab** select **Lead side**, regulation ball and ball setup. Place the phone clear of the swing across from you, slightly ahead of the ball, with its top edge left. Start at about 47° down and level the long edge.
+- In **Shot Lab** choose **Set up with ball** and a regulation ball. Place the phone clear of the swing across from you, slightly ahead of the ball, with its top edge left. Start at about 47° down and level the long edge.
 - Put one white regulation ball directly on the mat in the search area. Let the camera find it. Tap the ball if necessary. Keep the phone and ball still for six valid observations. If prompted, remove extra balls or adjust distance.
 - After height locks, swipe along a straight mat edge parallel to play, toward the target. Two taps work too. Check the arrow. Set the club and actual tee gap after setup. Confirm that the approach and early flight fit in the picture.
 - Redo height and direction whenever the phone moves. A sideways shift or a turn around vertical can leave gravity unchanged. The [grid](../docs/MAIN-GRID.md) is for engineering checks. Golfers need no printout.
-- After a swing, check **Sessions** for the impact burst and **Clips** for any companion movie. Keep untriggered swings in a separate attempt log. Recording can fail independently of a valid estimate.
+- After a swing, open **Sessions**, choose the session and tap the play icon for a [tracked swing replay](../docs/LEAD-OVERLAY.md#on-the-iphone). Unscored attempts with saved frames remain reviewable. Use **Original** when a companion video is available. Keep an independent attempt log for missed triggers.
 - The trigger and displayed coordinates use a 960 × 540 grid. The native measurement pass uses full-size pixels saved in `frames-1080.gray`. Budget up to 109 MB per regulation burst before video, with less for short windows. **Record only** is preferable for continuous footage when triggers are being evaluated.
 
 ## Stereo calibration in Play
 
-1. For a separate height measurement choose **Other ways to set height → Use stereo** on the side, or **Cancel** then **Stereo check** in Behind. The [AR mat scan](#optional-3d-mat-scan) and manual height are also available. Behind foam and Close Trail still offer their original stereo setup.
+1. For a separate height measurement choose **Other ways to set height → Use stereo**. The [AR mat scan](#optional-3d-mat-scan) and manual height are also available.
 2. Mount the phone in its final position with the hitting surface visible. Leave the stand still while the phone checks Main and Ultra Wide, then returns to Main at 240 fps. A ruler and an AR sweep are optional. The check samples the visible surface beyond the hitting box. A small foreground object can be an outlier. A broad second surface, reflections or low texture can make the result unreliable.
-3. Check the stereo height, place the hitting zone and complete the position’s usual target alignment. Close Trail still requires the specified mount and forward angle. If calibration fails, retry or use manual setup. Stereo never replaces your remembered manual height.
+3. Check the stereo height, place the hitting zone and complete target alignment. If calibration fails, retry or use manual setup. Stereo never replaces your remembered manual height.
 4. Leave the stand in place for the session. Each saved live attempt gets its own copy of the current calibration evidence. Repeat setup after moving the phone, even if tilt and roll look unchanged. Gravity cannot detect a level slide or a pan.
 
 In horizontal Play setup, turn the top edge of the phone to the left. Follow the arrow over the preview. Two arrows adjust downward tilt. A single arrow identifies the end to raise. When the bar turns green, keep the stand still. A green level means the phone angle is ready. Wait for the measured stereo height before aiming. **Use manual height** switches to manual setup.
 
-Lead with Main accepts 45–75° down. Close Trail needs 52.38° down within 3°. Both use a ±1.5° roll limit. Standard Trail uses its own more upright camera position. Each guide uses that position’s capture rules.
+Lead with Main accepts 45–75° down and roll within ±1.5°. Older Close Trail recordings used 52.38° down within 3° and standard Trail used a more upright mount. Keep each recording’s original camera settings.
 
 The setup uses three synchronized pairs and checks surface agreement across frames and regions. It then checks the 1080p Main view against setup landmarks, gravity and a short measurement of delivered frame times. A matched view alone cannot supply a height. Verified height and focal length set the scale of the camera geometry. The existing impact models and their training ranges still apply. A single high-speed view cannot directly measure every airborne depth, club point or body joint.
 
@@ -153,7 +153,7 @@ New continuous takes include optional `continuous.timing.poseSamples`. Each entr
 
 ## Optional 3D mat scan
 
-In a new game or **Record only**, choose **Behind**, **Trail** or **Lead** and tap **Optional AR mat scan**. For Close Trail, select the closer mount first and choose the club from the scan button. A completed AR scan starts a comparison with the 240 fps Main view. Keep the phone still through this step. **Skip scan** returns to camera setup.
+Tap **Optional AR mat scan** during Lead setup. Under **Record only**, choose **Behind**, **Trail** or **Lead** first. A completed AR scan starts a comparison with the 240 fps Main view. Keep the phone still through this step. **Skip scan** returns to camera setup.
 
 1. Point the phone at the hitting mat. Reach forward and back or move sideways while sweeping across a well-lit edge. The bar measures 25 cm of horizontal travel. Turning in place cannot establish the distance. You can stay planted.
 2. A blue grid shows the horizontal surfaces ARKit has detected. Aim the crosshair at the top of the mat and tap **Use this surface**, or tap the grid there. The selection turns orange. Watch for the floor or a table at a different height. Use the restart arrow to start over.
@@ -183,6 +183,8 @@ On a Mac with Xcode and an iPhone simulator, `bash ci/mat-scan.sh` checks the sc
 
 ## Remember camera settings
 
+The following Behind setup notes explain historical recordings and the simulator’s `-legacyPlayFixture`. For current iPhone Play use [Lead horizontal](#lead-at-1-and-240-fps).
+
 For **Behind**, tap the ball below the preview to choose **Regulation** or **Foam**. Expand the foam profile to check diameter and mass. A resumed round keeps its original ball. New sessions remember your last valid club. Pick or change it in the session before swinging. If the club is blank, the monitor waits for a selection.
 
 For manual setup, tap **Enter camera height**. Measure vertically from the hitting mat to the center of the rear lens. Enter decimal feet, for example **3.5** for 3 ft 6 in. The field accepts 0.98–5.25 ft and up to three decimal places. Dimple remembers the height for future sessions. Tap the ball below the preview to update it if you move the phone. Older setups need a first entry because their stored heights could have been defaults.
@@ -207,7 +209,7 @@ When a regulation ball locks, the Ready cue waits up to 0.45 seconds for the ini
 
 ## Read your range session
 
-In portrait Range, select **Auto**, **Camera** or **Game** to follow the ball or keep one view visible. After a shot the results show carry, total distance and ball speed. Open **…** between swings to pause, review available video, change the delay or return to setup. **Resume** waits for a fresh ball lock. **Save and exit** keeps the session open for later. **End session** asks for confirmation.
+In the legacy portrait Range fixture, select **Auto**, **Camera** or **Game** to follow the ball or keep one view visible. After a shot the results show carry, total distance and ball speed. Open **…** between swings to pause, review available video, change the delay or return to setup. **Resume** waits for a fresh ball lock. **Save and exit** keeps the session open for later. **End session** asks for confirmation.
 
 **Closest to the Pin** groups shots at each distance into sets of ten. Play can continue into another set. Best on green uses the closest qualifying landing at that target across the session. **Shot Lab** brings estimated contact to the top of Impact when the relevant measurements exist.
 
@@ -244,21 +246,21 @@ The Unity export, compiled frameworks, local inference weights and device signin
 
 ## Play a swing
 
-For **Trail** and **Lead**, turn the top edge left. Both let you start on an empty mat. For **Behind**, see [upright setup](#remember-camera-settings).
+Play uses Lead horizontal with the top edge of the phone to the left. You can start on an empty mat after setup.
 
-1. **Camera height** — Use automatic ball setup or measure vertically from the hitting mat to the center of the active lens and enter decimal feet. Dimple remembers separate manual heights for each position and Lead lens. For Trail (0.33–5.25 ft), use the in-app placement guide. For right-handed play, start 1.77 m behind the ball and 57 cm right when facing the target. Keep the downward tilt under 45°. For Lead (1.64–8.2 ft), mount high across from you, just ahead of the ball. Tilt down 45°–75° for 1×, with roll within ±1.5°. Keep the stand clear of the swing and shot.
-2. **Hitting zone** — Choose the ball type. Tap the mat to move the box, leaving room for early flight. Trail also allows dragging the box. Keep the ball away from the striped edges. For a scored Lead round use a regulation ball.
-3. **Align target** — Tap the near end of a mat edge parallel to play, then a second point farther along it toward the target. Use **Undo** for a misplaced first point. Trail also supports **Screen edge**. Tap the ends of the physical bottom edge from left to right, below the horizon. If setup needs a correction, follow the instruction above the button. Tap **Start round** on a course or the corresponding start button in another mode. Wait for Ready before swinging.
+1. **Camera height** — Use automatic ball setup or measure vertically from the hitting mat to the rear Main lens center and enter decimal feet (1.64–8.2 ft). Mount across from you, just ahead of the ball. Tilt down 45–75°, with roll within ±1.5°. Keep the stand clear of the swing and shot.
+2. **Hitting zone** — Choose the ball type. Tap the mat to move the box, leaving room for early flight. Keep the ball away from the striped edges. For a scored Lead round use a regulation ball.
+3. **Align target** — Tap the near end of a mat edge parallel to play, then a second point farther along it toward the target. Use **Undo** for a misplaced first point. If setup needs a correction, follow the instruction above the button. Tap **Start round** on a course or the corresponding start button in another mode. Wait for Ready before swinging.
 
-If Start is unavailable, keep the measured height and follow the live instructions for the selected position.
+If Start is unavailable, check the measured height, target direction and model availability. A missing Main detector blocks scored games. Shot Lab can still record.
 
-- **Trail** checks the box against the ground visible from the camera. If you see **Move box lower** or **Move box higher**, tap it to try an in-range part of the picture. Confirm that the box covers the real hitting spot. The suggestion is based on geometry and cannot identify the mat. If the second aim mark is rejected, tap a different point without redoing the first. Use **Undo** to replace the first mark.
+- The **legacy Trail fixture** checks the box against the ground visible from the camera. If you see **Move box lower** or **Move box higher**, tap it to try an in-range part of the picture. Confirm that the box covers the real hitting spot. The suggestion is based on geometry and cannot identify the mat. If the second aim mark is rejected, tap a different point without redoing the first. Use **Undo** to replace the first mark.
 - **Lead** shows both tilt and roll when the camera needs adjustment. Aim about 47° down at 1×. Keep roll within ±1.5°. Correcting the height entry cannot fix these angles.
 - If the phone moves enough to reset the box and aim, place the box again and mark the target. Check the height if the lens moved vertically. A slide or rotation about the vertical axis can change aim without triggering a warning.
 
-**Check mat edges** is optional in Trail and Behind setup after you mark a mat line. Place the box inside a darker hitting strip with both long edges visible against lighter turf. The app looks for two boundaries that point the same way on the floor. Check both yellow lines against the live image. Choose **Use strip aim** only if both follow the strip and the strip is parallel to your target. **Keep my marks** preserves your line. If the camera moves or the edges disagree, check placement and mark again. The app cannot tell where a simulator is aimed.
+**Check mat edges** is optional in legacy Trail and Behind setup after you mark a mat line. Place the box inside a darker hitting strip with both long edges visible against lighter turf. The app looks for two boundaries that point the same way on the floor. Check both yellow lines against the live image. Choose **Use strip aim** only if both follow the strip and the strip is parallel to your target. **Keep my marks** preserves your line. If the camera moves or the edges disagree, check placement and mark again. The app cannot tell where a simulator is aimed.
 
-For standard Trail play, the following options also apply.
+For the legacy standard Trail simulator fixture, the following options also apply.
 
 1. **Shot delay** — During setup or in the round menu (…), choose Instant (default), 3, 5, 10, 15 or 20 seconds. The app remembers the choice across games. Time starts once the automatic shot and game state are saved. Tap **Play now** to skip this wait once. A no-read, manual preview, saved replay or Shot Lab shot has no countdown.
 2. On the range or pin challenge, put the next ball anywhere in the usable part of the square. While the app looks for the ball, the game fades behind the live camera. The game returns to full view at **Ready**. Tap the camera button to inspect placement again. On the course, accept the result to move to the next lie or take a mulligan. Use **… → Camera setup** if the phone or hitting spot moves. Recheck alignment after any change in camera orientation, even if the app does not warn you.
@@ -299,9 +301,9 @@ For a comparison, keep the lighting, ball, club and camera position fixed. Alter
 
 The iPhone simulator uses synthetic video. Select **Play example swing** to exercise the analyzer and game together. **Next example** repeats the clip. With no local model, choose **Preview controls** (under **…** on the live camera screen) for presets, course data entry and the manual recorder. A clean checkout excludes private weights.
 
-The **…** menu lets you review shots, save and exit, or finish. Open **Sessions** to resume unfinished games, see a scorecard or range summary and watch or export a shot. Live shots keep the original video. Presets and manual launches get a labeled simulated flight movie. See [how to connect a new map and how shots are stored](../docs/GAME-SESSIONS.md).
+The **…** menu lets you review shots, save and exit, or finish. Open **Sessions** to resume unfinished Lead games, see a scorecard or range summary and watch or export a shot. Lead shots keep a burst of impact frames when available. Companion video can be missing. Presets and manual launches get a labeled simulated flight movie. See [how to connect a new map and how shots are stored](../docs/GAME-SESSIONS.md).
 
-**Video tracking** — Open **Sessions**, select a practice session, scroll to the shots and tap the play icon. **Tracer** shows the orange ball path and the pale blue clubhead trail. Each trail grows as the video reaches its tracked positions. Rewinding removes later segments. Tap the rewind icon for the full recording, including any visible takeaway. A dashed pale blue segment bridges one or two uncertain frames. Longer gaps stay open. The labels follow the tracked positions. Ball speed is the estimated launch speed of the ball you hit, including foam. Club speed is the estimated speed at the strike. Both values stay fixed while the labels move. Try **Impact** at **1/32×** or use **Frames** in shot details to step through the recording.
+**Legacy movie tracking** — Open **Sessions**, select a practice session, scroll to the shots and tap the play icon. **Tracer** shows the orange ball path and the pale blue clubhead trail. Each trail grows as the video reaches its tracked positions. Rewinding removes later segments. Tap the rewind icon for the full recording, including any visible takeaway. A dashed pale blue segment bridges one or two uncertain frames. Longer gaps stay open. The labels follow the tracked positions. Ball speed is the estimated launch speed of the ball you hit, including foam. Club speed is the estimated speed at the strike. Both values stay fixed while the labels move. Try **Impact** at **1/32×** or use **Frames** in shot details to step through the recording.
 
 For a real 240 fps swing with a reliable launch, tap **Club** in the replay for a close-up that spans the available takeaway, downswing and follow-through. Use **Impact** to jump to the last tracked frame before contact or **Finish** for the last supported frame. Filled positions show an interpolation notice and have no angle. The edge line appears only when the camera sees a consistent moving highlight on the clubhead. Its tilt is relative to screen horizontal, positive when rising to the right. Reflections, perspective and camera roll can change it. For a known club and reliable regulation delivery, the experimental review separately estimates face angle, face-to-path and dynamic loft by inverting a centered collision. An off-center strike can bias all three. The contact point remains unknown. Club delivery also appears near the top of the shot details. Missing model weights or uncertain estimates can leave the trail visible without a speed. All review overlays are computed locally and leave the recording and score unchanged.
 
@@ -309,8 +311,8 @@ For a real 240 fps swing with a reliable launch, tap **Club** in the replay for 
 
 Tap **Club** or the current club. Use the bag icon for **My bag** if you saved one, or open a category to see the full catalog. Tap any club to apply it immediately. **Lofts → 56°** saves the exact **SW 56°** label. The selected tile turns orange and shows a checkmark. Closing the picker without a selection leaves it unchanged. Voice and camera recognition pause while picking. If a shot starts before your tap, the picker explains why the selection could not be applied.
 
-- **Behind** offers the picker in the live footer. Wait for a fresh ball lock after switching. **Ball only** denotes a launch measurement without a scored flight. Foam scoring requires a supported club.
-- **Trail and Lead** remember tee height separately for each club and position. Select **Woods → Driver** to restore its height, initially 35 mm. Tap the club again, then **Tee** to set the gap between the mat and ball. Use **Apply** to save a measured height or **On mat** for 0 mm. Wait for **Ready** before swinging. Close Trail supports Driver and 7 iron.
+- The legacy **Behind** fixture offers the picker in the live footer. Wait for a fresh ball lock after switching. **Ball only** denotes a launch measurement without a scored flight. Foam scoring requires a supported club.
+- **Lead** remembers tee height separately for each club. Select **Woods → Driver** to restore its height, initially 35 mm. Tap the club again, then **Tee** to set the gap between the mat and ball. Use **Apply** to save a measured height or **On mat** for 0 mm. Wait for **Ready** before swinging. The older Close Trail fixture supports Driver and 7 iron.
 - **Record only** offers an optional club label before recording. It starts blank and remembers the last video choice separately. Use **Clear club** to remove it. A continuous movie has a single label. Check the saved label in **Clips**. Stop and start another take to label a new club.
 
 The label stays with the recording even if the shot has no score. Selecting a club does not replace the measured launch angle, speed or spin with a preset. [See the club picker and tee controls](../examples/ios/README.md#changing-clubs).
@@ -327,7 +329,9 @@ The [shot library](../docs/SHOTS.md) adds a half-speed 6 iron and a short pitchi
 
 Use **Sessions → select a session → Course replay** to watch a saved shot on the original 3D map. The orange tracer follows the simulated ball through flight, bounce and roll. Jump to **Landing**, drag the timeline, pause or restart. The same button is in the camera player for shots that reached the game. The app stores the game path with each shot and plays it offline without affecting the round.
 
-Tap **Replay last** between swings, or open **Sessions**, choose a session and tap the play icon beside a shot. The video opens at ⅛ speed just before impact when a launch is available. Tap **Impact** to watch contact again, drag the timeline to inspect a moment or skip back to see the whole recording. Tap **Tracer** to compare with the original footage. **Simulated flight** shows the estimated regulation ball to first landing when a projection is available.
+For a Lead impact, open **Sessions**, choose the session and tap the play icon beside the shot. The [iPhone replay](../docs/LEAD-OVERLAY.md#on-the-iphone) uses saved frames. **Original** opens the separate movie when available.
+
+For older movie-based sessions, tap **Replay last** between swings, or open **Sessions**, choose a session and tap the play icon beside a shot. The video opens at ⅛ speed just before impact when a launch is available. Tap **Impact** to watch contact again, drag the timeline to inspect a moment or skip back to see the whole recording. Tap **Tracer** to compare with the original footage. **Simulated flight** shows the estimated regulation ball to first landing when a projection is available.
 
 ## Brand
 

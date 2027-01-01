@@ -157,6 +157,38 @@ struct SessionDetail: View {
     let ids = Set(state.rounds.map(\.id))
     return state.saved.filter { shot in shot.roundID.map { !ids.contains($0) } ?? true }
   }
+  /// Keep tracked frames first, including attempts without a scored flight.
+  /// A matching movie is a separate, unannotated recording.
+  @ViewBuilder private func replayButtons(_ shot: Shot, hasFrames: Bool) -> some View {
+    let lead = shot.impactCamera == .lead
+    let original = lead ? recordings.first { $0.id == shot.id && $0.automatic?.session == shot.roundID } : nil
+    VStack(spacing: 0) {
+      if hasFrames {
+        Button { frames = shot } label: {
+          Image(systemName: lead ? "play.circle.fill" : "film.stack")
+            .font(.title2).foregroundStyle(accent)
+            .frame(width: 44, height: 44).contentShape(Rectangle())
+        }.accessibilityLabel(lead ? "Play swing replay" : "Impact frames")
+          .accessibilityIdentifier("sessionFrames")
+      } else if shot.hasMovie && original == nil {
+        Button { replay = shot } label: {
+          Image(systemName: "play.circle.fill").font(.title2).foregroundStyle(accent)
+            .frame(width: 44, height: 44).contentShape(Rectangle())
+        }.accessibilityIdentifier("sessionReplay").accessibilityLabel("Replay " + shot.summaryName)
+      } else if original == nil {
+        Image(systemName: "video.slash").foregroundStyle(quiet).frame(width: 44, height: 44)
+      }
+      if let original {
+        Button { clipReplay = original } label: {
+          VStack(spacing: 2) {
+            Image(systemName: "video").font(.subheadline)
+            Text("Original").font(.caption2)
+          }.foregroundStyle(quiet).frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
+        }.accessibilityLabel("Play original Lead video").accessibilityIdentifier("sessionLeadMovie")
+      }
+    }
+  }
+
   var body: some View {
     let items = shots
     let accepted = round.map { SessionSummary($0, shots: items, clips: recordings) }
@@ -183,7 +215,8 @@ struct SessionDetail: View {
               if round.mode == .course { Text(round.detail).font(.caption) }
             }
             Spacer()
-            if let open, round.ended == nil, round.map != nil {
+            if let open, round.ended == nil, round.map != nil, round.previewSession != true,
+               PlayCamera.allows(round.camera) {
               Button("Resume", action: open).buttonStyle(.borderedProminent).foregroundStyle(ink)
                 .accessibilityIdentifier(
                   "resumeSession")
@@ -297,30 +330,9 @@ struct SessionDetail: View {
       Section(club.map { $0 + " · newest first" } ?? "Shots · newest first") {
         if items.isEmpty { Text("No shots yet").foregroundStyle(quiet) }
         ForEach(filtered) { s in
+          let hasFrames = SavedImpact.hasFrames(for: s)
           HStack {
-            if s.impactCamera == .lead, s.capture.leadOptics != nil,
-              let clip = recordings.first(where: { $0.id == s.id }) {
-              Button { clipReplay = clip } label: {
-                Image(systemName: "play.circle.fill").font(.title2).foregroundStyle(accent)
-                  .frame(width: 44, height: 44).contentShape(Rectangle())
-              }.accessibilityLabel("Replay Lead video").accessibilityIdentifier("sessionLeadMovie")
-            }
-            if SavedImpact.hasFrames(for: s) {
-              Button { frames = s } label: {
-                Image(systemName: "film.stack").font(.title2).foregroundStyle(accent)
-                  .frame(width: 44, height: 44).contentShape(Rectangle())
-              }.accessibilityLabel("Impact frames").accessibilityIdentifier("sessionFrames")
-            } else if s.hasMovie {
-              Button {
-                replay = s
-              } label: {
-                Image(systemName: "play.circle.fill").font(.title2).foregroundStyle(accent)
-                  .frame(width: 44, height: 44).contentShape(Rectangle())
-              }.accessibilityIdentifier("sessionReplay").accessibilityLabel(
-                "Replay " + s.summaryName)
-            } else {
-              Image(systemName: "video.slash").foregroundStyle(quiet).frame(width: 44, height: 44)
-            }
+            replayButtons(s, hasFrames: hasFrames)
             Button {
               inspection = s
             } label: {
@@ -335,7 +347,7 @@ struct SessionDetail: View {
                       s.game?.mulligan == true ? "Mulligan" : nil,
                       round?.checkpoint?.pending == s.id ? "Pending" : nil,
                       s.game == nil && round.map({ !SessionSummary.standalone(s, in: $0) }) == true ? "Unscored" : nil,
-                      s.impactCamera != nil ? (SavedImpact.hasFrames(for: s) ? "Impact" : "Frames unavailable")
+                      s.impactCamera != nil ? (hasFrames ? "Impact" : "Frames unavailable")
                         : (s.hasMovie ? nil : "Video unavailable"),
                     ].compactMap { $0 }.joined(separator: " · ")
                   ).font(.caption).foregroundStyle(quiet)

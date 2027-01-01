@@ -172,6 +172,23 @@ final class PlayAndHistoryTests: XCTestCase {
     }
   }
 
+  func testPlayAllowsOnlyLeadAndSkipsOlderMountsWithoutChangingTheirSavedIdentity() {
+    XCTAssertEqual(PlayCamera.initial, .lead)
+    XCTAssertEqual(GameCamera.allCases.filter(PlayCamera.allows), [.lead])
+    for map in [GameMap.range, .closest, .shotLab] + GameMap.courses {
+      let otherMounts = [GameCamera.swing, .closeTrail, .horizontal].map { RoundRecord(map, camera: $0) }
+      var finished = RoundRecord(map, camera: .lead)
+      finished.ended = Date()
+      var preview = RoundRecord(map, camera: .lead)
+      preview.previewSession = true
+      let archived = otherMounts + [RoundRecord(map), finished, preview]
+      XCTAssertNil(archived.firstPlayable)
+      let lead = RoundRecord(map, camera: .lead)
+      XCTAssertEqual((archived + [lead]).firstPlayable?.id, lead.id)
+      XCTAssertEqual(otherMounts.map(\.camera), [.swing, .closeTrail, .horizontal])
+    }
+  }
+
   func testResumeSkipsFinishedAndUnavailableRounds() throws {
     let prior = RoundRecord(.range)
     var finished = RoundRecord(.closest)
