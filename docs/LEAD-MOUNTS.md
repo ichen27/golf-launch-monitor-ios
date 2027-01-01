@@ -11,9 +11,9 @@ The standard rules take priority where the two overlap. An angle of 55° down wi
 
 ## Setting up
 
-1. For a first try at the added positions, aim **42° down**, close to level, with the lens about **1.6 m from the ball** on the diagonal. Keep the ball near **34% across from the left and 60% down**. The live circle and dashed box show where to aim. The angles describe the phone, so tilting the phone changes both the view and the measured pose.
+1. For the added positions, start at **42° down**, close to level, with the lens about **1.6 m from the ball** on the diagonal. Center the ball in the box near **34% across from the left and 60% down**. Point the camera across play so the shot travels to screen right.
 2. Set one white ball directly on the mat. Let six native outlines establish scale. For a comparison against a launch monitor, also measure the vertical lens height from the hitting surface. If using manual height, enter the vertical measurement, never the diagonal distance.
-3. Mark a straight mat edge toward the target. Confirm the arrow. Set the actual gap under the ball if using a tee. Check framing again and repeat setup whenever the stand moves. Moving the phone back makes a large ball smaller. Framing it farther left leaves more time to observe launch.
+3. Wait for the session to open and the tracker to lock. The default reference is gravity-corrected screen right. For real target alignment, choose **Align target manually** from the gear before setup and mark a straight mat edge toward the target after height locks. Check the actual tee setting before adding a tee. Repeat setup whenever the stand moves.
 
 The added positions require the ball center 30–37% across and 50–66% down. The ball must span 34–44 native pixels, with at least 31.5 observed ball diameters between its center and the right edge. These conditions interact. At 34% across, a 40 px ball has room and a 41 px ball does not. The preview can acquire a slightly wider range because thresholding can shrink the contour. The native check decides whether to issue a reading. An attempt may stop before triggering. A captured attempt with failed measurement remains reviewable without a score.
 

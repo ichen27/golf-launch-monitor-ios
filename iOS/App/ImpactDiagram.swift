@@ -18,6 +18,7 @@ struct ImpactReading {
   var strikeHeight: Double?
   var edgeOffset: Double?
   var projectedFace = false
+  var cameraRelative = false
   var inferred = false
   var spinSource = "Estimated spin"
   var note = "Estimated from video. Angles are relative to the target line."
@@ -104,9 +105,10 @@ struct ImpactReading {
 
   private static func horizontal(
     _ launch: Launch, club: String, delivery: HorizontalDelivery?, spin: SpinReading?,
-    lead: Bool
+    lead: Bool, cameraRelative: Bool
   ) -> Self {
     var data = camera(launch, club: club, delivery: nil, spin: spin, foam: false)
+    data.cameraRelative = cameraRelative
     guard let d = delivery else { return data }
     data.speed = d.speed
     data.path = d.path
@@ -144,7 +146,7 @@ struct ImpactReading {
     let b = attempt.burst
     let club = b.close ? (b.closeDriver ? "Driver" : "7 iron") : (b.club ?? "")
     return horizontal(launch, club: club, delivery: attempt.horizontalDelivery,
-      spin: attempt.spin, lead: !b.close)
+      spin: attempt.spin, lead: !b.close, cameraRelative: b.placement?.cameraRelative == true)
   }
 
   static func saved(_ shot: Shot, reading: ClubLab.Reading? = nil) -> Self? {
@@ -163,7 +165,7 @@ struct ImpactReading {
       if shot.impactCamera != nil || shot.analysis?.horizontalDelivery != nil {
         return horizontal(launch, club: shot.impactClub ?? shot.reference.club,
           delivery: shot.analysis?.horizontalDelivery, spin: shot.analysis?.spin,
-          lead: shot.impactCamera == .lead)
+          lead: shot.impactCamera == .lead, cameraRelative: shot.capture.cameraRelative == true)
       }
       return camera(launch, club: shot.reference.club,
         delivery: reading?.delivery ?? shot.analysis?.clubDelivery, spin: shot.analysis?.spin,
@@ -442,11 +444,12 @@ struct ImpactDiagram: View {
 
   private func diagram(_ plane: ImpactPlane) -> some View {
     let top = plane == .top
+    let reference = data.cameraRelative ? "Camera 0°" : "Target"
     return VStack(alignment: .leading, spacing: 10) {
       HStack {
         Text(top ? "Top view" : "Side view").font(.headline)
         Spacer()
-        Text(top ? "Target ↑" : "Target →").font(.caption).foregroundStyle(quiet)
+        Text(reference + (top ? " ↑" : " →")).font(.caption).foregroundStyle(quiet)
       }
       ImpactPlot(plane: plane, data: data)
       pair {

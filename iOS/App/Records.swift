@@ -77,6 +77,8 @@ struct CaptureInfo: Codable {
   var groundScan: [String: Double]?
   var stereo: StereoCalibration?
   var leadOptics: LeadOptics?
+  // Present for shots whose zero direction came from the phone's orientation.
+  var cameraRelative: Bool?
   // Lens actuator position when the clip metadata was sampled, not distance.
   var focusPosition: Double?
   var frameDuration: Double?

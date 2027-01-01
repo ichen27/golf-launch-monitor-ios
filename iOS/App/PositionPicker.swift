@@ -93,9 +93,7 @@ struct LeadPlacement: View {
       Text("1× Main · 1080p at 240 fps")
         .font(.subheadline.weight(.semibold)).foregroundStyle(accent)
         .accessibilityIdentifier("leadNotice")
-      Text(PhonePosition.lead.instructions)
-        .font(.footnote).foregroundStyle(quiet).fixedSize(horizontal: false, vertical: true)
-      Text("Set height with a white regulation ball on the mat. Then mark a straight edge toward the target.")
+      Text("Face the ball with the target to your right on screen. Place one white ball flat on the mat inside the box. Wait for green before adding a tee.")
         .font(.footnote).foregroundStyle(linen).fixedSize(horizontal: false, vertical: true)
     }
   }

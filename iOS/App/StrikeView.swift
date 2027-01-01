@@ -19,6 +19,8 @@ struct StrikeView: View {
   @StateObject private var assist = HandsFree()
   @Environment(\.scenePhase) private var scene
   @State private var equipment = false
+  @State private var cameraOptions = false
+  @State private var autoStart = true
   @State private var enteringHeight = false
   @State private var awaitingScan = false
   @State private var scanVisible = false
@@ -47,7 +49,7 @@ struct StrikeView: View {
     _monitor = StateObject(wrappedValue: StrikeMonitor(
       close: pilot != .strike, closeDriver: pilot == .closeDriver, regulation: resume != nil,
       leadClub: Self.restoredLeadClub(resume, in: state), golferID: state.golferID,
-      scan: resume == nil ? scan : nil))
+      scan: resume == nil ? scan : nil, boxSetup: pilot == .strike && !PlayCamera.legacyFixture))
   }
 
   private static func restoredLeadClub(_ round: RoundRecord?, in state: Session) -> String? {
@@ -209,6 +211,12 @@ struct StrikeView: View {
       guard !awaitingScan else { return }
       if active { monitor.start() } else { monitor.stop() }
     }
+    .onChange(of: canOpenFromBox, initial: true) { _, locked in
+      // A deliberate return to Camera setup or a failed save must stay on screen.
+      guard locked, canOpenFromBox else { return }
+      autoStart = false
+      start()
+    }
     .onChange(of: cameraActive && monitor.status == nil, initial: true) { _, active in
       UIApplication.shared.isIdleTimerDisabled = active
     }
@@ -226,7 +234,82 @@ struct StrikeView: View {
     }
   }
 
-  private func capture(width: CGFloat) -> some View {
+  private var canOpenFromBox: Bool {
+    autoStart && cameraActive && !playing && !cameraOptions && failure == nil
+      && monitor.boxCanStart && startIssue == nil
+  }
+
+  @ViewBuilder private func capture(width: CGFloat) -> some View {
+    if monitor.showingBox && !monitor.watching && !monitor.unsaved && !monitor.saveFailed {
+      StrikePreview(monitor: monitor).overlay {
+        VStack {
+          HStack {
+            Button { leave(returning: true) } label: {
+              Label(title, systemImage: "chevron.left")
+                .padding(.horizontal, 16).frame(minHeight: 44).background(.black.opacity(0.62), in: Capsule())
+            }
+            .accessibilityIdentifier("returnToSwing")
+            Spacer()
+            Button { cameraOptions = true } label: {
+              Image(systemName: "gearshape").font(.title3)
+                .frame(width: 46, height: 46).background(.black.opacity(0.62), in: Circle())
+            }
+            .accessibilityLabel("Camera options").accessibilityIdentifier("impactHeightOptions")
+          }
+          .font(.subheadline.bold()).buttonStyle(.plain).disabled(busy)
+          Spacer()
+          if monitor.status != nil {
+            Text(monitor.boxPrompt).multilineTextAlignment(.center).accessibilityIdentifier("strikeGuidance")
+            Button("Retry camera") { monitor.start() }.buttonStyle(GoButton()).frame(maxWidth: 250)
+          } else if monitor.boxCanStart && !autoStart && startIssue == nil {
+            Button(startTitle, action: start).buttonStyle(GoButton()).frame(maxWidth: 250)
+              .accessibilityIdentifier("startImpact")
+          } else {
+            Text(monitor.boxCanStart ? (startIssue ?? monitor.boxPrompt) : monitor.boxPrompt)
+              .font(.headline).multilineTextAlignment(.center)
+              .padding(.horizontal, 20).padding(.vertical, 10)
+              .background(.black.opacity(0.72), in: Capsule()).accessibilityIdentifier("strikeGuidance")
+          }
+        }
+        .foregroundStyle(.white).padding(.horizontal, 12).padding(.vertical, 8)
+      }
+      .accessibilityHidden(cameraOptions)
+      .overlay {
+        if cameraOptions {
+          LandscapePause(title: "Camera options", presented: $cameraOptions) {
+            Button("Align target manually") {
+              cameraOptions = false
+              monitor.showDetailedSetup(align: true)
+            }
+            Button("Ball and club settings") {
+              cameraOptions = false
+              monitor.showDetailedSetup()
+              equipment = true
+            }
+            Button(manualTitle) {
+              cameraOptions = false
+              monitor.showDetailedSetup()
+              useManualHeight()
+            }.disabled(monitor.rate == 0)
+            Button("Use stereo") {
+              cameraOptions = false
+              monitor.showDetailedSetup()
+              monitor.checkStereo()
+            }.disabled(!monitor.canCheckStereo)
+            Button("Scan mat with AR") {
+              cameraOptions = false
+              monitor.showDetailedSetup()
+              scanMat()
+            }.disabled(!monitor.canScanMat)
+          }
+        }
+      }
+    } else {
+      detailedCapture(width: width)
+    }
+  }
+
+  private func detailedCapture(width: CGFloat) -> some View {
     HStack(spacing: 14) {
       VStack(spacing: 8) {
         HStack {
@@ -840,7 +923,10 @@ struct StrikeView: View {
       LeadMeasurements(reading: LeadReadout(ImpactTrace(shot), index: monitor.index, summary: false))
     }
     let count = shot.burst.live3D?.observations.count ?? max(0, shot.burst.samples.count - 1)
-    if let scale = shot.burst.live3D?.restScale {
+    if let scale = shot.burst.live3D?.restScale, shot.burst.placement?.cameraRelative == true {
+      Text(String(format: "Ball setup · %.2f ft", scale.manualMeters / PortraitLensHeight.metersPerFoot))
+        .font(.caption).foregroundStyle(quiet)
+    } else if let scale = shot.burst.live3D?.restScale {
       let verified = shot.burst.live3D?.extendedLead == true
       Text(String(format: verified ? "Entered height · %.2f ft (ball check %.2f ft)"
         : "Lens from resting ball · %.2f ft (entered %.2f ft)",
@@ -863,7 +949,9 @@ struct StrikeView: View {
     }
     if let launch = shot.launch {
       Text(String(format: "%.1f mph", launch.mph)).font(.title.bold()).foregroundStyle(linen)
-      Text(String(format: "%.1f° launch   %+.1f° direction", launch.elevation, launch.direction))
+      Text(String(format: shot.burst.placement?.cameraRelative == true
+        ? "%.1f° launch   %+.1f° from camera zero" : "%.1f° launch   %+.1f° direction",
+        launch.elevation, launch.direction))
         .monospacedDigit()
       if let flight = shot.flight {
         Text(String(format: "%.0f yd estimated carry", flight.carryYards))
@@ -1175,6 +1263,33 @@ struct StereoMountGuide: View {
   }
 }
 
+private struct LeadBallBox: View {
+  let size: CGSize
+  let ready: Bool
+  let checking: Bool
+
+  var body: some View {
+    let x = LeadMount.fieldX, y = LeadMount.fieldY
+    let color: Color = ready ? .green : (checking ? .yellow : .white)
+    RoundedRectangle(cornerRadius: 8, style: .continuous)
+      .stroke(color, lineWidth: 3)
+      .shadow(color: .black.opacity(0.85), radius: 2)
+      .frame(width: size.width * (x.upperBound - x.lowerBound),
+        height: size.height * (y.upperBound - y.lowerBound))
+      .overlay(alignment: .topTrailing) {
+        if ready {
+          Image(systemName: "checkmark.circle.fill").font(.title3.bold())
+            .foregroundStyle(.black, color).offset(x: 8, y: -8)
+        }
+      }
+      .position(x: size.width * (x.lowerBound + x.upperBound) / 2,
+        y: size.height * (y.lowerBound + y.upperBound) / 2)
+      .accessibilityElement(children: .ignore).accessibilityLabel("Ball placement box")
+      .accessibilityValue(ready ? "Ready" : (checking ? "Checking ball" : "Waiting for ball"))
+      .accessibilityIdentifier("sideBallTarget").allowsHitTesting(false)
+  }
+}
+
 struct StrikePreview: View {
   @ObservedObject var monitor: StrikeMonitor
   @GestureState private var aimingDrag: DragGesture.Value?
@@ -1195,7 +1310,7 @@ struct StrikePreview: View {
           } else if monitor.status == nil && !monitor.needsStereo {
             ProgressView().frame(width: w, height: h)
           }
-          if monitor.extendedLead && !monitor.marking && !monitor.ready {
+          if !monitor.showingBox && monitor.extendedLead && !monitor.marking && !monitor.ready {
             let x = LeadMount.fieldX, y = LeadMount.fieldY
             RoundedRectangle(cornerRadius: 6)
               .stroke(.white, style: StrokeStyle(lineWidth: 2, dash: [6, 5]))
@@ -1204,7 +1319,10 @@ struct StrikePreview: View {
               .position(x: w * (x.lowerBound + x.upperBound) / 2, y: h * (y.lowerBound + y.upperBound) / 2)
               .allowsHitTesting(false)
           }
-          if monitor.ballSetupActive {
+          if monitor.showingBox {
+            LeadBallBox(size: box.size, ready: monitor.ready,
+              checking: monitor.ballSetupCount > 0 || monitor.boxCanStart)
+          } else if monitor.ballSetupActive {
             SideBallGuide(level: monitor.mountLevel,
               zone: monitor.extendedLead ? LeadMount.fieldAddress : Pixel(monitor.zoneCenter.x, monitor.zoneCenter.y),
               ball: monitor.ballSetupPoint,

@@ -259,6 +259,7 @@ final class StrikeCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate
       fps: rate, width: size.width, height: size.height, exposure: lens.exposureDuration.seconds,
       iso: Double(lens.iso), camera: lens.localizedName, demo: false)
     info.leadOptics = leadOptics
+    if placement?.cameraRelative == true { info.cameraRelative = true }
     info.focusPosition = Double(lens.lensPosition)
     info.frameDuration = lens.activeVideoMinFrameDuration.seconds
     info.exposureOffset = exposureOffset

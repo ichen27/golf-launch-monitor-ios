@@ -113,15 +113,28 @@ final class RecorderTests: XCTestCase {
         XCTAssertTrue(guide.waitForExistence(timeout: 6))
         XCTAssertTrue(guide.label.contains("1× Main"))
         XCTAssertEqual(app.staticTexts["positionTitle"].label, "Lead horizontal")
-        for id in ["position.behind", "position.trail", "horizontalGuide", "horizontalClose"] {
+        for id in ["position.behind", "position.trail", "horizontalGuide", "horizontalClose", "scanGround"] {
           XCTAssertFalse(app.buttons[id].exists)
         }
-        XCTAssertTrue(app.buttons["scanGround"].isHittable)
-        openGame("setUpCamera", in: app)
+        let setup = app.buttons["setUpCamera"]
+        XCTAssertEqual(setup.label, "Set up with ball")
+        setup.tap()
+        let boxes = app.descendants(matching: .any).matching(identifier: "sideBallTarget")
+        XCTAssertTrue(boxes.firstMatch.waitForExistence(timeout: 10), game)
+        XCTAssertEqual(boxes.count, 1, game)
+        XCTAssertEqual(app.staticTexts["strikeGuidance"].label, "Place the ball in the box", game)
+        XCTAssertTrue(app.buttons["impactHeightOptions"].exists)
+        XCTAssertFalse(app.descendants(matching: .any)["leadSetupProgress"].exists)
+        XCTAssertFalse(app.segmentedControls["strikeBall"].exists)
+        for id in ["impactLensHeight", "impactClub", "strikeAim", "startImpact"] {
+          XCTAssertFalse(app.buttons[id].exists, "\(game) unexpectedly shows \(id)")
+        }
+        capture("\(game) waiting for a ball")
         let back = app.buttons["returnToSwing"]
         XCTAssertTrue(back.waitForExistence(timeout: 10))
         back.tap()
         XCTAssertTrue(guide.waitForExistence(timeout: 8))
+        XCTAssertTrue(boxes.firstMatch.waitForNonExistence(timeout: 5))
         XCTAssertFalse(app.buttons["position.trail"].exists)
         app.terminate()
       }
@@ -367,7 +380,9 @@ final class RecorderTests: XCTestCase {
       let back = app.buttons["returnToSwing"]
       XCTAssertTrue(back.waitForExistence(timeout: 5))
       XCTAssertEqual(back.label, "Range")
-      XCTAssertTrue(app.buttons["impactLensHeight"].exists)
+      openGame("impactHeightOptions", in: app)
+      openGame("Use manual height (5 ft)", in: app)
+      XCTAssertTrue(app.buttons["impactLensHeight"].waitForExistence(timeout: 5))
       let ball = app.segmentedControls["strikeBall"]
       XCTAssertTrue(ball.waitForExistence(timeout: 4))
       ball.buttons["Foam"].tap()
@@ -853,12 +868,11 @@ final class RecorderTests: XCTestCase {
       openGame("course", in: app)
       XCTAssertTrue(app.staticTexts["leadNotice"].waitForExistence(timeout: 5))
       openGame("setUpCamera", in: app)
-      let ball = app.segmentedControls["strikeBall"]
-      XCTAssertTrue(ball.waitForExistence(timeout: 8))
-      ball.buttons["Regulation"].tap()
       let start = app.buttons["startImpact"]
+      XCTAssertTrue(app.descendants(matching: .any)["sideBallTarget"].waitForExistence(timeout: 8))
       XCTAssertFalse(start.exists)
-      openGame("impactLensHeight", in: app)
+      openGame("impactHeightOptions", in: app)
+      openGame("Enter height manually", in: app)
       let field = app.alerts.textFields.firstMatch
       XCTAssertTrue(field.waitForExistence(timeout: 5))
       field.typeText("5.5")
@@ -1317,6 +1331,8 @@ final class RecorderTests: XCTestCase {
       openGame("range", in: app)
       XCTAssertTrue(app.staticTexts["leadNotice"].waitForExistence(timeout: 5))
       openGame("setUpCamera", in: app)
+      openGame("impactHeightOptions", in: app)
+      openGame("Use manual height (5 ft)", in: app)
       openClubPicker("impactClub", in: app, captureAs: "Lead club picker")
       app.buttons["Irons"].tap()
       finishClubPicker("9 iron", in: app)

@@ -94,6 +94,7 @@ struct FlightView: View {
   let projection: RegulationProjection
   var foam = true
   var autoplay = false
+  var cameraRelative = false
   @State private var playing = false
   @Environment(\.dismiss) var dismiss
   @State private var overhead = false
@@ -123,9 +124,10 @@ struct FlightView: View {
               Text(String(format: "%.2f s", projection.seconds * progress)).font(
                 .caption.monospacedDigit())
             }
+            let reference = cameraRelative ? "Camera 0°" : "Target line"
             Text(
               overhead
-                ? "Target line dashed · right is down · lateral scale enlarged"
+                ? "\(reference) dashed · right is down · lateral scale enlarged"
                 : "Height scale enlarged · ends at first landing"
             )
             .font(.caption2).foregroundStyle(quiet)
@@ -137,7 +139,7 @@ struct FlightView: View {
             Divider()
             row("Speed", "%.1f mph", projection.launch.mph)
             row("Launch", "%.1f°", projection.launch.elevation)
-            row("Direction", "%+.1f°", projection.launch.direction)
+            row(cameraRelative ? "Direction from camera 0°" : "Direction", "%+.1f°", projection.launch.direction)
             row("Spin", "%.0f rpm", projection.launch.rpm)
             row("Axis", "%+.1f°", projection.launch.axis)
             row("Peak", "%.0f ft", projection.peakFeet)

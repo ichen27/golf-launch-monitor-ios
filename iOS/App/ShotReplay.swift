@@ -662,7 +662,8 @@ struct ShotReplay: View {
       }
       .sheet(isPresented: $showFlight) {
         if let projection {
-          FlightView(projection: projection, foam: shot.calibration.foam != nil, autoplay: true)
+          FlightView(projection: projection, foam: shot.calibration.foam != nil, autoplay: true,
+            cameraRelative: shot.capture.cameraRelative == true)
         }
       }
     }

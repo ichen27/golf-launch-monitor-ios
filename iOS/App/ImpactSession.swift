@@ -52,6 +52,7 @@ extension StrikeAttempt {
         burst.groundScan, position: burst.close ? .trail : .lead, up: burst.sensorUp))
     capture.stereo = burst.stereo
     capture.leadOptics = burst.leadOptics
+    if burst.placement?.cameraRelative == true { capture.cameraRelative = true }
     capture.exposureOffset = burst.frames[burst.departure].exposureOffset
     var config = Calibration.initial
     config.up = burst.sensorUp
