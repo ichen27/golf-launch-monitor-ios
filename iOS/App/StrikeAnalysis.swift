@@ -17,6 +17,18 @@ extension LiveBall3D {
 
 /// One camera attempt. Scoring is a separate decision by the active game turn.
 struct StrikeAttempt {
+  #if os(iOS)
+    /// The camera and chronological movie tests enter through this same path.
+    /// A trigger chooses frames. Only the native result can supply a Lead launch.
+    static func fromCamera(_ burst: StrikeCapture, manual: Bool, opticalEnabled: Bool) -> StrikeAttempt {
+      var resolved = burst
+      if !burst.close && burst.foam == nil {
+        resolved.live3D = LiveBall3D.lead(burst, manual: manual)
+      }
+      return StrikeAttempt(resolved, opticalEnabled: opticalEnabled)
+    }
+  #endif
+
   private(set) var burst: StrikeCapture
   mutating func releaseSavedSensorPlanes() { burst.releaseSavedSensorPlanes() }
   #if os(iOS)

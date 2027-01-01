@@ -154,12 +154,17 @@ struct SwingInputs {
     self.club = club
     trialID = live.trialID
     position = live.position
-    source = live.calibration
+    source = live.restScale == nil ? live.calibration : "Resting ball"
     event = live.event
     readout = live.readout
     balls = live.observations
     self.heads = heads
-    self.notes = notes + (live.trialID == nil ? ["Lens height entered manually."] : [])
+    if let scale = live.restScale {
+      self.notes = notes + [String(format: "Stationary ball refined lens height from %.1f to %.1f cm.",
+        scale.manualMeters * 100, scale.heightMeters * 100)]
+    } else {
+      self.notes = notes + (live.trialID == nil ? ["Lens height entered manually."] : [])
+    }
     live3D = live
   }
 

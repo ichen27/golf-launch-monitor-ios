@@ -26,6 +26,9 @@ impl Scratch {
     fn stage(&self, env: &Settings) -> Result<()> {
         stage(&self.0, &self.app(), env)
     }
+    fn stage_fixture(&self, env: &Settings, pins: &[String; 2]) -> Result<()> {
+        stage::stage_with_pins(&self.0, &self.app(), env, [&pins[0], &pins[1]])
+    }
 }
 impl Drop for Scratch {
     fn drop(&mut self) {
@@ -85,6 +88,10 @@ fn private(root: &Path, lead: bool) -> Result<(PathBuf, PathBuf, Value)> {
 }
 #[test]
 fn swift_and_rust_pin_the_same_release() -> Result<()> {
+    let tracker = fs::read_to_string(
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../iOS/App/LeadPlayTracker.swift"),
+    )?;
+    assert!(tracker.contains(&format!("\"{}\"", stage::MAIN_BALL)));
     let src = fs::read_to_string(
         Path::new(env!("CARGO_MANIFEST_DIR")).join("../../iOS/Core/FlightDetector.swift"),
     )?;
@@ -200,17 +207,21 @@ fn lead_provenance_and_weight_shape() -> Result<()> {
     assert!(check_lead(&net).is_err());
     Ok(())
 }
+fn spin_prior(weights: &Path) -> Result<(Value, Value)> {
+    let leaf = json!({"feature":-2,"left":-1,"right":-1,"threshold":0,"back":2000,"side":1});
+    let branch = json!({"feature":0,"left":1,"right":2,"threshold":120,"back":1500,"side":0});
+    let m = json!({"version":2,"training_source":SPIN_SOURCE,"lower":[45,0,-2],"upper":[140,20,4],"trees":vec![json!([branch,leaf,leaf]);120]});
+    save(weights, &m)?;
+    let r = json!({"training_source":SPIN_SOURCE,"sha256":hash(&fs::read(weights)?),"records_sha256":"0".repeat(64),"train_counts":{"2024-02-29":1,"2026-01-02":8},"holdout":"2026-01-03","holdout_rows":4});
+    save(&weights.with_file_name(spin::RECEIPT), &r)?;
+    Ok((m, r))
+}
 #[test]
 fn real_only_spin_tree_receipt_and_date_boundary() -> Result<()> {
     let tmp = Scratch::new();
     let weights = tmp.0.join("prior.json");
-    let receipt = tmp.0.join("spin-receipt.json");
-    let leaf = json!({"feature":-2,"left":-1,"right":-1,"threshold":0,"back":2000,"side":1});
-    let branch = json!({"feature":0,"left":1,"right":2,"threshold":120,"back":1500,"side":0});
-    let m = json!({"version":2,"training_source":SPIN_SOURCE,"lower":[45,0,-2],"upper":[140,20,4],"trees":vec![json!([branch,leaf,leaf]);120]});
-    save(&weights, &m)?;
-    let r = json!({"training_source":SPIN_SOURCE,"sha256":hash(&fs::read(&weights)?),"records_sha256":"0".repeat(64),"train_counts":{"2024-02-29":1,"2026-01-02":8},"holdout":"2026-01-03","holdout_rows":4});
-    save(&receipt, &r)?;
+    let receipt = tmp.0.join(spin::RECEIPT);
+    let (m, r) = spin_prior(&weights)?;
     assert_eq!(verify_spin(&weights)?, m);
     let env = Settings::from([("DIMPLE_SPIN_MODEL".into(), weights.clone())]);
     tmp.stage(&env)?;
@@ -258,6 +269,229 @@ fn real_only_spin_tree_receipt_and_date_boundary() -> Result<()> {
     save(&weights, &m)?;
     fs::remove_file(receipt)?;
     assert!(verify_spin(&weights).is_err());
+    Ok(())
+}
+
+fn field_settings(folder: &Path) -> Result<(Settings, [String; 2])> {
+    let main = folder.join("current/Main");
+    fs::create_dir_all(&main)?;
+    let (weights, _, _) = private(&main, false)?;
+    fs::rename(weights, main.join("FlightDetector.json"))?;
+    fs::create_dir_all(folder.join("Spin"))?;
+    spin_prior(&folder.join("Spin/SpinModels.json"))?;
+    let freeze = folder.join("freeze");
+    fs::create_dir(&freeze)?;
+    // This fraction changes by one ULP without serde_json/float_roundtrip.
+    let ball = json!({"weights":vec![1.0 / 11.0; 27], "offset":vec![vec![0.0;27];2],
+                      "positives":12, "negatives":10});
+    let weights = json!({"schema":"lead-four-main-1080-v1", "collection":"private",
+        "tracker":{"native":true, "ball":ball, "club":{"private":true}}, "heads":{"private":true}});
+    let model = serde_json::to_vec(&weights)?;
+    let receipt = serde_json::to_vec(&json!({
+        "sha256":hash(&model),"camera_profile":"lead-main-1080-v1",
+        "physics_sha256":stage::MAIN_PHYSICS,"train_groups":12
+    }))?;
+    fs::write(freeze.join("weights.json"), &model)?;
+    fs::write(freeze.join("training.json"), &receipt)?;
+    let settings = Settings::from([
+        ("DIMPLE_PLAY_MODELS".into(), folder.to_owned()),
+        ("DIMPLE_PLAY_TRACKER".into(), freeze),
+        ("PLATFORM_NAME".into(), "iphoneos".into()),
+        ("SWIFT_OPTIMIZATION_LEVEL".into(), "-O".into()),
+    ]);
+    Ok((settings, [hash(&model), hash(&receipt)]))
+}
+
+#[test]
+fn play_requires_all_models_and_original_receipts_before_staging() -> Result<()> {
+    let source = Scratch::new();
+    let models = Scratch::new();
+    let (env, pins) = field_settings(&models.0)?;
+    let paths = [
+        ("current/Main/FlightDetector.json", "FlightDetector.json"),
+        ("Spin/SpinModels.json", "Fixtures/SpinModels.json"),
+    ];
+    // A self-consistent fixture is not the release accepted by production.
+    assert!(source.stage(&env).is_err());
+    source.stage_fixture(&env, &pins)?;
+    let payload = source.app().join("LeadPlayTracker.json");
+    let bytes = fs::read(&payload)?;
+    let compact = json_reader::decode(&bytes)?;
+    assert!(exact(&compact, &["native", "ball"]));
+    assert_eq!(compact["native"], true);
+    let input = json_reader::decode(&fs::read(models.0.join("freeze/weights.json"))?)?;
+    assert_eq!(compact["ball"], input["tracker"]["ball"]);
+    assert_eq!(compact["ball"]["weights"][0], 1.0 / 11.0);
+    assert!(bytes.starts_with(br#"{"ball":{"negatives":"#));
+    assert!(!bytes.contains(&b'\n'));
+    for (input, output) in paths {
+        assert_eq!(
+            fs::read(source.app().join(output))?,
+            fs::read(models.0.join(input))?
+        );
+    }
+    let receipt = json_reader::decode(&fs::read(source.app().join(DETECTOR_RECEIPT))?)?;
+    assert!(exact(
+        &receipt,
+        &["training_source", "detector", "scene", "plans"]
+    ));
+    for excluded in [
+        "LeadTemporal.json",
+        "training.json",
+        "weights.json",
+        LEAD_RECEIPT,
+        "Fixtures/spin-receipt.json",
+    ] {
+        assert!(!source.app().join(excluded).exists());
+    }
+    for input in [
+        paths[0].0,
+        paths[1].0,
+        "current/Main/flight-detector-receipt.json",
+        "Spin/spin-receipt.json",
+        "freeze/weights.json",
+        "freeze/training.json",
+    ] {
+        let file = models.0.join(input);
+        let bytes = fs::read(&file)?;
+        fs::remove_file(&file)?;
+        assert!(
+            source.stage_fixture(&env, &pins).is_err(),
+            "accepted missing {input}"
+        );
+        assert!(!payload.exists());
+        fs::write(&file, b"{}")?;
+        assert!(
+            source.stage_fixture(&env, &pins).is_err(),
+            "accepted mismatched {input}"
+        );
+        assert!(!source.app().join(DETECTOR_RECEIPT).exists());
+        assert!(!payload.exists());
+        assert!(paths
+            .iter()
+            .all(|(_, output)| !source.app().join(output).exists()));
+        fs::write(&file, bytes)?;
+        source.stage_fixture(&env, &pins)?;
+    }
+    source.stage(&Settings::new())?;
+    assert!(!payload.exists());
+    assert!(paths
+        .iter()
+        .all(|(_, output)| !source.app().join(output).exists()));
+    Ok(())
+}
+
+#[test]
+fn play_checks_the_tracker_profile_and_binding_in_addition_to_both_pins() -> Result<()> {
+    let source = Scratch::new();
+    let models = Scratch::new();
+    let (env, pins) = field_settings(&models.0)?;
+    let model = models.0.join("freeze/weights.json");
+    let report = models.0.join("freeze/training.json");
+    let weights = json_reader::decode(&fs::read(&model)?)?;
+    let receipt = json_reader::decode(&fs::read(&report)?)?;
+    for (field, bad) in [
+        ("camera_profile", json!("other")),
+        ("physics_sha256", json!("a".repeat(64))),
+        ("sha256", json!("b".repeat(64))),
+    ] {
+        let mut altered = receipt.clone();
+        altered[field] = bad;
+        save(&report, &altered)?;
+        let test_pins = [pins[0].clone(), hash(&fs::read(&report)?)];
+        assert!(source.stage_fixture(&env, &test_pins).is_err(), "{field}");
+    }
+    for (path, bad) in [
+        ("/schema", json!("other")),
+        ("/tracker/native", json!(false)),
+        ("/tracker/ball/weights", json!([0.0])),
+        ("/tracker/ball/offset", json!([])),
+    ] {
+        let mut altered = weights.clone();
+        *altered.pointer_mut(path).unwrap() = bad;
+        save(&model, &altered)?;
+        let mut bound = receipt.clone();
+        bound["sha256"] = json!(hash(&fs::read(&model)?));
+        save(&report, &bound)?;
+        let test_pins = [hash(&fs::read(&model)?), hash(&fs::read(&report)?)];
+        assert!(source.stage_fixture(&env, &test_pins).is_err(), "{path}");
+    }
+    Ok(())
+}
+
+#[test]
+fn play_rejects_mixed_inputs_and_unoptimized_device_builds() -> Result<()> {
+    let source = Scratch::new();
+    let models = Scratch::new();
+    let (env, pins) = field_settings(&models.0)?;
+    for key in ["DIMPLE_PLAY_TRACKER", "DIMPLE_PLAY_MODELS"] {
+        let mut only_one = env.clone();
+        only_one.remove(key);
+        assert!(source.stage_fixture(&only_one, &pins).is_err());
+    }
+    for (key, value) in [
+        ("DIMPLE_PLAY_MODELS", ""),
+        ("DIMPLE_PLAY_MODELS", "relative"),
+        ("DIMPLE_PLAY_TRACKER", ""),
+        ("DIMPLE_PLAY_TRACKER", "relative"),
+        ("DIMPLE_CI_TOOLS", "/usr/bin/true"),
+        ("DIMPLE_FLIGHT_DETECTOR", "current/Main/FlightDetector.json"),
+        ("DIMPLE_SPIN_MODEL", "Spin/SpinModels.json"),
+        ("DIMPLE_LEAD_TEMPORAL", "LeadTemporal.json"),
+        ("SWIFT_OPTIMIZATION_LEVEL", "-Onone"),
+    ] {
+        let mut mixed = env.clone();
+        mixed.insert(key.into(), value.into());
+        let error = source.stage_fixture(&mixed, &pins).unwrap_err().to_string();
+        assert!(error.contains(key), "{error}");
+    }
+    let mut sim = env.clone();
+    sim.insert("PLATFORM_NAME".into(), "iphonesimulator".into());
+    source.stage_fixture(&sim, &pins)?;
+    fs::write(
+        source.0.join("Fixtures/FlightProfile.json"),
+        "[0.21,0.18,0.1,1.6,3]",
+    )?;
+    assert!(source.stage_fixture(&env, &pins).is_err());
+    assert!(!source.app().join("FlightDetector.json").exists());
+    assert!(!source.app().join("Fixtures/SpinModels.json").exists());
+    assert!(!source.app().join("LeadPlayTracker.json").exists());
+    Ok(())
+}
+
+#[test]
+#[cfg(unix)]
+fn play_rejects_redirected_exports_and_older_pinned_tools() -> Result<()> {
+    let source = Scratch::new();
+    let models = Scratch::new();
+    let (env, pins) = field_settings(&models.0)?;
+    let weights = models.0.join("freeze/weights.json");
+    let redirected = models.0.join("model.json");
+    fs::rename(&weights, &redirected)?;
+    std::os::unix::fs::symlink(&redirected, &weights)?;
+    assert!(source.stage_fixture(&env, &pins).is_err());
+    fs::remove_file(&weights)?;
+    fs::rename(redirected, weights)?;
+    fs::rename(models.0.join("Spin"), source.0.join("Spin"))?;
+    std::os::unix::fs::symlink(source.0.join("Spin"), models.0.join("Spin"))?;
+    assert!(source.stage_fixture(&env, &pins).is_err());
+
+    // A pinned executable that silently ignores the new setting must never
+    // let Xcode declare a successful field build.
+    let script = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../iOS/Tools/stage-models.sh");
+    for key in ["DIMPLE_PLAY_MODELS", "DIMPLE_PLAY_TRACKER"] {
+        let output = std::process::Command::new("/bin/bash")
+            .arg(&script)
+            .env_clear()
+            .env(key, &env[key])
+            .env("DIMPLE_CI_TOOLS", "/usr/bin/true")
+            .env("TARGET_BUILD_DIR", &source.0)
+            .env("UNLOCALIZED_RESOURCES_FOLDER_PATH", "Dimple.app")
+            .env("SRCROOT", &source.0)
+            .output()?;
+        assert!(!output.status.success(), "{key}");
+        assert!(String::from_utf8_lossy(&output.stderr).contains("DIMPLE_CI_TOOLS"));
+    }
     Ok(())
 }
 #[test]

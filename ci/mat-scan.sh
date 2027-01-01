@@ -16,6 +16,8 @@ camera_tests=(
   -only-testing:SwingScopeTests/LiveBall3DTests/testMainMeasurementNeverScoresAnIncompleteSensorWindow
   -only-testing:SwingScopeTests/LiveBall3DTests/testMainNativeBallUsesOriginalPixelsAndCorrectsRowTimeOnlyOnce
   -only-testing:SwingScopeTests/LiveBall3DTests/testLeadMainSensorPitchAndArchive
+  -only-testing:SwingScopeTests/LiveBall3DTests/testStationaryBallScaleReconstructsTeeAndBindsEnteredHeight
+  -only-testing:SwingScopeTests/LiveBall3DTests/testStationaryScaleNeverUsesDepartureOrFlightPixels
   -only-testing:SwingScopeTests/StrikeClubTests/testLeadMainClubApproachIsMeasuredOnSensorPlane
   -only-testing:SwingScopeTests/StrikeClubTests/testNativeLeadReplayPreservesTimesAndFittedGaps
   -only-testing:SwingScopeTests/StrikeClubTests/testNativeReplayReadoutKeepsEventValuesSeparateFromLiveSamples

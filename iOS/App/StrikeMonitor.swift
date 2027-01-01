@@ -1016,12 +1016,7 @@ enum LeadBallIssue: Equatable {
     refresh()
     Task {
       let result = await Task.detached(priority: .userInitiated) {
-        if burst.close || burst.foam != nil {
-          return StrikeAttempt(burst, opticalEnabled: marked)
-        }
-        var native = burst
-        native.live3D = LiveBall3D.lead(burst, manual: manual)
-        return StrikeAttempt(native, opticalEnabled: marked)
+        StrikeAttempt.fromCamera(burst, manual: manual, opticalEnabled: marked)
       }.value
       attempt = result
       processing = false

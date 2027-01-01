@@ -346,6 +346,23 @@ final class StrikeProcessor {
     self.closeDriver = close && closeDriver
   }
 
+  #if DEBUG && targetEnvironment(simulator) && DIMPLE_LEAD_MOVIE
+    // Optional archive diagnostic. Scope consent to one manual Main registration.
+    // The live initializer never sets this, even in the instrumented simulator.
+    private var archive: (session: UUID, pose: SIMD2<Double>)?
+
+    convenience init(archivedLead session: UUID, at pose: SIMD2<Double>, leadTrigger: LeadTrigger?) {
+      self.init(leadTrigger: leadTrigger)
+      archive = (session, pose)
+    }
+
+    private func acknowledgesArchive(_ aim: Aim?, pose: SIMD2<Double>, wide: Bool) -> Bool {
+      guard let archive, let aim, !close, !wide, aim.nativeFlight, aim.foam == nil,
+        aim.stereoID == nil, aim.placement != nil, !aim.editing else { return false }
+      return archive.session == aim.sessionID && archive.pose == pose
+    }
+  #endif
+
   // The preview is throttled to 12.5 Hz. A normal 75 ms departure can
   // happen between updates, so guard club changes from the sensor frames.
   var collectingFlight: Bool {
@@ -464,8 +481,13 @@ final class StrikeProcessor {
     // Show stable detections even during alignment. Never carry a lock or
     // pre-impact frames across a change in capture eligibility.
     let wide = !close && leadOptics?.validForUltraWide == true
-    let aligned = Self.alignment(tilt: tilt, roll: roll, close: close, ultraWide: wide) == nil
-      && aim?.editing == false
+    let eligible = Self.alignment(tilt: tilt, roll: roll, close: close, ultraWide: wide) == nil
+    #if DEBUG && targetEnvironment(simulator) && DIMPLE_LEAD_MOVIE
+      let acknowledged = acknowledgesArchive(aim, pose: SIMD2(tilt, roll), wide: wide)
+      let aligned = (eligible || acknowledged) && aim?.editing == false
+    #else
+      let aligned = eligible && aim?.editing == false
+    #endif
     if aligned != wasAligned { clear() }
     wasAligned = aligned
     if let aim, time >= cooldown, !close || aim.direction == 1, (30...(wide ? 120.0 : 110.0)).contains(fov) {

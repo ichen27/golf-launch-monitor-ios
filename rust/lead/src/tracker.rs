@@ -21,6 +21,30 @@ pub struct Tracker {
     club: Model,
 }
 
+/// Main sensor inference for Play. Keep the two-model research archive
+/// strict and ship only the fitted ball branch in this separate layout.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct MainBallTracker {
+    native: bool,
+    ball: Model,
+}
+
+impl MainBallTracker {
+    pub fn predict(
+        &self,
+        frames: &[u8],
+        times: &[f64],
+        address: [f64; 3],
+    ) -> Result<Track, String> {
+        if !self.native || self.ball.positives == 0 || self.ball.negatives == 0 {
+            return Err("expected a fitted Main ball tracker".into());
+        }
+        let features = extract_objects::<WIDTH, HEIGHT, false>(frames, times, address)?;
+        Ok(link(&features, times, address, Object::Ball, &self.ball))
+    }
+}
+
 #[derive(Debug, Default, Serialize, Deserialize)]
 struct Model {
     weights: Features,
@@ -407,6 +431,14 @@ fn extract<const W: usize, const H: usize>(
     times: &[f64],
     a: [f64; 3],
 ) -> Result<Vec<Frame>, String> {
+    extract_objects::<W, H, true>(frames, times, a)
+}
+
+fn extract_objects<const W: usize, const H: usize, const INCLUDE_CLUB: bool>(
+    frames: &[u8],
+    times: &[f64],
+    a: [f64; 3],
+) -> Result<Vec<Frame>, String> {
     let size = W * H;
     if times.len() < 3
         || frames.len() != times.len().saturating_mul(size)
@@ -503,8 +535,10 @@ fn extract<const W: usize, const H: usize>(
                     frame.ball.push(p);
                 }
             }
-            if let Some(p) = pixels.component(&group, a, kind == 1, Object::Club) {
-                frame.club.push(p);
+            if INCLUDE_CLUB {
+                if let Some(p) = pixels.component(&group, a, kind == 1, Object::Club) {
+                    frame.club.push(p);
+                }
             }
         }
         result.push(frame);

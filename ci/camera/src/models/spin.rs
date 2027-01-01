@@ -2,7 +2,7 @@
 //! history are checked here and never copied into a device bundle.
 use super::*;
 pub const SPIN_SOURCE: &str = "trackman-real-only-v1";
-const RECEIPT: &str = "spin-receipt.json";
+pub(super) const RECEIPT: &str = "spin-receipt.json";
 
 fn date(text: &str) -> Option<(u16, u8, u8)> {
     let s = text.as_bytes();
