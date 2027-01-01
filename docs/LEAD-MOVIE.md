@@ -44,7 +44,7 @@ Verify a passing test and the final `summary` before [scoring the frozen replay]
 
 ## First archived field comparison
 
-One 25½-minute manual-height take contained 366,829 original frames and 32 reviewed TrackMan strokes. The recorded 39° tilt, 5.3° roll and mount warning prevent treating this as a live-device evaluation. Normal Play would refuse that alignment. The simulator acknowledged the recorded pose for diagnosis only. Keep the stand level and in range for new captures.
+One 25½-minute manual-height take contained 366,829 original frames and 32 reviewed TrackMan strokes. The recorded 39° tilt, 5.3° roll and mount warning prevent treating this as a live-device evaluation. These historical results predate the [field framing study](LEAD-MOUNTS.md). The standard guide refused that alignment. The simulator acknowledged the recorded pose for diagnosis only. The newer field build checks framing and scale separately when these angles qualify. Leave the exception off.
 
 The controller processed the entire movie in order at original sensor timestamps. It found **25/32** reviewed strokes within 100 ms, missed seven and produced no duplicate triggers. There were five additional triggers. Reviewing those images showed two additional strikes and three apparent setup or movement events. Only one extra trigger returned a launch, on a visible strike. All five stay outside the paired accuracy results.
 

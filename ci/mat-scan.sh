@@ -11,6 +11,7 @@ camera_tests=(
   -only-testing:SwingScopeTests/LeadTemporalTests
   -only-testing:SwingScopeTests/LeadUltraWideTests
   -only-testing:SwingScopeTests/StrikeTrackerTests/testLeadAutomaticSetupNeedsOneBallInsideTheSearchArea
+  -only-testing:SwingScopeTests/LeadMountTests
   -only-testing:SwingScopeTests/StrikeCaptureTests/testLeadScoringIssueSeparatesShotLabFromScoredGames
   -only-testing:SwingScopeTests/LiveBall3DTests/testNativeLeadPreRollReusesStorageWithoutOverwritingEarlierFrames
   -only-testing:SwingScopeTests/LiveBall3DTests/testMainMeasurementNeverScoresAnIncompleteSensorWindow

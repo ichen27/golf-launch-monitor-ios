@@ -139,6 +139,28 @@ struct SavedImpact: Identifiable {
           && ($0.diameter.map { (0...960).contains($0) } ?? true)
       })
     else { throw Issue("Unsupported impact data.") }
+    if let live = info.live3D, live.extendedLead == true {
+      guard let id = UUID(uuidString: dir.lastPathComponent), live.shotID == id,
+        info.close != true, info.practiceBall == nil, let direction = info.direction,
+        let tilt = info.downTiltDegrees, let roll = info.rollDegrees, LeadMount.extended(tilt: tilt, roll: roll),
+        let lens = info.lensCM, let tee = info.teeMM,
+        let marks = info.matAimPixels, marks.count == 2, marks.allSatisfy({ $0.count == 2 })
+      else { throw Issue("Missing or invalid 1× Lead setup.") }
+      let placement = StrikeProcessor.Placement(lensCM: lens, teeMM: tee,
+        first: Pixel(marks[0][0], marks[0][1]), second: Pixel(marks[1][0], marks[1][1]))
+      guard placement.supportsField(info.leadOptics, direction: direction) else {
+        throw Issue("Camera or aim does not match the 1× Lead setup.")
+      }
+      // A failed native measurement is still a recorded attempt. Only a
+      // successful reading can carry a launch, spin or flight into history.
+      if live.issue != nil {
+        guard info.estimates.ballMPH == nil, info.estimates.spinRPM == nil, info.estimates.carryYards == nil
+        else { throw Issue("An unmeasured attempt cannot have a saved score.") }
+      } else if info.nativeLuma?.aligned != true || live.launch == nil ||
+        live.verifiedSpace(for: id, at: .lead, mount: info.stereo) == nil {
+        throw Issue("Ball measurement does not match the 1× Lead setup.")
+      }
+    }
     if let live = info.live3D, let scale = live.restScale {
       guard let entered = info.lensCM, abs(Double(entered) / 100 - scale.manualMeters) < 1e-6,
         let id = UUID(uuidString: dir.lastPathComponent), info.leadOptics?.isUltraWide == false,
@@ -512,8 +534,11 @@ private struct ImpactPlayback: View {
       }
       SwingReviewButton(mount: item.metadata.stereo, live3D: item.metadata.live3D) { .burst(item) }
       if let scale = item.metadata.live3D?.restScale {
-        Text(String(format: "Resting ball · %.1f cm lens height (entered %.1f cm)",
-          scale.heightMeters * 100, scale.manualMeters * 100))
+        let verified = item.metadata.live3D?.extendedLead == true
+        Text(String(format: verified ? "Entered height · %.1f cm (ball check %.1f cm)"
+          : "Resting ball · %.1f cm lens height (entered %.1f cm)",
+          (verified ? scale.manualMeters : scale.heightMeters) * 100,
+          (verified ? scale.heightMeters : scale.manualMeters) * 100))
           .font(.footnote).foregroundStyle(quiet)
       } else if let calibration = item.metadata.stereo {
         if let height = calibration.heightMeters {

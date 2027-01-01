@@ -2,9 +2,11 @@
 use super::Result;
 use lead::{flight_calibration, portrait, spin_evidence, venue, video_club};
 mod archive;
+mod mounts;
 
 type Handler = fn(&str, &[String]) -> Result<()>;
 const COMMANDS: &[(&[&str], Handler)] = &[
+    (&["mount-study", "mount-framing"], mounts::run),
     (&["omni-lie"], archive::lie),
     (&["rtx-audit"], archive::audit),
     (&["temporal-score"], archive::temporal_score),

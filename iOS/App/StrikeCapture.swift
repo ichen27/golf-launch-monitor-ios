@@ -41,6 +41,7 @@ struct StrikeCapture {
   var leadTriggerTime: Double?
   var leadOptics: LeadOptics?
   var requestedLeadVideo = false
+  var extendedLead = false
   var isUltraWideLead: Bool { !close && foam == nil && leadOptics?.isUltraWide == true }
   var hasNativeLead: Bool {
     !close && foam == nil && leadOptics?.isUltraWide == false && !frames.isEmpty
@@ -209,6 +210,14 @@ final class StrikeProcessor {
   struct Placement {
     let lensCM, teeMM: Int
     let first, second: Pixel?
+
+    func supportsField(_ optics: LeadOptics?, direction: Double) -> Bool {
+      guard direction == 1, let optics, !optics.isUltraWide,
+        optics.width == 1920, optics.height == 1080, optics.fps == 240,
+        (50...250).contains(lensCM), let first, let second else { return false }
+      let dx = second.x - first.x
+      return dx >= 90 && abs(second.y - first.y) <= 0.6 * dx
+    }
   }
 
   struct Aim {
@@ -223,6 +232,14 @@ final class StrikeProcessor {
     var stereoID: UUID?
     var nativeFlight = false
     var archiveVideo = false
+    // Only the field UI or its matching replay can certify the build and
+    // calibration source. Recheck the actual camera and aim on the sensor queue.
+    var flexibleLead = false
+    var markedPose: SIMD2<Double>? = nil
+
+    func allowsFlexibleLead(_ optics: LeadOptics?) -> Bool {
+      flexibleLead && nativeFlight && foam == nil && placement?.supportsField(optics, direction: direction) == true
+    }
   }
 
   /// Borrowed bi-planar 4:2:0 CbCr. The 1080p camera has one chroma pair
@@ -370,17 +387,22 @@ final class StrikeProcessor {
     return rest.time < lastTime
   }
 
-  static let leadTilt = 45.0...75.0
+  static let leadTilt = LeadMount.standardTilt
   static let ultraWideTilt = 33.0...75.0
-  static let rollLimit = 1.5
+  static let rollLimit = LeadMount.standardRoll
 
-  static func alignment(tilt: Double, roll: Double, close: Bool = false, ultraWide: Bool = false) -> String? {
+  static func alignment(tilt: Double, roll: Double, close: Bool = false, ultraWide: Bool = false,
+    flexibleLead: Bool = false) -> String? {
     guard tilt.isFinite, roll.isFinite else { return "Waiting for motion sensors" }
     if abs(roll) > 90 { return "Turn the phone so the top edge points left" }
     if close, abs(tilt - StrikeCapture.closeTilt) > 3 { return "Tilt the camera down to 52°" }
     if ultraWide && !close {
       if !ultraWideTilt.contains(tilt) { return "Aim 33°–75° down" }
       return abs(roll) > rollLimit ? "Level the long edge to within ±1.5°" : nil
+    }
+    if flexibleLead && !close {
+      guard LeadMount.tiltRange(flexible: true).contains(tilt) else { return "Aim the camera about 47° down" }
+      return abs(roll) > LeadMount.rollLimit(tilt: tilt, flexible: true) ? "Level the long edge" : nil
     }
     if tilt < leadTilt.lowerBound { return "Tilt the camera down 45°–75°" }
     if tilt > leadTilt.upperBound { return "Reduce downward tilt to 45°–75°" }
@@ -481,20 +503,24 @@ final class StrikeProcessor {
     // Show stable detections even during alignment. Never carry a lock or
     // pre-impact frames across a change in capture eligibility.
     let wide = !close && leadOptics?.validForUltraWide == true
-    let eligible = Self.alignment(tilt: tilt, roll: roll, close: close, ultraWide: wide) == nil
+    let flexible = !close && aim?.allowsFlexibleLead(leadOptics) == true
+    let extended = flexible && LeadMount.extended(tilt: tilt, roll: roll)
+    let moved = flexible && LeadMount.staleAim(from: aim?.markedPose, tilt: tilt, roll: roll)
+    let eligible = !moved && Self.alignment(tilt: tilt, roll: roll, close: close, ultraWide: wide,
+      flexibleLead: flexible) == nil
     #if DEBUG && targetEnvironment(simulator) && DIMPLE_LEAD_MOVIE
       let acknowledged = acknowledgesArchive(aim, pose: SIMD2(tilt, roll), wide: wide)
       let aligned = (eligible || acknowledged) && aim?.editing == false
     #else
       let aligned = eligible && aim?.editing == false
     #endif
-    if aligned != wasAligned { clear() }
+    if aligned != wasAligned || (tracker != nil && tracker?.extendedLead != extended) { clear() }
     wasAligned = aligned
     if let aim, time >= cooldown, !close || aim.direction == 1, (30...(wide ? 120.0 : 110.0)).contains(fov) {
       if let locked = tracker?.locked, inZone?(locked) == false { clear() }
       if tracker == nil {
         tracker = StrikeTracker(seedX: aim.x, seedY: aim.y, direction: aim.direction,
-          zoneRadius: aim.zoneRadius, foam: aim.foam != nil, ultraWide: wide)
+          zoneRadius: aim.zoneRadius, foam: aim.foam != nil, ultraWide: wide, extendedLead: extended)
       }
       if wide, tracker?.locked == nil, (0..<960).contains(aim.x), (0..<540).contains(aim.y) {
         // Freeze gain at lock. Exposure shifts during a swing must never
@@ -515,7 +541,7 @@ final class StrikeProcessor {
       func preview(_ image: UnsafePointer<UInt8>, pitch: Int) -> StrikeSample? {
         guard inZone != nil, time - lastUpdate >= 0.08, pitch == width,
           let tracker, let rest = tracker.locked, rest.time == time,
-          Self.alignment(tilt: tilt, roll: roll, close: close, ultraWide: wide) == nil else { return nil }
+          eligible else { return nil }
         let plane = StrikeClub.Plane(width: width, height: height, fov: fov, tilt: tilt,
           roll: roll, direction: aim.direction, rest: rest,
           ballMeters: (aim.foam?.diameterMM ?? 42.67) / 1000)
@@ -585,7 +611,7 @@ final class StrikeProcessor {
           placement: aim.placement, leadTriggerTime: tracker?.confirmedLeadCue,
           leadOptics: frames.last(where: { $0.time <= (samples.first?.time ?? time) })?.optics ?? leadOptics,
           requestedLeadVideo: !close && aim.foam == nil && (wide || aim.nativeFlight)
-            && aim.archiveVideo && aim.sessionID != nil)
+            && aim.archiveVideo && aim.sessionID != nil, extendedLead: extended)
         // Preserve covered departures for the native 3D fit and no-read
         // archive. Legacy review still needs its independent qualification.
         if aim.nativeFlight || tracker?.recoveredCover != true || candidate.launch != nil {
