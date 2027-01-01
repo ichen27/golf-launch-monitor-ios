@@ -134,6 +134,7 @@
 		96C882A10AD30D136260B027 /* ImpactHistory.swift in Sources */ = {isa = PBXBuildFile; fileRef = CE28BFBB6599745A66D0ABE3 /* ImpactHistory.swift */; };
 		1D55E05936DBEACB0700DB20 /* LeadReplay.swift in Sources */ = {isa = PBXBuildFile; fileRef = CBFF6381E62A41FED3C08743 /* LeadReplay.swift */; };
 		696413EFD6DE64D095915C8E /* LeadReplayFit.swift in Sources */ = {isa = PBXBuildFile; fileRef = EAE5BFEEACBC9A43691146E7 /* LeadReplayFit.swift */; };
+		3156AD4E71638B8272349C47 /* LeadPlayTracker.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8D0BB4CB8CD047C9B7414E7D /* LeadPlayTracker.swift */; };
 		97D6E164E837B5E0C0668DD1 /* PortraitBuffer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 17D255C4D8A386508F10A6F4 /* PortraitBuffer.swift */; };
 		97E422A61671224FEA285DDF /* StudySpin.swift in Sources */ = {isa = PBXBuildFile; fileRef = 86FE22658B9B926002FC98D4 /* StudySpin.swift */; };
 		9CF3794B8284B8F1A0292C6E /* PortraitMonitor.swift in Sources */ = {isa = PBXBuildFile; fileRef = F42C1C691D9427ABE96C4683 /* PortraitMonitor.swift */; };
@@ -240,6 +241,7 @@
 		4D5C3C75A35F462391964C0C /* ClubTrack3DTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = DF91FC65B0CE4BFE8151159B /* ClubTrack3DTests.swift */; };
 		EBE8EEC8432E4F8BB6E6E3A4 /* GolferTrackTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9D5652ACD69946998FC885E7 /* GolferTrackTests.swift */; };
 		DF60FBD7CC8D4A618C5795B1 /* AirborneTrackTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = DD17D78AC3A74C8F94A178C5 /* AirborneTrackTests.swift */; };
+		1E1602927E3A048F6B99F9A0 /* LeadMovieTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CFE758BC1251E95F2F4CC59F /* LeadMovieTests.swift */; };
 		44AB5F087DB6D1980B277450 /* LiveBall3DTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 94B595DAB27BBBFF488375F1 /* LiveBall3DTests.swift */; };
 		426BA10B565FD08483413E17 /* LeadTemporalTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3F0CC0300708D79166E95332 /* LeadTemporalTests.swift */; };
 		C8EEEDCAFFFD24F5F6BF2805 /* LeadUltraWideTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A78E18E2D5A52DD878C5E16E /* LeadUltraWideTests.swift */; };
@@ -443,6 +445,7 @@
 		CE28BFBB6599745A66D0ABE3 /* ImpactHistory.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImpactHistory.swift; sourceTree = "<group>"; };
 		CBFF6381E62A41FED3C08743 /* LeadReplay.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LeadReplay.swift; sourceTree = "<group>"; };
 		EAE5BFEEACBC9A43691146E7 /* LeadReplayFit.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LeadReplayFit.swift; sourceTree = "<group>"; };
+		8D0BB4CB8CD047C9B7414E7D /* LeadPlayTracker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LeadPlayTracker.swift; sourceTree = "<group>"; };
 		CF563D269AE7940F1AB88CB3 /* SwingDeliveryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SwingDeliveryTests.swift; sourceTree = "<group>"; };
 		D0B79FFE7F5AFA782E83E1F6 /* CourseReplay.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CourseReplay.swift; sourceTree = "<group>"; };
 		D1D320BB7442091552F5A795 /* ClubCommandsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClubCommandsTests.swift; sourceTree = "<group>"; };
@@ -518,6 +521,7 @@
 		DF91FC65B0CE4BFE8151159B /* ClubTrack3DTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClubTrack3DTests.swift; sourceTree = "<group>"; };
 		9D5652ACD69946998FC885E7 /* GolferTrackTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GolferTrackTests.swift; sourceTree = "<group>"; };
 		DD17D78AC3A74C8F94A178C5 /* AirborneTrackTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AirborneTrackTests.swift; sourceTree = "<group>"; };
+		CFE758BC1251E95F2F4CC59F /* LeadMovieTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LeadMovieTests.swift; sourceTree = "<group>"; };
 		94B595DAB27BBBFF488375F1 /* LiveBall3DTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiveBall3DTests.swift; sourceTree = "<group>"; };
 		3F0CC0300708D79166E95332 /* LeadTemporalTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LeadTemporalTests.swift; sourceTree = "<group>"; };
 		A78E18E2D5A52DD878C5E16E /* LeadUltraWideTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LeadUltraWideTests.swift; sourceTree = "<group>"; };
@@ -602,6 +606,7 @@
 				CE28BFBB6599745A66D0ABE3 /* ImpactHistory.swift */,
 				CBFF6381E62A41FED3C08743 /* LeadReplay.swift */,
 				EAE5BFEEACBC9A43691146E7 /* LeadReplayFit.swift */,
+				8D0BB4CB8CD047C9B7414E7D /* LeadPlayTracker.swift */,
 				7350CF41844E1E6DCBE160FA /* ImpactSession.swift */,
 				6070E4AB432B94DAD924AD80 /* ImpactSignals.swift */,
 				EC8DCA2F2401487370239B0A /* ImpactSound.swift */,
@@ -807,6 +812,7 @@
 				DF91FC65B0CE4BFE8151159B /* ClubTrack3DTests.swift */,
 				9D5652ACD69946998FC885E7 /* GolferTrackTests.swift */,
 				DD17D78AC3A74C8F94A178C5 /* AirborneTrackTests.swift */,
+				CFE758BC1251E95F2F4CC59F /* LeadMovieTests.swift */,
 				94B595DAB27BBBFF488375F1 /* LiveBall3DTests.swift */,
 				3F0CC0300708D79166E95332 /* LeadTemporalTests.swift */,
 				A78E18E2D5A52DD878C5E16E /* LeadUltraWideTests.swift */,
@@ -1097,6 +1103,7 @@
 				96C882A10AD30D136260B027 /* ImpactHistory.swift in Sources */,
 				1D55E05936DBEACB0700DB20 /* LeadReplay.swift in Sources */,
 				696413EFD6DE64D095915C8E /* LeadReplayFit.swift in Sources */,
+				3156AD4E71638B8272349C47 /* LeadPlayTracker.swift in Sources */,
 				B4923CE46D6B33AEEC271DAB /* ImpactSession.swift in Sources */,
 				DBBCF31DD6A9889C8F34641C /* ImpactSignals.swift in Sources */,
 				DC697145D75213F6D62ABA31 /* ImpactSound.swift in Sources */,
@@ -1273,6 +1280,7 @@
 				4D5C3C75A35F462391964C0C /* ClubTrack3DTests.swift in Sources */,
 				EBE8EEC8432E4F8BB6E6E3A4 /* GolferTrackTests.swift in Sources */,
 				DF60FBD7CC8D4A618C5795B1 /* AirborneTrackTests.swift in Sources */,
+				1E1602927E3A048F6B99F9A0 /* LeadMovieTests.swift in Sources */,
 				44AB5F087DB6D1980B277450 /* LiveBall3DTests.swift in Sources */,
 				426BA10B565FD08483413E17 /* LeadTemporalTests.swift in Sources */,
 				C8EEEDCAFFFD24F5F6BF2805 /* LeadUltraWideTests.swift in Sources */,

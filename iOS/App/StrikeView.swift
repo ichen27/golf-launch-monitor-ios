@@ -94,7 +94,7 @@ struct StrikeView: View {
     #if targetEnvironment(simulator)
       if CommandLine.arguments.contains("-testImpactSetup") { return false }
     #endif
-    return !monitor.close && !monitor.useFoam && FlightDetector.installed == nil
+    return !monitor.close && !monitor.useFoam && (FlightDetector.installed == nil || !LeadPlayTracker.ready)
   }
 
   static func scoringIssue(missingSpinModel: Bool, shotLab: Bool, close: Bool,
@@ -617,13 +617,28 @@ struct StrikeView: View {
         }.font(.subheadline.bold()).frame(minHeight: 36)
       }
       if equipment && !monitor.marking {
-        if monitor.close { Text("Required mount · Lens 3.94 ft").foregroundStyle(linen) }
+        if monitor.close {
+          Text("Required mount · Lens 3.94 ft").foregroundStyle(linen)
+        } else if !monitor.useFoam {
+          if missingMainDetector {
+            Text("Recording only · Detector unavailable").foregroundStyle(caution)
+          } else if LeadPlayTracker.linked && monitor.direction == 1 {
+            Label("1× native tracker · Field test", systemImage: "viewfinder")
+              .font(.caption.bold()).foregroundStyle(accent)
+          } else {
+            Text("1× Main detector").font(.caption).foregroundStyle(quiet)
+          }
+        }
         Stepper("Tee \(monitor.teeMM) mm",
           value: Binding(get: { monitor.teeMM }, set: { _ = monitor.setTeeHeight($0) }),
           in: Calibration.teeRangeMM)
           .disabled(!monitor.canSelectClub)
           .accessibilityIdentifier("impactTeeHeight")
         Text("Enter the gap under the ball, or 0 mm on the mat.")
+        if !monitor.close && !monitor.useFoam && !monitor.needsStereo && !monitor.usesStereo {
+          Text("A clear view of the resting ball can refine manual height for each shot.")
+            .font(.caption).foregroundStyle(quiet)
+        }
       }
       if !monitor.drawingAim { captureDetails }
     }
@@ -821,7 +836,12 @@ struct StrikeView: View {
     if monitor.reviewing, shot.burst.leadOptics?.isUltraWide == false, !shot.burst.close {
       LeadMeasurements(reading: LeadReadout(ImpactTrace(shot), index: monitor.index, summary: false))
     }
-    let count = max(0, shot.burst.samples.count - 1)
+    let count = shot.burst.live3D?.observations.count ?? max(0, shot.burst.samples.count - 1)
+    if let scale = shot.burst.live3D?.restScale {
+      Text(String(format: "Lens from resting ball · %.2f ft (entered %.2f ft)",
+        scale.heightMeters / PortraitLensHeight.metersPerFoot, scale.manualMeters / PortraitLensHeight.metersPerFoot))
+        .font(.caption).foregroundStyle(quiet)
+    }
     if shot.burst.foam != nil {
       Text(count == 0 ? "Ball lost · No flight read" : "Foam · \(count) flight detections")
         .monospacedDigit()
@@ -860,6 +880,8 @@ struct StrikeView: View {
       Text("No read").font(.title2.bold()).foregroundStyle(caution)
       if monitor.close {
         Text("Check the mount, add light and keep early flight visible to the right.")
+      } else if let reason = shot.burst.live3D?.issue {
+        Text(reason)
       } else {
         Text(
           count < 4

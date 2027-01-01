@@ -15,7 +15,8 @@ ordered-receipts = ["serde_json/preserve_order"]
 [dependencies]
 libc = "0.2"
 serde = "1"
-serde_json = "1"
+# The Main tracker is reserialized for the app. Preserve the original f64s.
+serde_json = { version = "1", features = ["float_roundtrip"] }
 sha2 = "0.10"
 
 [[bin]]

@@ -8,6 +8,8 @@ cargo fmt --manifest-path ci/camera/Cargo.toml -- --check
 cargo test --manifest-path ci/camera/Cargo.toml --locked -j 2
 cargo fmt --manifest-path rust/lead/Cargo.toml -- --check
 cargo test --manifest-path rust/lead/Cargo.toml --locked -j 2
+cargo fmt --manifest-path rust/play-tracker/Cargo.toml -- --check
+cargo test --manifest-path rust/play-tracker/Cargo.toml --locked -j 2 -- --test-threads=1
 cargo fmt --manifest-path rust/ios-tools/Cargo.toml -- --check
 cargo test --locked --all-features -j 2 --manifest-path rust/ios-tools/Cargo.toml
 cargo fmt --manifest-path rust/vision/Cargo.toml -- --check

@@ -143,6 +143,71 @@ final class LiveBall3DTests: XCTestCase {
     return c
   }
 
+  func testStationaryBallScaleReconstructsTeeAndBindsEnteredHeight() throws {
+    let entered = camera(.lead)
+    var actual = entered
+    actual.height = 1.16
+    let initial = try LiveBall3D.Setup(position: .lead, measured: nil, manual: true,
+      camera: entered, hasAim: true).resolve()
+    let measured = try LiveBall3D.Setup(position: .lead, measured: nil, manual: true,
+      camera: actual, hasAim: true).resolve()
+    let diameter = 2 * radius * actual.focal * sqrt(simd_length(measured.ray(actual.ball))) / measured.rest.z
+    let scale = try XCTUnwrap(LeadRestScale.estimate(in: initial, address: actual.ball,
+      sizes: [diameter + 0.1, diameter - 0.1, diameter]))
+    XCTAssertEqual(scale.heightMeters, actual.height, accuracy: 1e-6)
+    XCTAssertEqual(scale.manualMeters, entered.height)
+    XCTAssertFalse(scale.matches(initial, address: entered.ball))
+    XCTAssertTrue(scale.matches(measured, address: entered.ball))
+    for sizes in [[diameter, diameter], [diameter, diameter + 1.2, diameter], [26.1, 26.1, 26.1],
+      [15, 15, 15],
+      [12, 12, 12], [diameter, Double.nan, diameter]] {
+      XCTAssertNil(LeadRestScale.estimate(in: initial, address: entered.ball, sizes: sizes))
+    }
+    let check = LiveBall3D.AddressCheck(raw: entered.ball, fitted: entered.ball,
+      expectedDiameter: 2 * radius * initial.fx / initial.rest.z, fittedDiameter: diameter)
+    let id = UUID()
+    let reading = LiveBall3D(model: LiveBall3D.mainVersion, position: .lead,
+      calibration: "Manual", trialID: nil, event: 1, readout: entered.readout, space: measured,
+      observations: [], airborne: nil, issue: "no read", addressCheck: check,
+      weightsSHA256: String(repeating: "7", count: 64), shotID: id, restScale: scale)
+    var decoded = try JSONDecoder().decode(LiveBall3D.self, from: JSONEncoder().encode(reading))
+    XCTAssertNotNil(decoded.verifiedSpace(for: id, at: .lead, mount: nil, camera: entered))
+    XCTAssertNil(decoded.verifiedSpace(for: id, at: .lead, mount: nil, camera: actual))
+    decoded.restScale = LeadRestScale(manualMeters: entered.height, heightMeters: actual.height,
+      diameters: [20, 20, 20])
+    XCTAssertNil(decoded.verifiedSpace(for: id, at: .lead, mount: nil))
+    decoded.restScale = nil
+    XCTAssertNil(decoded.verifiedSpace(for: id, at: .lead, mount: nil, camera: entered))
+    XCTAssertNotNil(decoded.verifiedSpace(for: id, at: .lead, mount: nil, camera: actual))
+  }
+
+  func testStationaryScaleNeverUsesDepartureOrFlightPixels() throws {
+    var c = camera(.lead)
+    c.height = 1.16
+    let space = try LiveBall3D.Setup(position: .lead, measured: nil, manual: true,
+      camera: c, hasAim: true).resolve()
+    let d = 2 * radius * c.focal / space.rest.z
+    let check = LiveBall3D.AddressCheck(raw: c.ball, fitted: c.ball, expectedDiameter: d,
+      fittedDiameter: d)
+    var image = Data(repeating: 40, count: 1920 * 1080)
+    for y in 610...690 {
+      for x in 660...740 where hypot(Double(x) - 700.5, Double(y) - 650.5) < d {
+        image[1920 * y + x] = 225
+      }
+    }
+    let frames: [FlightDetector.Frame] = [-12, -3, -2, -1, 0, 1, 2].map { (Double($0) / 240, []) }
+    var native = [Data](repeating: image, count: frames.count)
+    let fit = try XCTUnwrap(LiveBall3D.stationaryScale(in: space, check: check, frames: frames, native: native))
+    XCTAssertEqual(fit.diameters.count, 3)
+    XCTAssertEqual(fit.heightMeters, c.height, accuracy: 0.04)
+    native[0] = Data()
+    XCTAssertNil(LiveBall3D.stationaryScale(in: space, check: check, frames: frames, native: native))
+    native[0] = image
+    for i in 3..<native.count { native[i] = Data() }
+    XCTAssertEqual(LiveBall3D.stationaryScale(in: space, check: check, frames: frames, native: native)?
+      .heightMeters, fit.heightMeters)
+  }
+
   private func trial(_ position: StereoCalibration.Position) throws -> StereoTrial {
     let c = camera(position)
     var cadence = StereoCadence()

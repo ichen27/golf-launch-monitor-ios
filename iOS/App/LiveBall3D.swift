@@ -3,6 +3,48 @@ import AVFoundation
 import Foundation
 import simd
 
+/// Per-shot scale for a manually entered Lead height. All samples precede
+/// departure. Keep the entered height and the measured diameters so the saved
+/// geometry can be checked again without consulting the flight or its score.
+struct LeadRestScale: Codable {
+  let manualMeters, heightMeters: Double
+  let diameters: [Double]
+
+  // The off-axis projection is slightly elliptical. Approximate the circular
+  // fit by the geometric mean of its two projected axes. Include tee height.
+  private static func height(space: SwingSpace, address: Pixel, sizes: [Double]) -> Double? {
+    guard (3...12).contains(sizes.count), sizes.allSatisfy(LeadBallIssue.usableDiameter.contains),
+      let first = sizes.min(), let last = sizes.max(),
+      abs(space.radius - radius) < 1e-6, space.fx == space.fy,
+      (100...4000).contains(space.fx), abs(simd_length(space.up) - 1) < 1e-5
+    else { return nil }
+    let diameter = sizes.sorted()[sizes.count / 2]
+    let rise = simd_dot(space.rest - space.origin, space.up)
+    let ray = space.ray(address)
+    let depth = 2 * space.radius * space.fx * sqrt(simd_length(ray)) / diameter
+    let height = rise - simd_dot(ray, space.up) * depth
+    guard last - first <= 0.04 * diameter, (0.50...2.50).contains(height),
+      (radius - 1e-5...radius + Calibration.maximumTee + 1e-5).contains(rise)
+    else { return nil }
+    return height
+  }
+
+  static func estimate(in space: SwingSpace, address: Pixel, sizes: [Double]) -> Self? {
+    guard let height = height(space: space, address: address, sizes: sizes),
+      (0.50...2.50).contains(space.height), (0.80...1.20).contains(height / space.height)
+    else { return nil }
+    return Self(manualMeters: space.height, heightMeters: height, diameters: sizes)
+  }
+
+  func matches(_ space: SwingSpace, address: Pixel) -> Bool {
+    guard let p = space.project(space.rest), p.distance(address) < 0.01,
+      let height = Self.height(space: space, address: address, sizes: diameters),
+      (0.50...2.50).contains(manualMeters), (0.80...1.20).contains(heightMeters / manualMeters)
+    else { return false }
+    return abs(height - heightMeters) < 1e-6 && abs(space.height - heightMeters) < 1e-6
+  }
+}
+
 /// One immutable measurement for every live regulation shot. A trigger chooses
 /// a window only. All launches, replays and no-reads share the same timed pixels,
 /// rest position and physical coordinate system.
@@ -31,8 +73,14 @@ struct LiveBall3D: Codable {
   // track must remain distinguishable when replaying historical files.
   var leadOptics: LeadOptics?
   var clubObservations: [SwingObservation]?
+  var restScale: LeadRestScale?
 
   var supportsLaunch: Bool {
+    if let restScale {
+      guard model == Self.mainVersion, calibration == "Manual", trialID == nil,
+        let space, let addressCheck, restScale.matches(space, address: addressCheck.fitted)
+      else { return false }
+    }
     if model == Self.mainVersion {
       return position == .lead && leadOptics == nil && clubObservations == nil
         && addressCheck != nil && weightsSHA256?.count == 64
@@ -45,7 +93,7 @@ struct LiveBall3D: Codable {
   }
 
   /// Replays bind the saved result to its own frame sequence and mount.
-  /// A refined ray can change rest position, never pose, scale or intrinsics.
+  /// Only documented stationary-ball evidence can refine a manual height.
   func verifiedSpace(for id: UUID, at view: StereoCalibration.Position,
     mount: StereoCalibration?, camera: Calibration? = nil) -> SwingSpace? {
     guard supportsLaunch, shotID == id, position == view,
@@ -96,6 +144,10 @@ struct LiveBall3D: Codable {
           camera.ball.distance(raw) < 0.01 || camera.ball.distance(p) < 0.01,
           raw.distance(p) < 0.01 || (addressCheck?.fitted.distance(p) ?? 1) < 0.01
         else { return nil }
+        if let restScale {
+          guard abs(camera.height - restScale.manualMeters) < 1e-5 else { return nil }
+          camera.height = restScale.heightMeters
+        }
         camera.ball = raw
         let snapshot = Setup(position: view, measured: nil, manual: true, camera: camera,
           hasAim: view == .behind || camera.matStart != nil, leadOptics: leadOptics)
@@ -118,6 +170,8 @@ struct LiveBall3D: Codable {
     // relative to the floor under the ball. An aim must never be synthesized.
     let hasAim: Bool
     var leadOptics: LeadOptics? = nil
+    var nativeTracker = false
+    var limitedRange = false
 
     func resolve(refined: Pixel? = nil) throws -> SwingSpace {
       guard camera.foam == nil, abs(camera.readout) <= 1.0 / 240,
@@ -238,14 +292,16 @@ struct LiveBall3D: Codable {
     var heads: [SwingObservation]? = temporal ? [] : nil
     var flight: AirborneTrack?
     var addressCheck: AddressCheck?
+    var restScale: LeadRestScale?
+    let field = setup.nativeTracker && LeadPlayTracker.linked
     func finish(_ message: String?) -> Self {
       Self(model: temporal ? temporalVersion : (native == nil ? version : mainVersion),
         position: setup.position, calibration: source,
         trialID: setup.manual ? nil : setup.measured?.trial.id,
         event: event.isFinite ? event : 0, readout: setup.camera.readout.isFinite ? setup.camera.readout : 0,
         space: space, observations: observations, airborne: flight, issue: message, addressCheck: addressCheck,
-        weightsSHA256: temporal ? LeadTemporal.fingerprint : FlightDetector.fingerprint,
-        shotID: shotID, leadOptics: setup.leadOptics, clubObservations: heads)
+        weightsSHA256: field ? LeadPlayTracker.digest : (temporal ? LeadTemporal.fingerprint : FlightDetector.fingerprint),
+        shotID: shotID, leadOptics: setup.leadOptics, clubObservations: heads, restScale: restScale)
     }
     if let blocked { return finish(blocked) }
     var geometry: SwingSpace
@@ -294,6 +350,12 @@ struct LiveBall3D: Codable {
       let tracks = detector.observe(frames, in: geometry, readout: setup.camera.readout)
       observations = tracks.ball
       heads = tracks.club
+    } else if field {
+      guard let native, let points = LeadPlayTracker.observe(native, times: frames.map(\.time),
+        limited: setup.limitedRange, in: geometry, readout: setup.camera.readout) else {
+        return finish("Native Lead tracking unavailable. Check the mount, 240 fps and field build.")
+      }
+      observations = points
     } else {
       guard let detector = FlightDetector.installed else { return finish("3D ball detector unavailable.") }
       observations = detector.observe(frames, in: geometry, readout: setup.camera.readout)
@@ -312,6 +374,18 @@ struct LiveBall3D: Codable {
             time: frames[i].time, readout: readout)
         }
       }
+    }
+    // Hold the proposal and pixel refinement stages fixed. A stationary
+    // regulation ball supplies scale independently of the moving track.
+    if setup.manual, let native, let addressCheck,
+      let scale = stationaryScale(in: geometry, check: addressCheck, frames: frames, native: native) {
+      var camera = setup.camera
+      camera.height = scale.heightMeters
+      let adjusted = Setup(position: .lead, measured: nil, manual: true, camera: camera, hasAim: setup.hasAim)
+      do { geometry = try adjusted.resolve(refined: addressCheck.fitted) }
+      catch { return finish(error.localizedDescription) }
+      restScale = scale
+      space = geometry
     }
     let result = AirborneTrack.assess(observations, in: geometry)
     flight = result.track
@@ -357,8 +431,9 @@ struct LiveBall3D: Codable {
   }
 
   func analysis(times: [Double], spin: SpinReading) -> Analysis {
+    let source = restScale == nil ? calibration : "Resting ball"
     var result = Analysis(times: times, track: detections, launch: launch,
-      status: issue ?? (spin.source == .unavailable ? spin.reason : "3D launch · \(calibration) height"),
+      status: issue ?? (spin.source == .unavailable ? spin.reason : "3D launch · \(source) height"),
       spin: spin, detectorName: model)
     result.live3D = self
     return result
@@ -366,8 +441,20 @@ struct LiveBall3D: Codable {
 }
 
 extension LiveBall3D {
-  /// Report points in the calibrated 960-wide coordinate system, using
-  /// unscaled sensor pixels for *both* boundary measurements.
+  /// Measure independent outlines on the native grid before the club arrives.
+  static func stationaryScale(in space: SwingSpace, check: AddressCheck,
+    frames: [FlightDetector.Frame], native: [Data]) -> LeadRestScale? {
+    guard native.count == frames.count else { return nil }
+    var sizes = [Double]()
+    for i in frames.indices where (-0.060 ... -0.006).contains(frames[i].time) {
+      guard let sample = nativeRest(native[i], center: check.raw, expected: check.expectedDiameter),
+        sample.center.distance(check.fitted) < 1.5, LeadBallIssue.usableDiameter.contains(sample.diameter)
+      else { continue }
+      sizes.append(sample.diameter)
+    }
+    return LeadRestScale.estimate(in: space, address: check.fitted, sizes: sizes)
+  }
+
   static func nativeRest(_ image: Data, center: Pixel, expected: Double)
     -> (center: Pixel, diameter: Double)? {
     guard image.count == 1920 * 1080,
@@ -458,7 +545,9 @@ extension LiveBall3D {
     if let target = placement?.second { camera.target = target }
     let setup = Setup(position: .lead, measured: burst.stereo, manual: manual,
       camera: camera, hasAim: placement?.first != nil && placement?.second != nil,
-      leadOptics: burst.isUltraWideLead ? burst.leadOptics : nil)
+      leadOptics: burst.isUltraWideLead ? burst.leadOptics : nil,
+      nativeTracker: burst.leadOptics?.isUltraWide == false && burst.direction == 1,
+      limitedRange: burst.videoRangeLuma == true)
     let index = burst.departure
     guard let rest, burst.frames.indices.contains(index), index >= 2,
       burst.frames[index - 1].time == rest.time, burst.width == 960, burst.height == 540

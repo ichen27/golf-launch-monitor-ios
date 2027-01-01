@@ -139,6 +139,14 @@ struct SavedImpact: Identifiable {
           && ($0.diameter.map { (0...960).contains($0) } ?? true)
       })
     else { throw Issue("Unsupported impact data.") }
+    if let live = info.live3D, let scale = live.restScale {
+      guard let entered = info.lensCM, abs(Double(entered) / 100 - scale.manualMeters) < 1e-6,
+        let id = UUID(uuidString: dir.lastPathComponent), info.leadOptics?.isUltraWide == false,
+        info.practiceBall == nil, info.close != true, let tee = info.teeMM,
+        let space = live.verifiedSpace(for: id, at: .lead, mount: info.stereo),
+        abs(simd_dot(space.rest - space.origin, space.up) - space.radius - Double(tee) / 1000) < 1e-5
+      else { throw Issue("Resting ball scale does not match the saved camera setup.") }
+    }
     return SavedImpact(id: dir, metadata: info)
   }
 
@@ -503,7 +511,11 @@ private struct ImpactPlayback: View {
           .font(.footnote).foregroundStyle(quiet)
       }
       SwingReviewButton(mount: item.metadata.stereo, live3D: item.metadata.live3D) { .burst(item) }
-      if let calibration = item.metadata.stereo {
+      if let scale = item.metadata.live3D?.restScale {
+        Text(String(format: "Resting ball · %.1f cm lens height (entered %.1f cm)",
+          scale.heightMeters * 100, scale.manualMeters * 100))
+          .font(.footnote).foregroundStyle(quiet)
+      } else if let calibration = item.metadata.stereo {
         if let height = calibration.heightMeters {
           Text(calibration.trial.sourceName + String(format: " lens height %.1f cm", height * 100))
             .font(.footnote).foregroundStyle(quiet)

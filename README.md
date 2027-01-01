@@ -4,6 +4,8 @@ Dimple is an experimental iPhone launch monitor and golf simulator. A single fix
 
 **[See the iPhone app](examples/ios/README.md)** · [Build with Xcode and Unity](iOS/README.md#unity-graphics-in-swingscope) · [Omniverse training videos](#training-a-shot-detector-with-nvidia-omniverse) · [Try Physics Lab](iOS/Fixtures/PhysicsLab.html) · [Recent development](docs/DEVELOPMENT.md) · [Research and downloads](docs/RESULTS.md)
 
+[What Play runs](docs/LEAD-MAIN.md#what-play-runs) explains how Lead 1× detection, the 3D ball solver, estimated spin and swing replays fit together. The [field build](iOS/README.md#enable-inference) requires private model exports. A [continuous recording test](docs/LEAD-MOVIE.md) measures missed swings and extra triggers before scoring against independent references.
+
 The [physics-informed impact study](docs/IMPACT-EVIDENCE.md) describes how to compare collision models on shared raw observations, preserve partial measurements and check strikes against a measured clubface. [Train and compare hybrid models](docs/HYBRID-TRAINING.md) for impact, flight and rollout, then score a fresh session before refitting. The [equipment study](docs/EQUIPMENT-IMPACT.md) tests how head inertia, ball dimensions and contact response affect launch.
 
 [Import TrackMan, fit the impact and flight models, and reproduce the comparisons in Rust](docs/RUST-IMPACT.md). Keep the fitted scene model separate from the evaluation split.

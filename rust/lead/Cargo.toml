@@ -1,5 +1,6 @@
 [package]
 name = "lead"
+default-run = "lead"
 version = "0.1.0"
 edition = "2021"
 publish = false
