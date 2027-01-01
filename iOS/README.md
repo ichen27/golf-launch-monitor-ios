@@ -51,7 +51,9 @@ A qualifying shot belongs to the current library, has a known club and a valid c
 
 The same 240 fps camera supplies setup and shot video. The app uses a 42.67 mm diameter, the observed outline and gravity to estimate the vertical drop to the bottom of the ball. A tee under the calibration ball makes the result too low. For Lead, six samples must agree within the larger of 15 mm and 1.5%. This checks repeatability. Main saves version 13 evidence in `capture.stereo.trial.ballSetup`. Archived records may use version 12 (Behind) or 14 (Lead Ultra Wide). The app discards setup images.
 
-For Main, stage the [native detector](../docs/NATIVE-DETECTOR.md) with the Xcode build setting `DIMPLE_FLIGHT_DETECTOR` pointing to the private export. Older packs and regressors are deprecated and excluded from builds. **Record only** continues recording independently of shot detection.
+For Main field testing, [stage the detector and spin model together](#enable-inference). Older packs and regressors are deprecated and excluded from builds. **Record only** continues recording independently of shot detection.
+
+See [the Play pipeline](../docs/LEAD-MAIN.md#what-play-runs) for the distinction between swing detection, accepted launches, scored flights and replay overlays. The [continuous movie test](../docs/LEAD-MOVIE.md) exercises the same camera processor and shot analysis on recorded frames.
 
 ## Lead at 1× and 240 fps
 
@@ -369,7 +371,29 @@ For manual analysis in the simulator choose **Range → Preview controls → Rec
 
 ## Enable inference
 
-Use the Xcode settings in [the model guide](../docs/ENVIRONMENTS.md). Main requires `DIMPLE_FLIGHT_DETECTOR` and real-only spin uses `DIMPLE_SPIN_MODEL`. Each setting points to one private file with its original receipt beside it. No private exports belong in Fixtures. The bundled example videos are for offline replay only.
+For **Lead 1× field testing**, use the private field build. From the repository root, set `DIMPLE_PLAY_MODELS` to the absolute path of the approved detector and spin directory. Set `DIMPLE_PLAY_TRACKER` to the absolute path of the [pinned Main freeze](../docs/ENVIRONMENTS.md#private-lead-field-test). Keep both directories outside the checkout.
+
+```text
+$DIMPLE_PLAY_MODELS/current/Main/FlightDetector.json
+$DIMPLE_PLAY_MODELS/current/Main/flight-detector-receipt.json
+$DIMPLE_PLAY_MODELS/Spin/SpinModels.json
+$DIMPLE_PLAY_MODELS/Spin/spin-receipt.json
+$DIMPLE_PLAY_TRACKER/weights.json
+$DIMPLE_PLAY_TRACKER/training.json
+```
+
+Use an Apple Silicon Mac with Xcode, stable Rust, a matching [Unity player](#unity-graphics-in-swingscope) and an authorized signing team. Export both settings above and `DEVELOPMENT_TEAM` before running this example.
+
+```sh
+rustup target add aarch64-apple-ios aarch64-apple-ios-sim
+bash iOS/Tools/build-play.sh iphoneos -project iOS/SwingScope.xcodeproj \
+  -scheme SwingScope -configuration Debug -destination generic/platform=iOS \
+  -jobs 2 "DEVELOPMENT_TEAM=$DEVELOPMENT_TEAM" build
+```
+
+The wrapper links the optimized Rust tracker and sets `-O`. Leave `DIMPLE_CI_TOOLS` and individual model settings unset. The build checks both receipts, the freeze and the default flight profile before staging. Only the ball parameters from the freeze ship. The [existing detector](../docs/NATIVE-DETECTOR.md) remains available for other supported directions. A rejected rightward track remains a no-read. The app never chooses between detectors based on which one produces a launch.
+
+Keep both field settings unset for fixture-only builds or to test the individual exports using `DIMPLE_FLIGHT_DETECTOR` and `DIMPLE_SPIN_MODEL`. Keep archived `DIMPLE_LEAD_TEMPORAL` weights out of 1× builds. Never place private weights in Fixtures.
 
 ## Automatic trajectory detection
 

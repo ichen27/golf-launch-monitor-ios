@@ -2,6 +2,22 @@
 
 New Lead recordings, rendered cameras, training and replay use the physical rear Main lens at 1920 × 1080, landscape, nominal 240 fps. A device that cannot deliver this format should report it as unavailable. Keep the [0.5× results](LEAD-RESULTS.md), recordings and temporal detector with their original lens and calibration. Cropping them cannot produce a Main benchmark. The other camera positions and stereo height measurement keep their own lens policies.
 
+## What Play runs
+
+Range, Closest to the Pin, Course and Shot Lab use the same Lead camera. For an on-device test, [package the Main detector and spin prior together](../iOS/README.md#enable-inference) and install the regular SwingScope app with the current iPhone Unity player. A build containing only fixtures can test the interface. It cannot measure a regulation shot.
+
+| Stage | Input and result |
+| --- | --- |
+| Find the swing | After alignment, `StrikeProcessor` and `StrikeTracker` look for a stable ball in the mat zone and subsequent departure. A review hint can retain video without creating a scored shot. |
+| Measure the ball | `StrikeAttempt.fromCamera` calls `LiveBall3D`. For target-right field tests it runs the [pinned Rust ball tracker](ENVIRONMENTS.md#private-lead-field-test) directly on native luminance. The standard detector uses coarse proposals and native refinement for other supported Main builds and directions. |
+| Resolve launch | `AirborneTrack` fits the observed rays and diameters using camera pose, scale, frame timing and gravity. It can withhold a reading for poor evidence or uncertain speed or angles. |
+| Project a flight | A valid launch can use supported optical spin or the estimated spin prior. A launch outside the prior's domain can be saved without carry. `RegulationFlight` supplies the app's flight and ground projection. A saved shot must pass the Play checks on reopening. |
+| Review the swing | The synchronized clubhead, shaft, face, strike and ground overlay uses the saved sensor frames. Club and strike estimates never fill in missing launch or spin values. |
+
+Omniverse is used to generate training and evaluation examples. An experimental tracker, learned collision model or fitted aerodynamic profile needs a separate check on real captures before it can replace any step in Play. Do not load all research weights into the field build.
+
+Use the [continuous movie test](LEAD-MOVIE.md) for a chronological check, then [score the frozen predictions](LEAD-REPLAY-SCORE.md). Preserve setup failures, missed swings, extra triggers, launches, flights and paired accuracy separately. A replay started from marked impacts cannot measure how often the camera finds swings.
+
 ## On the phone
 
 1. Open **Play → Shot Lab**. All Play modes use **Lead horizontal**. Mount the phone clear of the swing, slightly ahead of the ball, with its top edge to the left. Start at 47° down. The guide accepts 45–75° with roll within 1.5° of level.
@@ -15,7 +31,9 @@ The [iOS guide](../iOS/README.md#lead-at-1-and-240-fps) covers installation and 
 
 [Inspect the flight measurements](LEAD-OBSERVATIONS.md) for native ball and club tracks, shaft motion, attack angle, club path, launch and the limits of a single camera. Offline replay and burst reports preserve the underlying observations even when a metric estimate is unavailable.
 
-The live trigger and proposals use a 960 × 540 image. The regulation Lead measurement pass refines ball and club observations on the original 1920 × 1080 brightness samples. Missing native evidence must not silently produce a native measurement. The preview, calibration and saved observations retain their existing coordinate grid. For either axis, `native = 2 × grid + 0.5` at pixel centers. Multiply lengths and focal lengths by two without the offset.
+The live trigger uses a 960 × 540 image. The field tracker uses the original 1920 × 1080 luminance in the committed window, from up to 12 exposures before departure to 24 after. It converts video range once in temporary storage. Only after measuring positions does the app convert to the calibrated coordinate grid and correct the timestamp at the measured row. The reference frames stay unchanged. At pixel centers the mapping for either axis is `native = 2 × grid + 0.5`. Multiply lengths and focal lengths by two without the offset.
+
+For manual height only, a clear resting ball can refine the scale for that shot. The app takes the median of at least three stable pre-departure silhouettes, accounts for off-axis projection, gravity and tee height, and rejects a scale adjustment greater than 20%. If the fit is insufficient, the original checked manual setup remains. A verified ball, stereo or AR setup retains its own scale. The selected height never depends on predicted or reference launch values. Shot review preserves the entered height, fitted height and diameters.
 
 A saved native burst includes `capture.json`, the existing `frames.gray` and `frames-1080.gray`. Keep all three together. Check the layout, frame timestamps, lens, frame intrinsics and distortion correction state. At 42 frames the two luma streams consume about 109 MB before any companion movie. On device, check dropped frames, memory, thermal load and write time over a full session.
 
@@ -108,12 +126,12 @@ The historical replay and the research model both saw the same physical 1× take
 | Direction MAE on 18 shared reads | 1.79° | 1.85° |
 | Joint passes on 18 shared reads | 9/18 | 8/18 |
 
-The native model added seven readings and lost one. Speed error averaged 4.23 mph on the seven added readings. Speed was low on 24 of 25 reads, with a mean signed error of −1.87 mph. Club speed MAE was 6.70 mph on 22 matched readings, with 24 estimates and 28 reference values in 32 attempts. Spin MAE was 1,312 rpm on 24 of 32 attempts. Keep these experimental weights out of the app.
+The native model added seven readings and lost one. Speed error averaged 4.23 mph on the seven added readings. Speed was low on 24 of 25 reads, with a mean signed error of −1.87 mph. Club speed MAE was 6.70 mph on 22 matched readings, with 24 estimates and 28 reference values in 32 attempts. Spin MAE was 1,312 rpm on 24 of 32 attempts. Keep the full model and its learned launch, club and impact heads offline. Only the exact ball classifier described in the [private field protocol](ENVIRONMENTS.md#private-lead-field-test) is used in the opt-in device trial.
 
 The resting ball diameters inferred from the older mount geometry were 40.6–50.3 pixels. The first 184 eligible scenes projected 30.8–40.1 pixels. This observation motivated the separate near-mount experiment. Keep these 32 attempts as a diagnostic for that change. Use fresh sessions to assess any improvement.
 
 ## Evidence needed before deployment
 
-The 32 December 20 shots share one mount and use reviewed ball locations and departure markers. Count no-reads in the denominator. A joint pass requires speed within 3 mph and elevation and direction each within 1.5° of TrackMan. Report paired errors as well as coverage. The 80 December 22 Ultra Wide shots stay in the historical benchmark.
+The marked study above uses reviewed ball locations and departure markers from 32 December 20 shots on one mount. The [continuous test](LEAD-MOVIE.md) withholds those annotations until after prediction. Count no-reads in the denominator. A joint pass requires speed within 3 mph and elevation and direction each within 1.5° of TrackMan. Report paired errors as well as coverage. The 80 December 22 Ultra Wide shots stay in the historical benchmark.
 
 Record a known calibration target across the center and edges in the same high-speed mode. Check scale, distortion, focus, exposure, correction state and row timing across independent remounts. Then collect new matched swings across clubs and speeds, keeping complete sessions separate for evaluation. Compare native and reduced images from the same frames with one algorithm to isolate resolution. Require repeatable speed, direction, elevation and coverage on the phone before changing production weights.

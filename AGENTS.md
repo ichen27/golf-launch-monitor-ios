@@ -2,6 +2,8 @@
 
 ## Lead horizontal camera
 
+For field testing in Play, use the [private 1× field build](iOS/README.md#enable-inference) and the [shared Play pipeline](docs/LEAD-MAIN.md#what-play-runs). The field trial admits only the pinned target-right native ball tracker from the Main research freeze. Keep the other study heads offline. Run [chronological replay](docs/LEAD-MOVIE.md) without shot labels before scoring. Report how many swings were found, launched, and playable separately. A simulator result cannot establish physical camera performance.
+
 Use the physical rear **1× Main** at **1920 × 1080, nominal 240 fps** across new Lead capture, rendered views, training and evaluation. Read [the Main protocol](docs/LEAD-MAIN.md) first. Preserve original sensor samples for measurement. A coarse trigger, a proposal or a coordinate convention never substitutes for the native observation. Use the same Main projection for USD and frame labels. Validate time, optics, resolution and lens when loading data. Keep Ultra Wide 0.5× movies, pilots, weights and calibration scores as historical evidence, separate from new captures and exports. Keep Main weights private until independently validated and approved. Other camera positions retain their own policies.
 
 Keep [everyday alignment](docs/LEAD-MAIN.md#on-the-phone) separate from [grid verification](docs/MAIN-GRID.md). Recheck height and target direction on every remount. Require independent grid movies for any measured radial term. Import only the matching camera geometry and acquisition settings into synthetic scenes. Put all views of a swing in the same split. The December 20 windows informed stand choice and are diagnostic only. Keep prospective sessions closed until predictions are frozen.
