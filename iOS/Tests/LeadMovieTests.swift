@@ -384,4 +384,232 @@ final class LeadMovieTests: XCTestCase {
     XCTAssertFalse(armed(archive, from: 52, tilt: pose.x))
   }
 }
+
+extension LeadMovieTests {
+  @MainActor func testBoxRTX() async throws {
+    let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+      .deletingLastPathComponent().deletingLastPathComponent()
+      .appendingPathComponent("private/lead-rtx", isDirectory: true).resolvingSymlinksInPath()
+    let cases = root.appendingPathComponent("cases.json")
+    try XCTSkipUnless(FileManager.default.fileExists(atPath: cases.path), "No private Lead RTX cases.")
+    let specs = try JSONDecoder().decode([BoxSensorInput.Spec].self, from: Data(contentsOf: cases))
+    guard !specs.isEmpty, specs.allSatisfy({ !$0.id.isEmpty }), Set(specs.map(\.id)).count == specs.count
+    else { throw Issue("Expected at least one case with unique, nonempty IDs.") }
+    guard LeadPlayTracker.linked, LeadPlayTracker.ready, FlightDetector.installed != nil, SpinModels.current != nil
+    else { throw Issue("Build with the private Lead tracker, flight and spin models.") }
+    let output = root.appendingPathComponent("results-\(UUID().uuidString).jsonl")
+    try Data().write(to: output, options: .withoutOverwriting)
+    let file = try FileHandle(forWritingTo: output)
+    defer { try? file.close() }
+    for spec in specs {
+      var row: [String: Any] = [
+        "id": spec.id, "format": spec.format, "pitch_deg": spec.pitch_deg, "roll_deg": spec.roll_deg,
+        "focal": spec.focal, "stationary": spec.stationary == true, "calibrated": false,
+        "armed": false, "ready": false, "triggered": false, "saved": false, "reopened": false,
+        "launch": NSNull(), "flight": NSNull(), "spin": NSNull(), "issue": NSNull()
+      ]
+      let wall = ProcessInfo.processInfo.systemUptime
+      do {
+        let input = try BoxSensorInput(spec, root: root)
+        try await playRTX(input, row: &row)
+      } catch {
+        row["stage"] = "harness_error"
+        row["error"] = error.localizedDescription
+        XCTFail("\(spec.id): \(error)")
+      }
+      row["wall_s"] = ProcessInfo.processInfo.systemUptime - wall
+      var data = try JSONSerialization.data(withJSONObject: row, options: [.sortedKeys])
+      data.append(10)
+      try file.write(contentsOf: data)
+      print("BOX \(spec.id) \(row["stage"] ?? "?")")
+    }
+    try file.synchronize()
+    try (output.path + "\n").write(to: root.appendingPathComponent("latest.txt"), atomically: true, encoding: .utf8)
+    print("Lead RTX \(specs.count) cases, \(output.path)")
+  }
+
+  @MainActor private func playRTX(_ input: BoxSensorInput, row: inout [String: Any]) async throws {
+    let spec = input.spec, who = UUID()
+    let library = Store.library(for: who)
+    guard !FileManager.default.fileExists(atPath: library.path) else { throw Issue("Test library already exists.") }
+    let key = "box-replay-" + who.uuidString
+    let defaults = try XCTUnwrap(UserDefaults(suiteName: key))
+    let club = spec.club ?? "7 iron"
+    guard ClubBag.valid(club) else { throw Issue("Invalid club label.") }
+    let monitor = StrikeMonitor(regulation: true, leadClub: club, golferID: who, defaults: defaults, boxSetup: true)
+    let camera = monitor.boxReplayCamera
+    let state = Session(golferID: who)
+    let previous = UserDefaults.standard.object(forKey: GameCamera.preferenceKey)
+    defer {
+      monitor.stop()
+      UserDefaults.standard.set(previous, forKey: GameCamera.preferenceKey)
+      UserDefaults.standard.removePersistentDomain(forName: key)
+      // This library is unique to this case in the private simulator.
+      if library.lastPathComponent == who.uuidString && library.deletingLastPathComponent().lastPathComponent == "Golfers" {
+        try? FileManager.default.removeItem(at: library)
+      }
+    }
+    try camera.prepareBoxSensor(input)
+    monitor.start()
+    if monitor.teeMM != (spec.tee_mm ?? 0) {
+      guard monitor.setTeeHeight(spec.tee_mm ?? 0) else { throw Issue("Unable to set the requested tee height.") }
+    }
+    row["tee_mm"] = monitor.teeMM
+    row["club"] = club
+    row["input_frames"] = input.frameCount
+    row["address_frame"] = spec.address_frame ?? 0
+    let period = 1.0 / 240
+    let setupStart = ProcessInfo.processInfo.systemUptime
+    let block = 20
+    var offset = 0, maxCount = 0
+    var history = [[String: Any]]()
+    let still = Array(repeating: spec.address_frame ?? 0, count: block)
+    var savedID: UUID?
+    // Pace the six-frame setup against the real monotonic clock. The
+    // monitor rejects stale/future probes using that clock in production.
+    for _ in 0..<(spec.warmup_blocks ?? 22) {
+      let due = setupStart + Double(offset + block - 1) * period
+      let wait = due - ProcessInfo.processInfo.systemUptime
+      if wait > 0 { try await Task.sleep(nanoseconds: UInt64(wait * 1e9)) }
+      try await camera.replayBoxBlock(input, indices: still, start: setupStart, offset: offset)
+      input.pacingLag = max(input.pacingLag, ProcessInfo.processInfo.systemUptime - due)
+      offset += block
+      maxCount = max(maxCount, monitor.ballSetupCount)
+      var point: [String: Any] = ["n": offset, "stable": monitor.ballSetupCount, "prompt": monitor.boxPrompt,
+        "calibrated": monitor.ballCalibrated, "watching": monitor.watching, "ready": monitor.ready]
+      point["issue"] = monitor.setupIssue
+      point["detection"] = monitor.update?.detected.map(Self.sample)
+      point["lock"] = monitor.update?.ball.map(Self.sample)
+      history.append(point)
+      if monitor.boxCanStart && !monitor.watching {
+        try CaptureReadiness.live()
+        let round = try state.startImpact(.strike, map: .shotLab, options: nil, resume: nil)
+        monitor.setSessionID(round.id)
+        monitor.onSavedImpact = { attempt in
+          let shot = try state.saveImpact(attempt, in: round)
+          savedID = shot.id
+        }
+        monitor.setWatching(true)
+        row["armed"] = monitor.watching
+        row["arm_s"] = Double(offset) * period
+      }
+      if monitor.ready || monitor.count > 0 { break }
+    }
+    row["setup"] = history
+    row["seed_reports"] = input.seedReports
+    row["native_contours"] = input.validContours
+    row["probe_history"] = input.probeHistory
+    row["calibrated"] = monitor.ballCalibrated
+    row["camera_relative"] = monitor.cameraRelative
+    row["extended"] = monitor.extendedLead
+    row["max_stable"] = monitor.ballCalibrated ? 6 : maxCount
+    row["height_m"] = monitor.stereo?.heightMeters
+    row["box_prompt"] = monitor.boxPrompt
+    row["setup_note"] = monitor.ballSetupNote
+    row["max_pacing_lag_s"] = input.pacingLag
+    row["warmup_frames"] = offset
+    row["ready"] = monitor.ready
+    row["triggered"] = monitor.count > 0
+    row["stage"] = monitor.ballCalibrated ? "lock" : (input.seedReports > 0 ? "calibration" : "acquisition")
+    row["setup_issue"] = monitor.setupIssue
+    if let seed = input.lastSeed { row["seed"] = [seed.x, seed.y] }
+    if monitor.count > 0 {
+      row["stage"] = "false_start"
+      throw Issue("A shot triggered on stationary setup.")
+    }
+    guard monitor.ready else { return }
+    row["ready_s"] = Double(offset) * period
+    row["lock"] = monitor.update?.ball.map(Self.sample)
+    let clipStart = setupStart + Double(offset) * period
+    row["clip_t0"] = clipStart
+    var indices = spec.stationary == true ? Array(repeating: spec.address_frame ?? 0, count: input.frameCount)
+      : Array(0..<input.frameCount)
+    if let n = spec.hold_tail, let last = indices.last { indices += Array(repeating: last, count: n) }
+    row["tail_frames"] = spec.hold_tail ?? 0
+    // Sensor data is passed in chronological order. Camera and monitor run
+    // on their own queues. The shot's PTS are independent of simulator speed.
+    var fed = 0
+    while fed < indices.count {
+      let end = min(fed + 4, indices.count)
+      try await camera.replayBoxBlock(input, indices: Array(indices[fed..<end]), start: setupStart, offset: offset + fed)
+      fed = end
+    }
+    row["frames_fed"] = fed
+    row["count"] = monitor.count
+    row["triggered"] = monitor.count > 0
+    row["collecting"] = monitor.captureLocked
+    row["final_prompt"] = monitor.boxPrompt
+    row["stage"] = spec.stationary == true ? "stationary" : "trigger"
+    guard monitor.count > 0 else { return }
+    let deadline = ProcessInfo.processInfo.systemUptime + 45
+    while monitor.processing && ProcessInfo.processInfo.systemUptime < deadline {
+      try await Task.sleep(nanoseconds: 10_000_000)
+    }
+    guard !monitor.processing, let attempt = monitor.attempt else { throw Issue("Analysis did not complete.") }
+    let burst = attempt.burst
+    row["burst_frames"] = burst.frames.count
+    row["burst_times"] = burst.frames.map(\.time)
+    row["samples"] = burst.samples.map(Self.sample)
+    guard burst.frames.indices.contains(burst.departure) else { throw Issue("Missing departure frame.") }
+    row["departure_frame"] = (burst.frames[burst.departure].time - clipStart) * 240
+    row["live"] = try json(burst.live3D)
+    row["issue"] = burst.live3D?.issue
+    row["observations"] = burst.live3D?.observations.count
+    row["launch"] = try json(attempt.launch)
+    row["spin"] = try json(attempt.spin)
+    row["delivery"] = try json(attempt.horizontalDelivery)
+    row["replay"] = try json(attempt.leadReplay)
+    row["replay_head"] = attempt.replayHead.map(Self.sample)
+    row["lead_head_frames"] = attempt.leadReplay?.frames.filter { $0.head != nil }.count
+    row["lead_shaft_frames"] = attempt.leadReplay?.frames.filter { $0.shaftDegrees != nil }.count
+    row["club_mph"] = attempt.leadReplay?.clubMPH
+    row["attack_deg"] = attempt.leadReplay?.attackDegrees
+    row["path_deg"] = attempt.leadReplay?.pathDegrees
+    row["face_deg"] = attempt.leadReplay?.faceFit?.yawDegrees
+    row["toe_mm"] = attempt.leadReplay?.faceFit?.toeMM
+    row["high_mm"] = attempt.leadReplay?.faceFit?.highMM
+    if let t = attempt.leadReplay?.impactSeconds { row["impact_frame"] = (t - clipStart) * 240 }
+    if let flight = attempt.flight {
+      row["flight"] = ["carryYards": flight.carryYards, "sideYards": flight.sideYards, "peakFeet": flight.peakFeet,
+        "landingAngle": flight.landingAngle, "seconds": flight.seconds, "usedOpticalSpin": flight.usedOpticalSpin] as [String: Any]
+      row["flight_engine"] = flight.engine
+      row["total_yards"] = flight.totalYards
+    }
+    row["save_status"] = monitor.saveStatus
+    row["saved"] = !monitor.saveFailed && savedID == burst.id
+    guard !monitor.saveFailed, savedID == burst.id else { throw Issue("Save failed: " + monitor.saveStatus) }
+    let dir = library.appendingPathComponent("Strike").appendingPathComponent(burst.id.uuidString)
+    let saved = try SavedImpact.load(dir, name: "Strike")
+    let (frames, trace) = try saved.playback()
+    let reopened = try XCTUnwrap(Store.list(for: who).first { $0.id == burst.id })
+    let nativeOK = frames.count == burst.frames.count * 1920 * 1080
+    row["native_playback"] = nativeOK
+    row["reopened"] = true
+    row["stored_status"] = saved.reading
+    row["stored_camera_relative"] = trace.cameraRelative && reopened.capture.cameraRelative == true
+    row["stored_fps"] = reopened.capture.fps
+    row["stored_launch"] = try json(reopened.analysis?.launch)
+    row["stored_carry"] = reopened.rangeFlight?.carryYards
+    row["stage"] = attempt.flight != nil ? "flight" : (attempt.launch != nil ? "launch" : "no_read")
+    XCTAssertTrue(nativeOK, spec.id)
+    XCTAssertTrue(trace.cameraRelative && reopened.capture.cameraRelative == true, spec.id)
+    XCTAssertEqual(reopened.capture.fps, 240, spec.id)
+    XCTAssertEqual(reopened.analysis?.launch?.mph, attempt.launch?.mph, spec.id)
+    XCTAssertEqual(reopened.rangeFlight?.carryYards, attempt.flight?.carryYards, spec.id)
+    // Join the same optional review job as the app before removing this
+    // case's library. A missing 3D review is separate from a missing launch.
+    do {
+      let source = SwingSource.burst(saved)
+      let review = try await SwingArchive.shared.review(source)
+      XCTAssertEqual(review.shotID, burst.id)
+      row["review_3d"] = source.read()?.shotID == burst.id
+      row["review_ball_points"] = review.ballObservations.count
+      row["review_head_points"] = review.headObservations.count
+    } catch {
+      row["review_3d"] = false
+      row["review_issue"] = error.localizedDescription
+    }
+    try state.exitImpact(finish: true)
+  }
+}
 #endif

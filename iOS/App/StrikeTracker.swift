@@ -18,7 +18,8 @@ final class StrikeTracker {
   // Only inspect the small setup area at preview cadence. The normal trigger
   // ranks the closest candidate, which can hide a second ball from the player.
   static func hasSecondBall(in luma: UnsafePointer<UInt8>, width: Int, height: Int,
-    stride: Int, x: Double, y: Double, radius: Int, beside ball: StrikeSample) -> Bool {
+    stride: Int, x: Double, y: Double, radius: Int, beside ball: StrikeSample,
+    searchBox: Bool = false) -> Bool {
     guard width == 960, height == 540, stride >= width, (0..<960).contains(x),
       (0..<540).contains(y), (1...270).contains(radius) else { return true }
     let frame = Frame(image: luma, width: width, height: height, pitch: stride, time: ball.time)
@@ -27,16 +28,26 @@ final class StrikeTracker {
     func another(_ threshold: UInt8) -> Bool {
       frame.find(x: (u - radius)...(u + radius), y: (v - radius)...(v + radius),
         sizes: 9.0...40.0, threshold: threshold) { other in
+        if searchBox && !LeadMount.insideBox(Pixel(other.x, other.y)) { return nil }
         let separation = hypot(other.x - ball.x, other.y - ball.y)
+        // A second regulation ball at the same depth or closer should
+        // have comparable scale. Keep smaller candidates higher in the
+        // frame where perspective can explain the difference.
+        if searchBox, other.y >= ball.y - 3 * ball.diameter,
+          other.diameter < LeadBallIssue.usableDiameter.lowerBound,
+          other.diameter < 0.7 * ball.diameter { return nil }
         return separation > 0.6 * max(ball.diameter, other.diameter) ? separation : nil
       } != nil
     }
     return another(levels.normal) || (levels.shade < levels.normal && another(levels.shade))
+      || (searchBox && levels.bright > levels.normal && another(levels.bright))
+      || (searchBox && levels.middle < levels.normal && levels.middle > levels.shade && another(levels.middle))
   }
   private let foam: Bool
   private let ultraWide: Bool
   let extendedLead: Bool
   let boxed: Bool
+  private let searchBox: Bool
   private var stableSince = 0.0
   private var lastTime: Double?
   private var threshold: UInt8 = 0
@@ -60,9 +71,10 @@ final class StrikeTracker {
   private(set) var placementError: String?
 
   init(seedX: Double, seedY: Double, direction: Double, zoneRadius: Int = 32, foam: Bool = false,
-    ultraWide: Bool = false, extendedLead: Bool = false, boxed: Bool = false) {
+    ultraWide: Bool = false, extendedLead: Bool = false, boxed: Bool = false, searchBox: Bool = false) {
     self.extendedLead = extendedLead
     self.boxed = boxed
+    self.searchBox = searchBox
     self.foam = foam
     self.ultraWide = ultraWide && !foam
     self.zoneRadius = max(1, min(270, zoneRadius))
@@ -291,6 +303,19 @@ final class StrikeTracker {
       threshold = levels.shade
       found = shaded
     }
+    // A shadow covering part of the larger box can pull both thresholds
+    // down into sunlit grass. Separate the rim before the same shape checks.
+    if searchBox, found == nil, levels.bright > levels.normal, let bright = find(levels.bright) {
+      threshold = levels.bright
+      found = bright
+    }
+    // In partial shade the lower mask can include the turf while the upper
+    // mask clips the rim. Retry between them only when both have failed.
+    if searchBox, found == nil, levels.middle < levels.normal, levels.middle > levels.shade,
+      let middle = find(levels.middle) {
+      threshold = levels.middle
+      found = middle
+    }
     // A bright edge can join a small ball to the surrounding turf. Check
     // the tapped center with the same measured rim and stability tests.
     if ultraWide, (found.map { hypot($0.x - seedX, $0.y - seedY) } ?? .infinity) > 8 {
@@ -370,8 +395,7 @@ final class StrikeTracker {
       rx = 0.6 * d + 0.25 * hypot(x - last.x, y - last.y)
       ry = rx
     }
-    return frame.movingDisk(x: x, y: y, rx: rx, ry: ry, rest: rest, reference: background,
-      smallBall: ultraWide) { p in
+    func score(_ p: StrikeSample) -> Double? {
       let dx = direction * (p.x - last.x)
       let dy = p.y - last.y
       guard dx > 0.38 * d, hypot(dx, dy) <= reach, abs(dy) <= 1.8 * dx,
@@ -383,6 +407,14 @@ final class StrikeTracker {
       }
       return hypot(x - p.x, y - p.y) / rx + abs(p.diameter - last.diameter) / d
     }
+    let match = frame.movingDisk(x: x, y: y, rx: rx, ry: ry, rest: rest, reference: background,
+      smallBall: ultraWide, score: score)
+    // A one-pixel change in observed diameter can move the sampling grid
+    // past a departing ball. Retry a missed continuation on a finer grid.
+    // Keep the original support radius, shape and kinematic checks.
+    guard match == nil, searchBox, !coveredTrack.isEmpty else { return match }
+    return frame.movingDisk(x: x, y: y, rx: rx, ry: ry, rest: rest, reference: background,
+      smallBall: ultraWide, fine: true, score: score)
   }
 
   private func flight(_ frame: Frame, rest: StrikeSample, retry: Bool) -> StrikeSample? {
@@ -476,7 +508,8 @@ extension StrikeTracker {
     // On a bright mat the outline can merge into the turf. Use foreground
     // pixels brighter than the stored frame, never a predicted position.
     func movingDisk(x: Double, y: Double, rx: Double, ry: Double, rest: StrikeSample,
-      reference: [UInt8], smallBall: Bool, score: (StrikeSample) -> Double?) -> StrikeSample? {
+      reference: [UInt8], smallBall: Bool, fine: Bool = false,
+      score: (StrikeSample) -> Double?) -> StrikeSample? {
       let d = rest.diameter
       let half = Int(d * 1.3)
       let white = Int(reference[Int(rest.y) * width + Int(rest.x)])
@@ -495,8 +528,9 @@ extension StrikeTracker {
       var best: StrikeSample?
       var cost = Double.infinity
       var attempts = 0
-      for j in stride(from: top, through: bottom, by: step) {
-        for i in stride(from: left, through: right, by: step) {
+      let spacing = fine ? max(2, step / 2) : step
+      for j in stride(from: top, through: bottom, by: spacing) {
+        for i in stride(from: left, through: right, by: spacing) {
           guard foreground(i, j), foreground(i - step, j), foreground(i + step, j),
             foreground(i, j - step), foreground(i, j + step) else { continue }
           if let best, hypot(best.x - Double(i), best.y - Double(j)) < d { continue }
@@ -607,7 +641,7 @@ extension StrikeTracker {
       return matches >= 10
     }
 
-    func localThresholds(x: Int, y: Int, radius: Int) -> (normal: UInt8, shade: UInt8) {
+    func localThresholds(x: Int, y: Int, radius: Int) -> (normal: UInt8, shade: UInt8, bright: UInt8, middle: UInt8) {
       var sum = 0
       var count = 0
       var peak = 0
@@ -620,7 +654,9 @@ extension StrikeTracker {
         }
       }
       let mean = sum / count
-      return (UInt8(max(65, (3 * mean + 2 * peak) / 5)), UInt8(clamping: max(65, mean + 18)))
+      let normal = max(65, (3 * mean + 2 * peak) / 5)
+      let shade = min(255, max(65, mean + 18))
+      return (UInt8(normal), UInt8(shade), UInt8(max(65, (mean + peak) / 2)), UInt8((normal + shade) / 2))
     }
 
     /// Bridge only narrow gaps in the threshold mask, e.g. printed alignment

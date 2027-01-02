@@ -239,6 +239,8 @@ final class StrikeProcessor {
     // calibration source. Recheck the actual camera and aim on the sensor queue.
     var flexibleLead = false
     var markedPose: SIMD2<Double>? = nil
+    // True during initial setup too, before a camera-relative line exists.
+    var searchBox = false
 
     func allowsFlexibleLead(_ optics: LeadOptics?) -> Bool {
       flexibleLead && nativeFlight && foam == nil && placement?.supportsField(optics, direction: direction) == true
@@ -526,7 +528,8 @@ final class StrikeProcessor {
       if let locked = tracker?.locked, inZone?(locked) == false { clear() }
       if tracker == nil {
         tracker = StrikeTracker(seedX: aim.x, seedY: aim.y, direction: aim.direction,
-          zoneRadius: aim.zoneRadius, foam: aim.foam != nil, ultraWide: wide, extendedLead: extended, boxed: boxed)
+          zoneRadius: aim.zoneRadius, foam: aim.foam != nil, ultraWide: wide, extendedLead: extended,
+          boxed: boxed, searchBox: aim.searchBox)
       }
       if wide, tracker?.locked == nil, (0..<960).contains(aim.x), (0..<540).contains(aim.y) {
         // Freeze gain at lock. Exposure shifts during a swing must never

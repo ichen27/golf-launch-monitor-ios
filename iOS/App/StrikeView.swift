@@ -1159,8 +1159,8 @@ struct SideBallGuide: View {
               .rotationEffect(.degrees(-90))
           }
         }.frame(width: radius * 2, height: radius * 2).position(x: x, y: y)
-        Label(warning?.shortHint
-          ?? (ball == nil ? "Ball on mat · No tee" : "Hold still · Tap ball to adjust"),
+        let prompt = fieldTarget ? "Tap the ball in the box · No tee" : "Ball on mat · No tee"
+        Label(warning?.shortHint ?? (ball == nil ? prompt : "Hold still · Tap ball to adjust"),
           systemImage: warning == nil ? "scope" : "exclamationmark.circle")
           .font(.subheadline.bold()).lineLimit(1).minimumScaleFactor(0.7)
           .foregroundStyle(.white).padding(.horizontal, 12).padding(.vertical, 8)
@@ -1324,7 +1324,7 @@ struct StrikePreview: View {
               checking: monitor.ballSetupCount > 0 || monitor.boxCanStart)
           } else if monitor.ballSetupActive {
             SideBallGuide(level: monitor.mountLevel,
-              zone: monitor.extendedLead ? LeadMount.fieldAddress : Pixel(monitor.zoneCenter.x, monitor.zoneCenter.y),
+              zone: monitor.acquisitionZone.center,
               ball: monitor.ballSetupPoint,
               stableCount: monitor.ballSetupCount, warning: monitor.ballSetupIssue, fieldTarget: monitor.extendedLead,
               mark: monitor.markSetupBall)

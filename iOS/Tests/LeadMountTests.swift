@@ -49,11 +49,11 @@ final class LeadMountTests: XCTestCase {
     XCTAssertEqual(LeadMount.framingIssue(point: center, diameter: 20), .room)
     XCTAssertNil(LeadMount.framingIssue(point: center, diameter: 20, preview: true))
     XCTAssertEqual(LeadMount.framingIssue(point: center, diameter: 22.01), .large)
-    XCTAssertNil(LeadMount.framingIssue(point: Pixel(354.7, 324), diameter: 17))
-    XCTAssertEqual(LeadMount.framingIssue(point: Pixel(354.71, 324), diameter: 17), .outside)
-    XCTAssertEqual(LeadMount.framingIssue(point: Pixel(383.5, 324), diameter: 17, preview: true), .outside)
-    XCTAssertEqual(LeadMount.framingIssue(point: Pixel(330, 269), diameter: 17), .outside)
-    XCTAssertEqual(LeadMount.framingIssue(point: Pixel(330, 356), diameter: 17), .outside)
+    XCTAssertNil(LeadMount.framingIssue(point: Pixel(421, 324), diameter: 17))
+    XCTAssertEqual(LeadMount.framingIssue(point: Pixel(422, 324), diameter: 17), .outside)
+    XCTAssertEqual(LeadMount.framingIssue(point: Pixel(181, 324), diameter: 17, preview: true), .outside)
+    XCTAssertEqual(LeadMount.framingIssue(point: Pixel(330, 204), diameter: 17), .outside)
+    XCTAssertEqual(LeadMount.framingIssue(point: Pixel(330, 410), diameter: 17), .outside)
     XCTAssertNil(LeadMount.framingIssue(point: LeadMount.fieldAddress, diameter: 20))
     let scale = LeadRestScale(manualMeters: 1.1, heightMeters: 1.1, diameters: [19, 19, 19.3])
     XCTAssertEqual(scale.fieldIssue(at: center), .room)
@@ -113,7 +113,7 @@ final class LeadMountTests: XCTestCase {
     for roll in [-6.0, 0, 6] {
       let angle = roll * Double.pi / 180
       let up = V3(0.8 * sin(angle), 0.8 * cos(angle), -0.6)
-      for p in [Pixel(288, 270), center, Pixel(354, 355)] {
+      for p in [Pixel(182, 205), center, Pixel(421, 409)] {
         let (a, b) = try XCTUnwrap(LeadMount.cameraLine(through: p, up: up))
         XCTAssertGreaterThan(b.x, a.x)
         XCTAssertEqual(simd_dot(V3(b.x - a.x, a.y - b.y, 0), up), 0, accuracy: 1e-9)
@@ -121,7 +121,7 @@ final class LeadMountTests: XCTestCase {
       }
     }
     XCTAssertNil(LeadMount.cameraLine(through: center, up: .zero))
-    XCTAssertNil(LeadMount.cameraLine(through: Pixel(355, 329), up: V3(0, 0.8, -0.6)))
+    XCTAssertNil(LeadMount.cameraLine(through: Pixel(422, 329), up: V3(0, 0.8, -0.6)))
   }
 
   @MainActor func testBoxSetsCameraReferenceButStillNeedsALiveLock() throws {
@@ -131,12 +131,15 @@ final class LeadMountTests: XCTestCase {
     monitor.installStereo(try XCTUnwrap(trial()))
     XCTAssertTrue(monitor.showingBox)
     XCTAssertTrue(monitor.cameraRelative)
+    XCTAssertEqual(monitor.acquisitionZone.center, LeadMount.fieldAddress)
+    XCTAssertEqual(monitor.acquisitionZone.radius, LeadMount.fieldRadius)
     XCTAssertFalse(monitor.marking)
     XCTAssertNotNil(monitor.target)
     XCTAssertFalse(monitor.boxCanStart)
     XCTAssertFalse(monitor.ready)
     monitor.showDetailedSetup(align: true)
     XCTAssertTrue(monitor.drawingAim)
+    XCTAssertEqual(monitor.acquisitionZone.radius, StrikeMonitor.zoneRadius)
     XCTAssertFalse(monitor.cameraRelative)
     XCTAssertNil(monitor.target)
     XCTAssertFalse(monitor.boxCanStart)
@@ -233,7 +236,8 @@ final class LeadMountTests: XCTestCase {
     XCTAssertTrue(run(radius: 7, tilt: 47, roll: 0).locked)
     XCTAssertTrue(run(radius: 7, tilt: 47, roll: 0, boxed: true).locked)
     XCTAssertTrue(run(radius: 7, x: 380, tilt: 47, roll: 0).locked)
-    let outside = run(radius: 7, x: 380, tilt: 47, roll: 0, boxed: true)
+    XCTAssertTrue(run(radius: 7, x: 380, tilt: 47, roll: 0, boxed: true).locked)
+    let outside = run(radius: 7, x: 432, tilt: 47, roll: 0, boxed: true)
     XCTAssertFalse(outside.locked)
     XCTAssertNil(outside.burst)
     XCTAssertEqual(outside.message, LeadBallIssue.outside.hint)
