@@ -64,6 +64,89 @@ final class StrikeTrackerTests: XCTestCase {
     XCTAssertTrue(crowded(image))
   }
 
+  func testPlayBoxCoversAllFourCornersBeforeAndAfterCalibration() throws {
+    let p = LeadMount.fieldAddress
+    for (tilt, roll) in [(38.0, -6.0), (38, 6), (47, 6), (50, 0), (75, -1.5)] {
+      let a = tilt * .pi / 180, r = roll * .pi / 180
+      let up = V3(sin(r) * cos(a), cos(r) * cos(a), -sin(a))
+      let line = try XCTUnwrap(LeadMount.cameraLine(through: Pixel(190, 210), up: up))
+      for calibrated in [true, false] {
+        let aim = StrikeProcessor.Aim(x: p.x, y: p.y, direction: 1, zoneRadius: LeadMount.fieldRadius,
+          placement: .init(lensCM: 110, teeMM: 0, first: calibrated ? line.0 : nil,
+            second: calibrated ? line.1 : nil, cameraRelative: calibrated), searchBox: true)
+        let ground = try XCTUnwrap(StrikeGround(aim: aim, fov: 70.65, tilt: tilt, roll: roll, close: false))
+        for x in [182.0, 421] {
+          for y in [205.0, 409] {
+            XCTAssertTrue(ground.contains(StrikeSample(x: x, y: y, diameter: 18, time: 0)))
+          }
+        }
+        XCTAssertFalse(ground.contains(StrikeSample(x: 424, y: 306, diameter: 18, time: 0)))
+      }
+    }
+  }
+
+  func testSunlitBallAgainstGrassWithShadowAcrossTheBox() throws {
+    var image = Image()
+    // Bright grass joins the ball at both original proposal thresholds.
+    // The rim still has sufficient local contrast for a measured lock.
+    image.cover(x: 288, y: 307, halfWidth: 38, halfHeight: 38, luma: 143)
+    image.ball(x: 288, y: 307, diameter: 19)
+    func lock(searchBox: Bool) -> StrikeSample? {
+      let tracker = StrikeTracker(seedX: 288, seedY: 307, direction: 1,
+        zoneRadius: LeadMount.fieldRadius, searchBox: searchBox)
+      for frame in 0..<20 { XCTAssertNil(image.observe(tracker, frame)) }
+      return tracker.locked
+    }
+    XCTAssertNil(lock(searchBox: false))
+    XCTAssertEqual(try XCTUnwrap(lock(searchBox: true)).diameter, 19, accuracy: 1)
+  }
+
+  func testSpareBallOutsideBoxDoesNotHideOrCrowdNextBall() throws {
+    let p = LeadMount.fieldAddress, r = LeadMount.fieldRadius
+    let aim = StrikeProcessor.Aim(x: p.x, y: p.y, direction: 1, zoneRadius: r,
+      placement: .init(lensCM: 120, teeMM: 0, first: nil, second: nil), searchBox: true)
+    let ground = try XCTUnwrap(StrikeGround(aim: aim, fov: 70.65, tilt: 42, roll: 3, close: false))
+    let tracker = StrikeTracker(seedX: p.x, seedY: p.y, direction: 1, zoneRadius: r, searchBox: true)
+    func observe(_ image: Image, start: Int) throws -> StrikeSample {
+      try image.data.withUnsafeBufferPointer { bytes in
+        for n in start..<(start + 22) {
+          XCTAssertNil(tracker.process(luma: bytes.baseAddress!, width: 960, height: 540, stride: Image.pitch,
+            time: Double(n) / 240, inZone: ground.contains))
+        }
+        return try XCTUnwrap(tracker.locked)
+      }
+    }
+    func crowded(_ image: Image, _ ball: StrikeSample) -> Bool {
+      image.data.withUnsafeBufferPointer { bytes in
+        StrikeTracker.hasSecondBall(in: bytes.baseAddress!, width: 960, height: 540, stride: Image.pitch,
+          x: p.x, y: p.y, radius: r, beside: ball, searchBox: true)
+      }
+    }
+    var first = Image()
+    first.ball(x: 185, y: 210)
+    first.ball(x: 433, y: 307) // Nearer to the search center, outside the visible box.
+    let left = try observe(first, start: 0)
+    XCTAssertEqual(left.x, 185, accuracy: 1)
+    XCTAssertFalse(crowded(first, left))
+    var glint = first
+    glint.ball(x: 216, y: 218, diameter: 10)
+    glint.ball(x: 225, y: 405, diameter: 10)
+    XCTAssertFalse(crowded(glint, left))
+    var nearby = first
+    nearby.ball(x: 216, y: 218, diameter: 15)
+    XCTAssertTrue(crowded(nearby, left))
+    first.ball(x: 418, y: 404)
+    XCTAssertTrue(crowded(first, left))
+    // Camera frames stop during review. A fresh address must search the whole box.
+    var next = Image()
+    next.ball(x: 418, y: 404)
+    let right = try observe(next, start: 480)
+    XCTAssertEqual(right.x, 418, accuracy: 1)
+    XCTAssertFalse(crowded(next, right))
+    next.ball(x: 225, y: 212, diameter: 10)
+    XCTAssertTrue(crowded(next, right))
+  }
+
   func testImpactGroundFollowsLensAndReprojectsTwoMatMarks() throws {
     let fov = 360 * atan(480.0 / 750) / Double.pi
     var aim = StrikeProcessor.Aim(x: 320, y: 270, direction: 1, zoneRadius: 84,
@@ -418,12 +501,19 @@ final class StrikeTrackerTests: XCTestCase {
   }
 
   func testLeadPracticePassKeepsAddressThroughFullCoverAndGlint() throws {
+    try practicePass(searchBox: false)
+    try practicePass(searchBox: true)
+  }
+
+  private func practicePass(searchBox: Bool) throws {
     let mat = Image()
     var ball = mat
     ball.ball(x: 330, y: 300)
     var club = mat
     club.cover(x: 330, y: 300)
-    let tracker = StrikeTracker(seedX: 330, seedY: 300, direction: 1)
+    let p = searchBox ? LeadMount.fieldAddress : Pixel(330, 300)
+    let tracker = StrikeTracker(seedX: p.x, seedY: p.y, direction: 1,
+      zoneRadius: searchBox ? LeadMount.fieldRadius : 32, searchBox: searchBox)
     for i in 0...20 { XCTAssertNil(ball.observe(tracker, i)) }
     // The original 75 ms timeout occurs before the club clears at 92 ms.
     for i in 21...42 {

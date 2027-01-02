@@ -605,3 +605,173 @@ final class StrikeCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate
     }
   }
 }
+
+#if DEBUG && targetEnvironment(simulator) && DIMPLE_LEAD_MOVIE
+// Private synthetic sensor for LeadMovieTests. No world height, ball position
+// or impact label is supplied to StrikeMonitor.
+final class BoxSensorInput {
+  struct Spec: Decodable {
+    let id, file, format: String
+    let pitch_deg, roll_deg, focal, horizontal_fov_deg: Double
+    let exposure_s: Double?
+    let club: String?
+    let stationary: Bool?
+    let address_frame: Int?
+    let tee_mm: Int?
+    let warmup_blocks: Int?
+    let hold_tail: Int?
+  }
+  static let area = 1920 * 1080
+  let spec: Spec
+  let bytes: Data
+  let stride: Int
+  let frameCount: Int
+  let pixel: CVPixelBuffer
+  let up: V3
+  let optics: LeadOptics
+  var currentFrame = -1
+  var currentPreview: CGImage?
+  var seedReports = 0
+  var validContours = 0
+  var probeHistory: [[String: Double]] = []
+  var lastSeed: Pixel?
+  var pacingLag = 0.0
+
+  init(_ s: Spec, root: URL) throws {
+    guard ["gray", "nv12"].contains(s.format), !s.file.isEmpty, s.focal.isFinite, s.focal > 0,
+      (30...110).contains(s.horizontal_fov_deg), abs(360 * atan(960 / s.focal) / .pi - s.horizontal_fov_deg) < 0.1,
+      (-90...90).contains(s.pitch_deg), (-180...180).contains(s.roll_deg),
+      (s.exposure_s ?? 0.00055) > 0, (s.exposure_s ?? 0.00055) <= 1.0 / 240,
+      (0...120).contains(s.hold_tail ?? 0), (1...120).contains(s.warmup_blocks ?? 22)
+    else { throw Issue("Invalid replay camera or format.") }
+    spec = s
+    let file = URL(fileURLWithPath: s.file, relativeTo: URL(fileURLWithPath: root.path, isDirectory: true))
+    stride = s.format == "nv12" ? Self.area * 3 / 2 : Self.area
+    let info = try file.resourceValues(forKeys: [.fileSizeKey, .isRegularFileKey])
+    guard info.isRegularFile == true, let size = info.fileSize, size.isMultiple(of: stride),
+      (1...240).contains(size / stride), (0..<(size / stride)).contains(s.address_frame ?? 0)
+    else { throw Issue("Expected 1–240 complete 1080p frames and a valid address index.") }
+    bytes = try Data(contentsOf: file, options: .alwaysMapped)
+    guard bytes.count == size else { throw Issue("Replay input size changed.") }
+    frameCount = size / stride
+    let pitch = s.pitch_deg * Double.pi / 180, roll = s.roll_deg * Double.pi / 180
+    up = V3(sin(roll) * cos(pitch), cos(roll) * cos(pitch), -sin(pitch))
+    optics = LeadOptics(isUltraWide: false, width: 1920, height: 1080, fps: 240, fx: s.focal / 2, fy: s.focal / 2,
+      cx: 479.5, cy: 269.5, focalSource: .format, formatFOV: s.horizontal_fov_deg, distortionCorrection: false)
+    var dest: CVPixelBuffer?
+    let attrs = [kCVPixelBufferIOSurfacePropertiesKey as String: [:] as [String: Any]]
+    guard CVPixelBufferCreate(kCFAllocatorDefault, 1920, 1080, kCVPixelFormatType_420YpCbCr8BiPlanarFullRange,
+      attrs as CFDictionary, &dest) == kCVReturnSuccess, let dest else { throw Issue("Could not allocate sensor frame.") }
+    pixel = dest
+  }
+
+  // This buffer is always locked by the caller on the serial camera queue.
+  func load(_ index: Int) throws {
+    guard (0..<frameCount).contains(index), let y = CVPixelBufferGetBaseAddressOfPlane(pixel, 0),
+      let uv = CVPixelBufferGetBaseAddressOfPlane(pixel, 1) else { throw Issue("Invalid replay image.") }
+    if currentFrame == index { return }
+    let yp = CVPixelBufferGetBytesPerRowOfPlane(pixel, 0)
+    let uvp = CVPixelBufferGetBytesPerRowOfPlane(pixel, 1)
+    guard yp >= 1920, uvp >= 1920 else { throw Issue("Invalid sensor plane stride.") }
+    try bytes.withUnsafeBytes { (src: UnsafeRawBufferPointer) in
+      guard let start = src.baseAddress else { throw Issue("No replay pixels.") }
+      let base = start.advanced(by: index * stride)
+      if yp == 1920 { memcpy(y, base, Self.area) }
+      else { for j in 0..<1080 { memcpy(y + yp * j, base + 1920 * j, 1920) } }
+      if spec.format == "gray" { memset(uv, 128, uvp * 540) }
+      else if uvp == 1920 { memcpy(uv, base + Self.area, Self.area / 2) }
+      else { for j in 0..<540 { memcpy(uv + uvp * j, base + Self.area + 1920 * j, 1920) } }
+    }
+    currentPreview = nil
+    currentFrame = index
+  }
+}
+
+extension StrikeCamera {
+  // Occupy the device slot before StrikeMonitor.start() so a real camera can
+  // never be requested. The app still executes its normal start and stop flow.
+  @MainActor func prepareBoxSensor(_ input: BoxSensorInput) throws {
+    guard requested == nil else { throw Issue("Camera was already open.") }
+    requested = UUID()
+    try queue.sync {
+      self.rate = 240
+      self.leadOptics = input.optics
+      let pixel = input.pixel
+      guard CVPixelBufferLockBaseAddress(pixel, []) == kCVReturnSuccess else { throw Issue("Sensor preflight lock failed.") }
+      defer { CVPixelBufferUnlockBaseAddress(pixel, []) }
+      try input.load(input.spec.address_frame ?? 0)
+    }
+    // Prepare the first render outside the timed setup window. All probe
+    // readings are still obtained from BallProbeReading.landscape.
+    let native = CIImage(cvPixelBuffer: input.pixel)
+    guard let frame = context.createCGImage(native, from: native.extent) else { throw Issue("Sensor preview failed.") }
+    input.currentPreview = frame
+    onRate?(240)
+    onPreview?(frame, ProcessInfo.processInfo.systemUptime)
+  }
+
+  @MainActor func replayBoxBlock(_ input: BoxSensorInput, indices: [Int], start: Double, offset: Int) async throws {
+    guard let id = requested, !indices.isEmpty else { throw Issue("Camera closed before capture.") }
+    try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, Error>) in
+      // The test lends its reusable buffer to the serial camera queue for
+      // exactly one block. Resume on the main queue after the probe callbacks.
+      let block = DispatchWorkItem {
+        do {
+          let p = input.pixel, spec = input.spec
+          for (j, index) in indices.enumerated() {
+            let time = start + Double(offset + j) / 240
+            self.validateStereo(up: input.up, width: 1920, height: 1080, id: id)
+            self.ballProbe?.append(time)
+            guard CVPixelBufferLockBaseAddress(p, []) == kCVReturnSuccess else { throw Issue("Sensor frame lock failed.") }
+            defer { CVPixelBufferUnlockBaseAddress(p, []) }
+            try input.load(index)
+            guard self.downsample(p), let y = CVPixelBufferGetBaseAddressOfPlane(p, 0),
+              let uv = CVPixelBufferGetBaseAddressOfPlane(p, 1), let callback = self.onFrame
+            else { throw Issue("Camera callback unavailable.") }
+            let plane = StrikeProcessor.Chroma(bytes: uv.assumingMemoryBound(to: UInt8.self), width: 960, height: 540,
+              pitch: CVPixelBufferGetBytesPerRowOfPlane(p, 1), sensorLuma: y.assumingMemoryBound(to: UInt8.self),
+              sensorPitch: CVPixelBufferGetBytesPerRowOfPlane(p, 0))
+            try self.luma.withUnsafeBufferPointer { luma in
+              guard let base = luma.baseAddress, luma.count == 960 * 540 else { throw Issue("Invalid trigger plane.") }
+              callback(base, 960, 540, 960, time, spec.horizontal_fov_deg,
+                spec.pitch_deg, spec.roll_deg, spec.exposure_s ?? 0.00055, plane, false)
+            }
+          }
+          // Preserve the normal preview cadence. Never supply seed coordinates
+          // or an analytic height. Use the monitor's proposed seed, if any.
+          let time = start + Double(offset + indices.count - 1) / 240
+          if let probe = self.ballProbe {
+            let full: CGImage
+            if let prior = input.currentPreview { full = prior }
+            else {
+              let frame = CIImage(cvPixelBuffer: p)
+              guard let image = self.context.createCGImage(frame, from: frame.extent) else { throw Issue("Missing native outline image.") }
+              full = image
+              input.currentPreview = image
+            }
+            var reading = BallProbeReading.landscape(full, at: probe.seed, time: time,
+              up: input.up, focal: spec.focal, cadence: probe.cadence)
+            reading.focalSource = .format
+            input.seedReports += 1
+            input.lastSeed = probe.seed
+            if let height = reading.height {
+              input.validContours += 1
+              input.probeHistory.append(["height_m": height, "x": reading.center.x, "y": reading.center.y,
+                "t": time - start])
+            }
+            DispatchQueue.main.async { [weak probe, reading] in
+              if self.requested == id { probe?.report(reading) }
+            }
+          }
+          // Wait for all main-queue camera events from this block before
+          // checking setup or arming. Never score from predicted readiness.
+          DispatchQueue.main.async { done.resume(returning: ()) }
+        } catch {
+          DispatchQueue.main.async { done.resume(throwing: error) }
+        }
+      }
+      queue.async(execute: block)
+    }
+  }
+}
+#endif

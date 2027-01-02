@@ -9,9 +9,16 @@ enum LeadMount {
   static let fieldTilt = 38.0...47.0
   static let fieldRoll = 6.0
   static let fieldDiameter = 17.0...22.0
-  static let fieldX = 0.30...0.37
-  static let fieldY = 0.50...0.66
-  static let fieldAddress = Pixel(0.34 * 960 - 0.5, 0.60 * 540 - 0.5)
+  static let fieldX = 0.19...0.44
+  static let fieldY = 0.38...0.76
+  static let fieldAddress = Pixel(
+    (fieldX.lowerBound + fieldX.upperBound) * 480 - 0.5,
+    (fieldY.lowerBound + fieldY.upperBound) * 270 - 0.5)
+  // Leave room for the rolled ground polygon and its narrower far edge.
+  // The final test uses the visible rectangle on the original sensor axes.
+  static let fieldRadius = Int(ceil(1.35 * max(
+    (fieldX.upperBound - fieldX.lowerBound) * 480,
+    (fieldY.upperBound - fieldY.lowerBound) * 270)))
   static let minimumFlightDiameters = 31.5
 
   static func insideBox(_ p: Pixel) -> Bool {
@@ -96,7 +103,7 @@ enum LeadBallIssue: Equatable {
 
   var hint: String {
     switch self {
-    case .crowded: "Leave just one ball in the circle."
+    case .crowded: "Leave just one ball in the marked area."
     case .small: "Move the phone closer until the ball is larger."
     case .large: "Move the phone back to leave room for flight."
     case .outside: "Frame the ball inside the dashed box for this camera angle."

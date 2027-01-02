@@ -15,6 +15,7 @@ struct StrikeGround {
   let optics: LeadOptics?
   private let half: Double
   private let run: Double
+  private let searchBox: Bool
 
   init?(aim: StrikeProcessor.Aim, fov: Double, tilt: Double, roll: Double, close: Bool,
     stereo: StereoCalibration? = nil, leadOptics: LeadOptics? = nil) {
@@ -64,11 +65,15 @@ struct StrikeGround {
     self.calibration = c
     self.forward = heading
     self.guide = guide
+    self.searchBox = aim.searchBox
     self.half = half
     self.run = run
   }
 
-  func contains(_ ball: StrikeSample) -> Bool { guide.contains(Pixel(ball.x, ball.y)) }
+  func contains(_ ball: StrikeSample) -> Bool {
+    let point = Pixel(ball.x, ball.y)
+    return (!searchBox || LeadMount.insideBox(point)) && guide.contains(point)
+  }
 
   /// The game's prescribed yaw is not a measured target line.
   static func frozenStereo(_ value: StereoCalibration?, burst: StrikeCapture) -> StereoCalibration? {
@@ -502,6 +507,13 @@ final class StrikeConfig {
   @Published private(set) var teeMM: Int
   private let defaults: UserDefaults
   static let zoneRadius = 84
+
+  // The next ball can be anywhere in the same box. Only detailed setup
+  // follows the tap or the original calibration point.
+  var acquisitionZone: (center: Pixel, radius: Int) {
+    if showingBox { return (LeadMount.fieldAddress, LeadMount.fieldRadius) }
+    return (Pixel(zoneCenter.x, zoneCenter.y), Self.zoneRadius)
+  }
   @Published private(set) var zoneCenter: CGPoint
   private var placedZone = false
   private var pose: SIMD2<Double>?
@@ -625,7 +637,7 @@ final class StrikeConfig {
       let crowded = checkingBall && update.detected.map { detected in
         guard let aim else { return false }
         return StrikeTracker.hasSecondBall(in: luma, width: w, height: h, stride: stride,
-          x: aim.x, y: aim.y, radius: aim.zoneRadius, beside: detected)
+          x: aim.x, y: aim.y, radius: aim.zoneRadius, beside: detected, searchBox: aim.searchBox)
       } == true
       // As soon as the processor commits an attempt the frames are owned.
       // Never run the launch and club networks on the 240 fps capture queue.
@@ -1153,15 +1165,17 @@ final class StrikeConfig {
       config.set(nil)
       return
     }
+    let search = acquisitionZone
     let aim = StrikeProcessor.Aim(
-      x: zoneCenter.x, y: zoneCenter.y, direction: direction, zoneRadius: Self.zoneRadius,
+      x: search.center.x, y: search.center.y, direction: direction, zoneRadius: search.radius,
       foam: useFoam ? SetupBallPreference.foamProfile() : nil,
       editing: !watching || marking, club: club, sessionID: sessionID ?? standaloneID,
       placement: .init(lensCM: lensCM, teeMM: teeMM,
         first: firstMark.map { Pixel($0.x, $0.y) }, second: target.map { Pixel($0.x, $0.y) },
         cameraRelative: cameraRelative),
       stereoID: usesStereo ? stereo?.trial.id : nil, nativeFlight: !close && !useFoam,
-      archiveVideo: autoSave || sessionID != nil, flexibleLead: flexibleLead, markedPose: aimPose)
+      archiveVideo: autoSave || sessionID != nil, flexibleLead: flexibleLead, markedPose: aimPose,
+      searchBox: showingBox)
     config.set(aim, marked: !close && !useFoam && !ultraWide && opticalEnabled,
       checkingBall: ballSetupActive)
     #if targetEnvironment(simulator)
@@ -1421,9 +1435,17 @@ final class StrikeConfig {
       if !close, !useFoam, (update.exposureOffset ?? 0) < -0.7 { return "Ready · Add light for clearer motion" }
       return "Ball locked · Ready"
     }
-    if extendedLead { return "Place one ball inside the dashed box and wait for Ready." }
+    if extendedLead { return "Place one ball on the mat guide inside the dashed box." }
     return useFoam ? "Place the foam ball in the box · Keep the club clear"
       : ultraWide ? "Place a bright ball in the box · Keep the club clear"
       : "Place a white ball in the box · Keep the club clear"
   }
 }
+
+#if DEBUG && targetEnvironment(simulator) && DIMPLE_LEAD_MOVIE
+extension StrikeMonitor {
+  // Only in the private simulation build. The production monitor owns all
+  // calibration, receipt, measurement, session and saving decisions.
+  var boxReplayCamera: StrikeCamera { camera }
+}
+#endif
